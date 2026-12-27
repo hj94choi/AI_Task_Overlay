@@ -1,5 +1,11 @@
 # Codex Buddy
 
+**한국어 · English · 日本語**　[브라우저 연결 / Web setup / ブラウザー設定](WEB.md)
+
+Chrome과 Edge에서 ChatGPT, Gemini, Claude의 응답 상태를 표시하는 선택 기능이 있습니다. 상태 표시를 우클릭하고 **AI 연결 → 웹 브라우저**를 선택하세요. 확장 프로그램은 브라우저에서 직접 로드합니다. 웹 화면이 바뀌면 감지가 누락되거나 잘못 표시될 수 있습니다.
+
+**언어 / Language / 言語** 메뉴에서 한국어, English, 日本語를 선택할 수 있습니다. 기존 설치는 한국어를 유지하고 새 설치는 Windows의 표시 언어를 따릅니다. 지원하지 않는 언어는 영어로 표시됩니다. 앱 언어는 이 PC에 저장되고 확장의 언어는 브라우저별로 선택합니다. Windows가 제공하는 공용 대화상자 버튼은 시스템 언어를 따릅니다.
+
 Windows에서 여러 AI의 작업 상태를 보여 주는 작은 캐릭터입니다. Codex 데스크톱은 자동으로 감지합니다. Claude Code, Gemini CLI, GitHub Copilot은 상태 표시를 우클릭하고 **AI 연결**에서 선택하세요. Ollama나 다른 명령줄 작업도 함께 표시할 수 있습니다. [AI별 연결 방법과 제한](AI.md)을 확인하세요.
 
 다른 앱을 쓰면서 작업 중인 세션 수와 완료·중단 여부를 볼 수 있습니다. 처음에는 기본 로봇이 표시됩니다. 직접 준비한 닷(Dot) 캐릭터의 투명 PNG 스프라이트 시트로 교체할 수 있습니다.
@@ -14,7 +20,7 @@ Windows에서 여러 AI의 작업 상태를 보여 주는 작은 캐릭터입니
 | 설치 위치 | `%LOCALAPPDATA%\Programs\Codex_Buddy` |
 | 로그인 시 시작 | `shell:startup\Codex_Buddy_Link.lnk` |
 | 버전 | `Codex_Buddy.csproj`의 `Version` |
-| 공유용 묶음 · 소스 | `Codex_Buddy-v0.5.0-windows-x64.zip`, `Codex_Buddy-v0.5.0-source.zip` |
+| 공유용 묶음 · 소스 | `Codex_Buddy-v0.6.0-windows-x64.zip`, `Codex_Buddy-v0.6.0-source.zip` |
 | 설치 파일 | 묶음 안의 `Codex_Buddy_Setup.exe` |
 | 개인 설정 파일 | `Codex_Buddy-Settings-날짜-시간.buddy` |
 

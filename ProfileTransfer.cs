@@ -25,7 +25,8 @@ internal static class ProfileTransfer
     internal static string Root => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Codex_Buddy");
 
-    private static InvalidDataException Invalid() => new("설정 파일이 손상되었거나 지원하지 않는 형식입니다.");
+    private static InvalidDataException Invalid() => new(UiLanguage.T("설정 파일이 손상되었거나 지원하지 않는 형식입니다.",
+        "The settings file is damaged or unsupported.","設定ファイルが破損しているか、対応していない形式です。"));
 
     private static bool Plain(string path) =>
         (File.GetAttributes(path)&FileAttributes.ReparsePoint)==0;

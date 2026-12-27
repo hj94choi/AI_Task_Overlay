@@ -85,7 +85,9 @@ internal sealed class TaskSound
             }
             catch(Exception error) when(IsSettingError(error))
             {
-                throw new IOException("Codex 설정이 변경되었거나 복원할 수 없습니다. 알림음 설정을 확인해 주세요.");
+                throw new IOException(UiLanguage.T("Codex 설정이 변경되었거나 복원할 수 없습니다. 알림음 설정을 확인해 주세요.",
+                    "Codex settings changed or could not be restored. Check your sound settings.",
+                    "Codex の設定が変更されたか、復元できませんでした。通知音の設定を確認してください。"));
             }
             throw;
         }
@@ -95,7 +97,8 @@ internal sealed class TaskSound
     {
         byte[]? actual=Read();
         if(actual==null ? expected!=null : expected==null || !actual.AsSpan().SequenceEqual(expected))
-            throw new IOException("Codex 설정이 변경되었습니다. 다시 시도해 주세요.");
+            throw new IOException(UiLanguage.T("Codex 설정이 변경되었습니다. 다시 시도해 주세요.",
+                "Codex settings changed. Try again.","Codex の設定が変更されました。もう一度お試しください。"));
     }
 
     private void Publish(byte[]? expected,byte[]? replacement)
@@ -167,7 +170,8 @@ internal sealed class TaskSound
         i>=2 && text[i-2]=='\r' && text[i-1]=='\n' ? i-2 : i>0 && text[i-1]=='\n' ? i-1 : i;
 
     private static InvalidDataException Unsupported() =>
-        new("Codex 알림음의 설정 형식을 안전하게 확인할 수 없습니다.");
+        new(UiLanguage.T("Codex 알림음의 설정 형식을 안전하게 확인할 수 없습니다.",
+            "Couldn’t verify the Codex sound settings format.","Codex の通知音設定の形式を確認できませんでした。"));
 
     private static string ReadKey(ref string code)
     {

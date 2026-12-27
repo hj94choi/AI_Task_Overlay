@@ -4,6 +4,12 @@
 !/.gitattributes
 !/AGENTS.md
 !/AI.md
+!/WEB.md
+!/Browser/
+!/Browser/manifest.json
+!/Browser/*.js
+!/Browser/status.html
+!/Browser/status.css
 !/README.md
 !/RELEASE.md
 !/SECURITY.md
@@ -13,6 +19,8 @@
 !/app.manifest
 !/Build_Codex_Buddy.cmd
 !/_project/
+!/_project/browser/
+!/_project/browser/*.test.cjs
 !/_project/build/
 !/_project/build/*.cmd
 !/_project/build/*.ps1

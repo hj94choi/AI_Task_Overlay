@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
@@ -7,8 +8,8 @@ internal enum Pose { Idle, Working, Done, Stopped, Offline }
 
 internal readonly record struct Face(Pose Pose, string Text)
 {
-    public static Face Idle => new(Pose.Idle, "대기 중");
-    public static Face Checking => new(Pose.Offline, "확인 중");
+    public static Face Idle => new(Pose.Idle, T("대기 중","Idle","待機中"));
+    public static Face Checking => new(Pose.Offline, T("확인 중","Checking","確認中"));
 }
 
 // Completion notices are sticky. An incoming job clears notices from a previous idle period.
@@ -40,7 +41,7 @@ internal sealed class Activity
         get
         {
             if (!Initialized) return Face.Checking;
-            if (!Available) return new(Pose.Offline, "연결 확인");
+            if (!Available) return new(Pose.Offline, T("연결 확인","Check connection","接続を確認"));
             if (Running + Completed + Interrupted == 0) return Face.Idle;
             var parts = new List<string>(3);
             int types = (Running > 0 ? 1 : 0) + (Completed > 0 ? 1 : 0) + (Interrupted > 0 ? 1 : 0);
@@ -49,9 +50,9 @@ internal sealed class Activity
                 if (count > 0) parts.Add(count == 1 && types == 1 ? label :
                     label + " " + (count > 99 ? "99+" : count.ToString()));
             }
-            Add(types == 3 ? "진행" : "작업 중", Running);
-            Add("완료", Completed);
-            Add("중단", Interrupted);
+            Add(types == 3 ? T("진행","Run","実行") : types==2 ? T("작업 중","Busy","作業中") : Working, Running);
+            Add(types == 3 ? T("완료","OK","完了") : Done, Completed);
+            Add(types > 1 ? T("중단","Stop","中断") : Stopped, Interrupted);
             Pose pose = Running > 0 ? Pose.Working : Interrupted > 0 ? Pose.Stopped : Pose.Done;
             return new(pose, string.Join(" · ", parts));
         }

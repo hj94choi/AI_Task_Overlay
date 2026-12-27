@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
+using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
@@ -30,8 +31,10 @@ internal static partial class PetSprites
         {
             using var dialog = new OpenFileDialog
             {
-                Title = "닷 펫 선택 · 투명 PNG (1536×1872 또는 1536×2288)",
-                Filter = "펫 스프라이트 시트 (*.png)|*.png",
+                Title = T("닷 펫 선택 · 투명 PNG (1536×1872 또는 1536×2288)",
+                    "Choose a Dot pet · Transparent PNG (1536×1872 or 1536×2288)",
+                    "Dot ペットを選択 · 透過 PNG（1536×1872 または 1536×2288）"),
+                Filter = T("펫 스프라이트 시트","Pet sprite sheet","ペットのスプライトシート")+" (*.png)|*.png",
                 CheckFileExists = true, RestoreDirectory = true, Multiselect = false,
                 AddToRecent = false
             };
@@ -41,11 +44,15 @@ internal static partial class PetSprites
         catch (Exception error) when (PetError(error))
         {
             string message = error is IOException or UnauthorizedAccessException
-                ? "펫을 불러오거나 저장하지 못했습니다. 파일과 사용자 앱 데이터 폴더의 접근 권한, 남은 저장 공간을 확인해 주세요."
-                : "닷에서 내보낸 투명 PNG 스프라이트 시트를 선택해 주세요.\n" +
+                ? T("펫을 불러오거나 저장하지 못했습니다. 파일과 사용자 앱 데이터 폴더의 접근 권한, 남은 저장 공간을 확인해 주세요.",
+                    "Couldn’t open or save this pet. Check access to the file and app data folder, and make sure there’s enough free space.",
+                    "ペットを読み込むか保存することができませんでした。ファイルとアプリデータフォルダーのアクセス権、空き容量を確認してください。")
+                : T("닷에서 내보낸 투명 PNG 스프라이트 시트를 선택해 주세요.\n" +
                   "크기는 1536×1872 또는 1536×2288, 용량은 최대 20 MiB입니다.\n" +
-                  "각 동작에 필요한 칸에는 배경이 투명한 캐릭터가 있어야 합니다.";
-            MessageBox.Show(message, "펫 선택", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                  "각 동작에 필요한 칸에는 배경이 투명한 캐릭터가 있어야 합니다.",
+                  "Choose a transparent PNG sprite sheet exported from Dot.\nUse 1536×1872 or 1536×2288 pixels, up to 20 MiB.\nEach required frame needs a character on a transparent background.",
+                  "Dot から書き出した透過 PNG スプライトシートを選んでください。\nサイズは 1536×1872 または 1536×2288、最大 20 MiB です。\n必要な各コマには背景が透明なキャラクターを配置してください。");
+            MessageBox.Show(message, T("펫 선택","Choose a pet","ペットを選択"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
     }
@@ -56,8 +63,10 @@ internal static partial class PetSprites
         try { return Restore(LocalFolder(), ref active); }
         catch (Exception error) when (PetError(error))
         {
-            MessageBox.Show("기본 펫으로 변경하지 못했습니다. 앱 파일과 사용자 앱 데이터 폴더의 접근 권한을 확인해 주세요.",
-                "기본 펫으로 복원", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(T("기본 펫으로 변경하지 못했습니다. 앱 파일과 사용자 앱 데이터 폴더의 접근 권한을 확인해 주세요.",
+                    "Couldn’t restore the default pet. Check the app files and access to the app data folder.",
+                    "既定のペットに戻せませんでした。アプリのファイルとアプリデータフォルダーのアクセス権を確認してください。"),
+                T("기본 펫으로 복원","Restore default pet","既定のペットに戻す"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
     }

@@ -12,11 +12,78 @@ namespace {
 using std::wstring;
 using Microsoft::WRL::ComPtr;
 constexpr wchar_t Title[]=L"Codex Buddy";
-constexpr wchar_t Conflict[]=L"같은 이름의 폴더나 파일이 이미 있고 설치본과 다릅니다.\n기존 파일을 그대로 두었습니다. 먼저 기존 버전과 시작프로그램을 확인해 주세요.";
-constexpr wchar_t BadPath[]=L"사용자 폴더를 확인할 수 없습니다. 로컬 디스크의 일반 폴더가 필요합니다.";
-constexpr wchar_t FileError[]=L"파일을 저장하거나 확인하지 못했습니다. 디스크 공간과 폴더 권한을 확인해 주세요.";
-constexpr wchar_t LinkError[]=L"시작프로그램 바로 가기를 만들거나 확인하지 못했습니다.";
-constexpr wchar_t StartError[]=L"연결 도우미를 실행하지 못했습니다. Windows의 실행 허용 여부를 확인해 주세요.";
+
+// Setup follows the current user's Windows display language independently of
+// the application's saved preference. The installer does not change either.
+enum class Language { English, Korean, Japanese };
+constexpr Language SelectLanguage(LANGID id) noexcept {
+    switch(PRIMARYLANGID(id)) {
+        case LANG_KOREAN: return Language::Korean;
+        case LANG_JAPANESE: return Language::Japanese;
+        default: return Language::English;
+    }
+}
+static_assert(SelectLanguage(MAKELANGID(LANG_KOREAN,SUBLANG_DEFAULT))==Language::Korean);
+static_assert(SelectLanguage(MAKELANGID(LANG_JAPANESE,SUBLANG_DEFAULT))==Language::Japanese);
+static_assert(SelectLanguage(MAKELANGID(LANG_ENGLISH,SUBLANG_DEFAULT))==Language::English);
+static_assert(SelectLanguage(MAKELANGID(LANG_FRENCH,SUBLANG_DEFAULT))==Language::English);
+
+const wchar_t* InstallerText(const wchar_t* en,const wchar_t* ko,const wchar_t* ja) noexcept {
+    static const auto language=SelectLanguage(GetUserDefaultUILanguage());
+    return language==Language::Korean ? ko : language==Language::Japanese ? ja : en;
+}
+const wchar_t* const ConfirmInstall=InstallerText(
+    L"Install Codex Buddy for this Windows account?\n\n"
+    L"Setup works offline without administrator privileges. It adds a startup shortcut so the connection helper runs when you sign in.\n\n"
+    L"Codex Buddy detects Codex automatically. After setup, right-click the status label below the character to connect other AI tools or change the language.",
+    L"현재 Windows 사용자 계정에 Codex Buddy를 설치할까요?\n\n"
+    L"관리자 권한이나 인터넷 연결은 필요하지 않습니다. 로그인할 때 연결 도우미가 실행되도록 시작프로그램에 바로 가기를 추가합니다.\n\n"
+    L"Codex는 자동으로 감지합니다. 설치 후 캐릭터 아래 상태 표시를 우클릭하면 다른 AI를 연결하거나 언어를 바꿀 수 있습니다.",
+    L"現在の Windows ユーザーに Codex Buddy をインストールしますか？\n\n"
+    L"管理者権限やインターネット接続は不要です。サインイン時に連携ヘルパーを起動するため、スタートアップにショートカットを追加します。\n\n"
+    L"Codex は自動で検出されます。インストール後にキャラクターの下のステータス表示を右クリックすると、他の AI との連携や言語の変更ができます。");
+const wchar_t* const InstallComplete=InstallerText(
+    L"Codex Buddy is installed. Show the character now?\n\n"
+    L"To change the display language, right-click the status label below the character and select “언어 / Language / 言語”. You can also connect other AI tools or import settings from this menu.\n\n"
+    L"Codex Buddy connects automatically when you open Codex Desktop.",
+    L"설치가 완료되었습니다. 지금 캐릭터를 열까요?\n\n"
+    L"표시 언어를 바꾸려면 캐릭터 아래 상태 표시를 우클릭하고 ‘언어 / Language / 言語’를 선택하세요. 같은 메뉴에서 다른 AI를 연결하거나 설정을 불러올 수 있습니다.\n\n"
+    L"Codex 데스크톱 앱을 열면 자동으로 연결됩니다.",
+    L"インストールが完了しました。今すぐキャラクターを表示しますか？\n\n"
+    L"表示言語を変更するには、キャラクターの下のステータス表示を右クリックし、「언어 / Language / 言語」を選択します。同じメニューから他の AI との連携や設定の読み込みもできます。\n\n"
+    L"Codex デスクトップアプリを開くと自動で連携します。");
+const wchar_t* const Conflict=InstallerText(
+    L"A file or folder with the same name differs from this installation. Setup left it unchanged.\nCheck the existing version and its startup shortcut.",
+    L"같은 이름의 파일이나 폴더가 설치본과 달라 기존 항목을 그대로 두었습니다.\n기존 버전과 시작프로그램 바로 가기를 확인해 주세요.",
+    L"同じ名前のファイルまたはフォルダーの内容が異なるため、既存の項目は変更していません。\n既存のバージョンとスタートアップのショートカットを確認してください。");
+const wchar_t* const BadPath=InstallerText(
+    L"Setup could not access the user folder. Use a regular folder on a local drive.",
+    L"사용자 폴더를 확인할 수 없습니다. 로컬 드라이브의 일반 폴더가 필요합니다.",
+    L"ユーザーフォルダーを確認できません。ローカルドライブ上の通常のフォルダーが必要です。");
+const wchar_t* const FileError=InstallerText(
+    L"Setup could not save or verify the files. Check available disk space and folder permissions.",
+    L"파일을 저장하거나 확인하지 못했습니다. 디스크 여유 공간과 폴더 권한을 확인해 주세요.",
+    L"ファイルを保存または確認できませんでした。ディスクの空き容量とフォルダーのアクセス権を確認してください。");
+const wchar_t* const LinkError=InstallerText(
+    L"Setup could not create or verify the startup shortcut.",
+    L"시작프로그램 바로 가기를 만들거나 확인하지 못했습니다.",
+    L"スタートアップのショートカットを作成または確認できませんでした。");
+const wchar_t* const StartError=InstallerText(
+    L"Setup could not start the connection helper. Check whether Windows allows it to run.",
+    L"연결 도우미를 실행하지 못했습니다. Windows에서 실행을 허용하는지 확인해 주세요.",
+    L"連携ヘルパーを起動できませんでした。Windows で実行が許可されているか確認してください。");
+const wchar_t* const ShowError=InstallerText(
+    L"Codex Buddy is installed, but the character could not start. Check whether Windows allows Codex Buddy to run.",
+    L"설치는 완료했지만 캐릭터를 열지 못했습니다. Windows에서 Codex Buddy 실행을 허용하는지 확인해 주세요.",
+    L"インストールは完了しましたが、キャラクターを表示できませんでした。Windows で Codex Buddy の実行が許可されているか確認してください。");
+const wchar_t* const InitError=InstallerText(
+    L"Setup could not initialize Windows components. Close the installer and try again.",
+    L"설치에 필요한 Windows 구성 요소를 초기화하지 못했습니다. 설치 프로그램을 닫고 다시 실행해 주세요.",
+    L"インストールに必要な Windows コンポーネントを初期化できませんでした。インストーラーを閉じて、もう一度実行してください。");
+const wchar_t* const ShortcutDescription=InstallerText(
+    L"Start and close Codex Buddy with Codex Desktop",
+    L"Codex 데스크톱과 함께 Codex Buddy 시작 및 종료",
+    L"Codex デスクトップアプリに合わせて Codex Buddy を起動・終了");
 
 void Require(bool ok,const wchar_t* message) { if(!ok) throw message; }
 
@@ -114,7 +181,7 @@ void WriteLink(const wstring& name,const wstring& exe,const wstring& work) {
     ComPtr<IPersistFile> file;
     Require(SUCCEEDED(link->SetPath(exe.c_str())) &&
         SUCCEEDED(link->SetWorkingDirectory(work.c_str())) &&
-        SUCCEEDED(link->SetDescription(L"Start and close Codex Buddy with Codex Desktop")) &&
+        SUCCEEDED(link->SetDescription(ShortcutDescription)) &&
         SUCCEEDED(link->SetIconLocation(exe.c_str(),0)) &&
         SUCCEEDED(link.As(&file)) && SUCCEEDED(file->Save(name.c_str(),TRUE)),LinkError);
 }
@@ -130,6 +197,7 @@ bool Matches(const wstring& name,const wstring& exe,const wstring& work) {
         SUCCEEDED(link->GetArguments(buf.data(),cap)) && !buf[0];
 }
 void Launch(const wstring& exe,const wstring& dir,bool visible=false) {
+    const auto error=visible ? ShowError : StartError;
     STARTUPINFOW startup{};
     startup.cb=sizeof(startup);
     startup.dwFlags=STARTF_USESHOWWINDOW;
@@ -137,12 +205,12 @@ void Launch(const wstring& exe,const wstring& dir,bool visible=false) {
     PROCESS_INFORMATION info{};
     wstring args=L"\""+exe+L"\"";
     Require(CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,0,nullptr,
-        dir.c_str(),&startup,&info)!=FALSE,StartError);
+        dir.c_str(),&startup,&info)!=FALSE,error);
     CloseHandle(info.hThread);
     File process{info.hProcess};
     if(WaitForSingleObject(info.hProcess,400)==WAIT_OBJECT_0) {
         DWORD result=1;
-        Require(GetExitCodeProcess(info.hProcess,&result)!=FALSE && !result,StartError);
+        Require(GetExitCodeProcess(info.hProcess,&result)!=FALSE && !result,error);
     }
 }
 
@@ -220,12 +288,12 @@ int SelfTest() {
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
     const bool test=wcscmp(args,L"--self-test")==0;
     if(*args && !test) return 2;
-    if(!test && MessageBoxW(nullptr,
-        L"현재 사용자에게 Codex Buddy를 설치할까요?\n\n"
-        L"관리자 권한이나 인터넷 연결은 필요하지 않습니다. 로그인할 때 연결 도우미가 실행되도록 시작프로그램에 등록합니다.\n\n"
-        L"Codex는 자동 감지합니다. 다른 AI는 설치 후 상태 표시의 ‘AI 연결’ 메뉴에서 선택할 수 있습니다.",
+    if(!test && MessageBoxW(nullptr,ConfirmInstall,
         Title,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES) return 0;
-    if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 3;
+    if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) {
+        if(!test) MessageBoxW(nullptr,InitError,Title,MB_OK|MB_ICONERROR);
+        return 3;
+    }
     int result=1;
     try {
         if(test) result=SelfTest();
@@ -234,9 +302,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
             setup.Prepare();
             Launch(setup.helper,setup.app);
             setup.keep=true;
-            if(MessageBoxW(nullptr,L"설치가 완료되었습니다. 지금 캐릭터를 열까요?\n\n"
-                L"상태 표시를 우클릭하면 ‘AI 연결’과 ‘설정 불러오기’가 있습니다.\n"
-                L"Codex 데스크톱 앱은 실행할 때 자동으로 연결됩니다.",
+            if(MessageBoxW(nullptr,InstallComplete,
                 Title,MB_YESNO|MB_ICONINFORMATION)==IDYES) Launch(setup.pet,setup.app,true);
             result=0;
         }

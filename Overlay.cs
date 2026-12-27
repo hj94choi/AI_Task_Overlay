@@ -6,13 +6,15 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
 internal sealed class Overlay : Form
 {
     private static readonly double[] Scales = [.53,.68,.88,1.12];
-    internal static readonly string[] Sizes = ["작게","보통","크게","아주 크게"];
+    internal static string[] Sizes => [T("작게","Small","小"),T("보통","Medium","中"),
+        T("크게","Large","大"),T("아주 크게","Extra large","特大")];
     private readonly string config;
     private readonly TaskSound sound;
     private CharacterSounds cues;
@@ -259,10 +261,10 @@ internal sealed class Overlay : Form
         RefreshStatus();
     }
     public void Acknowledge() {partialJump=false;sources.Acknowledge();status.Acknowledge();RefreshStatus();}
-    private void RefreshStatus()
+    private void RefreshStatus(bool restart=true)
     {
         Face next=sources.Describe(status.Display);
-        if(next!=Current) animation.Restart();
+        if(restart && next!=Current) animation.Restart();
         Current=next;
         Text=PetSprites.Name+" · Codex Buddy · "+Current.Text;
         AccessibleName=Text;
@@ -350,52 +352,77 @@ internal sealed class Overlay : Form
         Item(PetSprites.Name+"  ·  "+Current.Text,Acknowledge).Enabled=false;
         if(sources.ExternalCount>0 || status.Completed+status.Interrupted>0)
         {
-            var breakdown=new ToolStripMenuItem("AI별 작업 상태");
+            var breakdown=new ToolStripMenuItem(T("AI별 작업 상태","Status by AI","AI 別のタスク状況"));
             foreach(string entry in sources.Breakdown())breakdown.DropDownItems.Add(entry).Enabled=false;
             if(breakdown.HasDropDownItems)menu.Items.Add(breakdown);
             else breakdown.Dispose();
         }
-        if(status.Completed+status.Interrupted>0) Item("알림 확인",Acknowledge);
+        if(status.Completed+status.Interrupted>0) Item(T("알림 확인","Dismiss alerts","通知を消す"),Acknowledge);
         menu.Items.Add(new ToolStripSeparator());
         if(sound.HomeExists)try
         {
             bool audible=sound.Enabled;
-            var audio=Item("Codex 작업 알림 소리",()=>SetSound(!audible),audible);
-            if(soundChanged)Item("소리 변경 미반영 시 Codex 재시작",()=>{}).Enabled=false;
-            audio.ToolTipText="작업 완료 · 승인 요청 · 질문의 소리만 변경합니다. 배너는 유지됩니다.\nCodex를 다시 시작해야 적용될 수 있습니다.";
+            var audio=Item(CodexSounds,()=>SetSound(!audible),audible);
+            if(soundChanged)Item(T("소리 변경 미반영 시 Codex 재시작","Restart Codex if sounds haven’t changed",
+                "反映されない場合は Codex を再起動"),()=>{}).Enabled=false;
+            audio.ToolTipText=T("작업 완료 · 승인 요청 · 질문의 소리만 변경합니다. 배너는 유지됩니다.\nCodex를 다시 시작해야 적용될 수 있습니다.",
+                "Changes sounds for completed tasks, approval requests and questions. Banners stay on their current setting.\nYou may need to restart Codex.",
+                "タスク完了、承認依頼、質問の通知音を変更します。バナーの設定は変わりません。\n反映には Codex の再起動が必要な場合があります。");
         }
         catch(Exception ex) when(TaskSound.IsSettingError(ex))
         {
-            Item("Codex 작업 알림 소리  ·  설정 확인 필요",()=>{}).Enabled=false;
+            Item(CodexSounds+"  ·  "+T("설정 확인 필요","Check settings","設定を確認"),()=>{}).Enabled=false;
         }
-        var sounds=new ToolStripMenuItem("캐릭터 알림음");
+        var sounds=new ToolStripMenuItem(PetSounds);
         cues.Populate(sounds);
         menu.Items.Add(sounds);
-        Item("항상 위에 표시",()=>SetPinned(!options.AlwaysOnTop),options.AlwaysOnTop);
+        Item(AlwaysOnTop,()=>SetPinned(!options.AlwaysOnTop),options.AlwaysOnTop);
         menu.Items.Add(new ToolStripSeparator());
-        Item("캐릭터 바꾸기…",()=>{if(PetSprites.Pick())RefreshStatus();});
-        if(PetSprites.Source=="local")Item("기본 캐릭터로 복원",()=>{if(PetSprites.Reset())RefreshStatus();});
-        var sizes=new ToolStripMenuItem("캐릭터 크기");
+        Item(T("캐릭터 바꾸기…","Change character…","キャラクターを変更…"),()=>{if(PetSprites.Pick())RefreshStatus();});
+        if(PetSprites.Source=="local")Item(T("기본 캐릭터로 복원","Restore default character","既定のキャラクターに戻す"),
+            ()=>{if(PetSprites.Reset())RefreshStatus();});
+        var sizes=new ToolStripMenuItem(PetSize);
+        var sizeNames=Sizes;
         for(int i=0;i<Scales.Length;i++)
         {
             int size=i;
-            var item=new ToolStripMenuItem(Sizes[i]){Checked=options.Size==i};
+            var item=new ToolStripMenuItem(sizeNames[i]){Checked=options.Size==i};
             item.Click+=(_,_)=>Post(()=>ChangeSize(size));
             sizes.DropDownItems.Add(item);
         }
         menu.Items.Add(sizes);
-        Item("동작 줄이기",()=>{options=options with{Still=!options.Still};Animate();Save();},options.Still);
-        Item("오른쪽 아래로 이동",()=>{Place(null,null);Save();});
-        Item(Visible?"숨기기":"다시 표시",()=>{if(Visible) Hide();else Restore();});
+        Item(ReduceMotion,()=>{options=options with{Still=!options.Still};Animate();Save();},options.Still);
+        Item(T("오른쪽 아래로 이동","Move to bottom right","右下に移動"),()=>{Place(null,null);Save();});
+        Item(Visible?T("숨기기","Hide","非表示"):T("다시 표시","Show","再表示"),()=>{if(Visible) Hide();else Restore();});
         menu.Items.Add(new ToolStripSeparator());
-        var providers=new ToolStripMenuItem("AI 연결");
+        var providers=new ToolStripMenuItem(T("AI 연결","AI connections","AI 連携"));
         AiHooks.Populate(providers,this);
+        BrowserLink.Populate(providers,this,()=>{ if(sources.ClearWeb() is { } snapshot) Observe(snapshot); });
         menu.Items.Add(providers);
-        Item("설정 내보내기…",()=>Transfer(false));
-        Item("설정 불러오기…",()=>Transfer(true));
+        var languages=new ToolStripMenuItem("언어 / Language / 言語");
+        foreach(var (code,name) in new[]{("ko","한국어"),("en","English"),("ja","日本語")})
+        {
+            var choice=new ToolStripMenuItem(name){Checked=UiLanguage.Code==code};
+            choice.Click+=(_,_)=>Post(()=>SelectLanguage(code));
+            languages.DropDownItems.Add(choice);
+        }
+        menu.Items.Add(languages);
+        Item(ExportTitle+"…",()=>Transfer(false));
+        Item(ImportTitle+"…",()=>Transfer(true));
         menu.Items.Add(new ToolStripSeparator());
-        Item("종료", Close);
+        Item(T("종료","Exit","終了"), Close);
         e.Cancel=false;
+    }
+
+    private void SelectLanguage(string code)
+    {
+        if(UiLanguage.TrySelect(Path.GetDirectoryName(config)!,code))
+            RefreshStatus(restart:false);
+        else if(!test)
+            MessageBox.Show(this,T("언어 설정을 저장하지 못했습니다. 폴더 쓰기 권한과 저장 공간을 확인해 주세요.",
+                "Couldn’t save the language. Check write permissions and free space.",
+                "言語設定を保存できませんでした。フォルダーの書き込み権限と空き容量を確認してください。"),
+                "Codex Buddy",MessageBoxButtons.OK,MessageBoxIcon.Warning);
     }
 
     private void Transfer(bool importing)
@@ -473,7 +500,9 @@ internal sealed class Overlay : Form
         catch(Exception ex) when (TaskSound.IsSettingError(ex))
         {
             if(test)throw;
-            MessageBox.Show("Codex 작업 알림 소리 설정을 저장하지 못했습니다. 설정 파일을 확인해 주세요.",
+            MessageBox.Show(T("Codex 작업 알림 소리 설정을 저장하지 못했습니다. 설정 파일을 확인해 주세요.",
+                            "Couldn’t save Codex task sounds. Check the configuration file.",
+                            "Codex のタスク通知音を保存できませんでした。設定ファイルを確認してください。"),
                             PetSprites.Name+" · Codex Buddy",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
     }
@@ -512,7 +541,7 @@ internal sealed class Overlay : Form
         }
         catch(Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            if(tray!=null) tray.Text=PetSprites.Name+" · 설정을 저장하지 못했습니다";
+            if(tray!=null) tray.Text=PetSprites.Name+" · "+T("설정을 저장하지 못했습니다","Couldn’t save settings","設定を保存できませんでした");
         }
     }
 }

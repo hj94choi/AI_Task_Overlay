@@ -25,6 +25,10 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args.Length>0 && args[0].StartsWith("chrome-extension://",StringComparison.Ordinal))
+            return BrowserHost.Run(args);
+        if(args.Length==1 && args[0] is "--browser-enable" or "--browser-check" or "--browser-disable")
+            return BrowserLink.Command(args[0]);
         if(args.Length>0 && args[0] is "--ai-event" or "--ai-hook")
             return AiSignals.Run(args);
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -36,6 +40,7 @@ internal static class Program
             bool linked=args.Length==1 && args[0]=="--linked";
             bool external=args is ["--external"];
             if(args.Length!=0 && !check && !linked && !external) return Verify(args);
+            UiLanguage.Load();
             using var mutex = new Mutex(true, Instance, out bool first);
             if (!first)
             {
@@ -85,7 +90,7 @@ internal static class Program
         catch (Exception ex)
         {
             if (args.Length>0) Console.Error.WriteLine(ex);
-            else MessageBox.Show("캐릭터를 열 수 없습니다.\n"+ex.Message,"Codex Buddy");
+            else MessageBox.Show(UiLanguage.T("캐릭터를 열 수 없습니다.","Could not open the character.","キャラクターを開けません。")+"\n"+ex.Message,"Codex Buddy");
             return 1;
         }
     }
@@ -116,6 +121,9 @@ internal static class Program
                 AiActivity.Test();
                 AiSignals.Test();
                 AiHooks.Test();
+                UiLanguage.Test();
+                BrowserLink.Test();
+                BrowserHostTests.Run();
                 TaskSound.Test();
                 CharacterSounds.Test();
                 PetSprites.Test();

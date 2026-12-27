@@ -1,5 +1,7 @@
 # Codex Buddy contributor guide
 
+- [Web setup and data boundaries](WEB.md) covers the Chrome and Edge companion. BrowserLink packages an allowlisted folder. BrowserHost accepts only status frames. Keep UI labels in UiLanguage and test Korean, English and Japanese. Use `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` for isolated browser tests. Never load a test extension into a personal browser profile.
+
 - See [README.md](README.md) for setup, user controls, data boundaries, and build commands.
 - See [RELEASE.md](RELEASE.md) before committing or packaging. Keep user artwork, sound files, logs, credentials and binaries out of Git.
 - SessionMonitor reads local events. Activity owns displayed state. Overlay owns the status window and passive sprite. MenuDismissal handles popup lifetime. CharacterSounds and TaskSound have independent settings.

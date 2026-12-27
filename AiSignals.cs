@@ -60,7 +60,7 @@ internal sealed partial class AiSignals : IDisposable
 
     private static bool Kind(string value) => value is "start" or "done" or "stop" or "end";
 
-    private static AiSignal? Create(string provider, string kind, string? id)
+    internal static AiSignal? Create(string provider, string kind, string? id)
     {
         if (!Provider(provider) || !Kind(kind) || string.IsNullOrWhiteSpace(id) || id.Length > 512)
             return null;
@@ -170,6 +170,15 @@ internal sealed partial class AiSignals : IDisposable
                 catch (Exception) { } // Never interfere with the host's own decision.
             }
         }
+    }
+
+    internal static bool SendBrowser(AiSignal signal)
+    {
+        try
+        {
+            return Deliver(Endpoint(), signal, Launch);
+        }
+        catch (Exception) { return false; }
     }
 
     private static byte[] Packet(AiSignal signal) =>

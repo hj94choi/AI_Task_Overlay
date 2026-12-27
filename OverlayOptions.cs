@@ -24,7 +24,8 @@ internal sealed record OverlayOptions(int Size=1,int? Right=null,int? Bottom=nul
         try
         {
             if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0 || new FileInfo(path).Length>=4096)
-                throw new IOException("표시 설정 파일을 확인해 주세요.");
+                throw new IOException(UiLanguage.T("표시 설정 파일을 확인해 주세요.",
+                    "Check the display settings file.","表示設定ファイルを確認してください。"));
             return File.ReadAllBytes(path);
         }
         catch(FileNotFoundException) {return null;}
@@ -39,7 +40,8 @@ internal sealed record OverlayOptions(int Size=1,int? Right=null,int? Bottom=nul
             var saved=JsonSerializer.Deserialize<OverlayOptions>(bytes)??throw new JsonException();
             return saved with { Size=Math.Clamp(saved.Size,0,3) };
         }
-        catch(JsonException error) {throw new IOException("표시 설정을 읽을 수 없습니다.",error);}
+        catch(JsonException error) {throw new IOException(UiLanguage.T("표시 설정을 읽을 수 없습니다.",
+            "Couldn’t read display settings.","表示設定を読み込めませんでした。"),error);}
     }
 
     internal static OverlayOptions Load(string path,bool strict=false)
@@ -91,7 +93,9 @@ internal sealed record OverlayOptions(int Size=1,int? Right=null,int? Bottom=nul
         catch
         {
             if(!replacement.AsSpan().SequenceEqual(Read(path)))
-                throw new IOException("표시 설정이 다른 곳에서 변경되었습니다. 현재 설정을 확인해 주세요.");
+                throw new IOException(UiLanguage.T("표시 설정이 다른 곳에서 변경되었습니다. 현재 설정을 확인해 주세요.",
+                    "Display settings changed elsewhere. Check your current settings.",
+                    "表示設定が別の場所で変更されました。現在の設定を確認してください。"));
             if(before==null)File.Delete(path);
             else Write(path,before,true);
             throw;

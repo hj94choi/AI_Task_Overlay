@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
@@ -25,7 +26,7 @@ internal sealed class AiActivity
 
     private MonitorSnapshot Publish(string provider,int done,int stopped)
     {
-        if(done+stopped>0)notices.Add(provider);
+        if(provider.Length!=0 && done+stopped>0)notices.Add(provider);
         return new(native+tasks.Count,done,stopped,available || tasks.Count>0 || notices.Count>0);
     }
 
@@ -43,10 +44,17 @@ internal sealed class AiActivity
         return Publish(e.Provider,e.Kind=="done"?1:0,e.Kind=="done"?0:1);
     }
 
-    internal MonitorSnapshot? Expire(long now)
+    private static bool Web(string provider)=>provider is "chatgpt-web" or "gemini-web" or "claude-web";
+    internal MonitorSnapshot? ClearWeb()=>RemoveWhere(entry=>Web(entry.Key.Provider));
+    internal MonitorSnapshot? Expire(long now)=>RemoveWhere(entry=>
+        Web(entry.Key.Provider) && entry.Key.Key.Length==64
+        ? now-entry.Value>=5000 && !BrowserHost.Alive(entry.Key.Key)
+        : now-entry.Value>=MaxAge);
+
+    private MonitorSnapshot? RemoveWhere(Func<KeyValuePair<(string Provider,string Key),long>,bool> match)
     {
         int count=0;
-        foreach(var entry in tasks.Where(item=>now-item.Value>=MaxAge).ToArray())
+        foreach(var entry in tasks.Where(match).ToArray())
         {
             tasks.Remove(entry.Key);
             notices.Add(entry.Key.Provider);
@@ -57,22 +65,24 @@ internal sealed class AiActivity
 
     internal void Acknowledge()=>notices.Clear();
     internal static string Label(string source)=>source switch {
-        "claude"=>"Claude", "gemini"=>"Gemini", "copilot"=>"Copilot",
+        "chatgpt-web"=>"ChatGPT", "claude" or "claude-web"=>"Claude",
+        "gemini" or "gemini-web"=>"Gemini", "copilot"=>"Copilot",
         "ollama"=>"Ollama", "codex"=>"Codex", _=>source
     };
 
     internal IEnumerable<string> Breakdown()
     {
-        if(native>0)yield return $"Codex  ·  작업 중 {native}";
+        static string Detail(string id)=>Label(id)+(Web(id)?T(" (웹)"," (web)"," (ウェブ)"):"");
+        if(native>0)yield return $"Codex  ·  {Working} {native}";
         foreach(var group in tasks.Keys.GroupBy(k=>k.Provider).OrderBy(g=>g.Key).Take(8))
-            yield return $"{Label(group.Key)}  ·  작업 중 {group.Count()}";
+            yield return $"{Detail(group.Key)}  ·  {Working} {group.Count()}";
         foreach(var provider in notices.OrderBy(p=>p).Take(8))
-            if(provider.Length!=0)yield return Label(provider)+"  ·  새 알림";
+            yield return Detail(provider)+"  ·  "+T("새 알림","New alert","新着通知");
     }
 
     internal Face Describe(Face face)
     {
-        if(native>0 || face.Pose is Pose.Idle or Pose.Offline || face.Text.Length>6)return face;
+        if(native>0 || face.Pose is Pose.Idle or Pose.Offline || face.Text.Contains(" · "))return face;
         var sources=tasks.Keys.Select(s=>s.Provider).Concat(notices).Distinct().Take(2).ToArray();
         if(sources.Length!=1 || sources[0] is "" or "codex")return face;
         string name=Label(sources[0]);
@@ -100,6 +110,25 @@ internal sealed class AiActivity
         Assert(Send("copilot","two","end")?.Interrupted==1);
         Assert(Send("ollama","three","start")?.Running==1);
         Assert(mix.Expire(MaxAge-1)==null && mix.Expire(MaxAge)?.Interrupted==1 && mix.ExternalCount==0);
+        mix.Acknowledge();
+        Assert(mix.ClearWeb()==null);
+        Assert(Send("chatgpt-web","1","start")?.Running==1);
+        Assert(mix.Describe(new Face(Pose.Working,Working)).Text=="ChatGPT "+Working);
+        Assert(Send("gemini-web","1","start")?.Running==2);
+        Assert(Send("claude-web","1","start")?.Running==3);
+        Assert(Send("claude","1","start")?.Running==4);
+        Assert(mix.Breakdown().Count(s=>s.Contains("(웹)"))==3);
+        Assert(mix.Desktop(new(1,0,0,true),false).Running==5);
+        Assert(mix.ClearWeb()==new MonitorSnapshot(2,0,3,true) && mix.ClearWeb()==null);
+        Assert(Send("claude-web","1","done")==null && Send("claude","1","done")?.Running==1);
+        string task=AiSignals.Create("claude-web","start",Guid.NewGuid().ToString("N"))!.Key;
+        using(BrowserHost.Track(task))
+        {
+            Assert(Send("claude-web",task,"start")?.Running==2);
+            Assert(mix.Expire(6000)==null);
+        }
+        Assert(mix.Expire(6001)==new MonitorSnapshot(1,0,1,true));
+        Console.WriteLine("PASS crashed browser host releases only its own web task");
         Console.WriteLine("PASS mixed AI sessions, duplicate and orphan events, overlapping Codex and external tasks, expiry");
     }
 }

@@ -96,6 +96,37 @@ internal static class WindowTest
         }
         const string pin="항상 위에 표시", audio="Codex 작업 알림 소리", still="동작 줄이기";
         const string save="설정 내보내기…", load="설정 불러오기…";
+        async Task TestLanguages()
+        {
+            var bounds=overlay.Bounds;
+            string language=Path.Combine(temp.FullName,"language.txt");
+            string initial=File.ReadAllText(prefs);
+            ToolStripMenuItem Language(string name)=>Choice("언어 / Language / 言語").DropDownItems
+                .OfType<ToolStripMenuItem>().Single(item=>item.Text==name);
+            async Task Switch(string name)
+            {
+                Language(name).PerformClick();
+                await Task.Delay(100);
+            }
+            Check(Language("한국어").Checked,"Korean test default");
+            await Switch("English");
+            Check(overlay.Current==new Face(Pose.Working,"Working") && Language("English").Checked &&
+                Choice("Always on top").Checked && Choice("Character sounds").DropDownItems[0].Text=="Task started  ·  None"
+                && File.ReadAllText(language)=="en","live English status, menu and sound labels");
+            using(var locked=File.Open(language,FileMode.Open,FileAccess.Read,FileShare.Read))
+                await Switch("日本語");
+            Check(overlay.Current.Text=="Working" && Language("English").Checked &&
+                File.ReadAllText(language)=="en","language write failure leaves UI and file unchanged");
+            await Switch("日本語");
+            Check(overlay.Current==new Face(Pose.Working,"作業中") && Language("日本語").Checked &&
+                Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
+                && File.ReadAllText(language)=="ja","live Japanese status, menu and size labels");
+            await Switch("한국어");
+            Check(overlay.Current.Text=="작업 중" && Language("한국어").Checked &&
+                overlay.Bounds==bounds && overlay.Artwork.Bounds==bounds && File.ReadAllText(prefs)==initial &&
+                File.ReadAllText(settings)==original && File.ReadAllText(language)=="ko",
+                "language switch preserves active task, placement, display and sound settings");
+        }
         void TestDrag()
         {
             var before=overlay.Location;
@@ -284,6 +315,7 @@ internal static class WindowTest
                       "visible topmost window, no activation "+overlay.Styles);
                 Add("task_started");await Wait(Pose.Working,7);
                 await CheckMotion();
+                await TestLanguages();
                 await HitTest.Check(overlay);
                 TestMenu();
                 TestDrag();

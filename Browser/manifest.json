@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Codex Buddy",
+  "version": "0.6.0",
+  "description": "Show ChatGPT, Gemini and Claude web response status on your local desktop companion.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5+VEJu4oeRWpuKNsIpZBOrOIVP7Wz9YW0xsl2mCLFd/lBjFesXbkP0xUkeCMmcKt4e4/fP6e/QCUfID5F3ePKi//EOfI0nyUxEPno7BCbdUVhZehBY/t7Ffx0CrOnAPIi8aiI2VsTDssrJLYiAwZmUf4lgXuS7+nmwNZkgJtQLwSdH+1DuPjXX4NYwNyNxTtdWb8cwc8Banknis3lVL7Zag/7MCM5syr/wzG1S9aYoeVxKsEbWVpIfnHJmLJCIhvSIE9ibfbAtHCrNsWlgwEhqyBUUlXQLoHk81QjAdLwz02je6PFieXX8ug2ZqaFWZIwxp+J6X0rMMtBHxXrSgLtQIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Codex Buddy",
+    "default_popup": "status.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "detect.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

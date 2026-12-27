@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
+using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
@@ -24,13 +25,16 @@ internal static class AiHooks
     private sealed record Plan(string Path,bool Connect,byte[]? Before,byte[]? After);
     private static readonly UTF8Encoding Utf8=new(false,true);
     private const int MaxBytes=4*1024*1024;
-    private static InvalidDataException Conflict()=>new("기존 연결이나 설정 형식을 확인해 주세요.");
+    private static InvalidDataException Conflict()=>new(T("기존 연결이나 설정 형식을 확인해 주세요.",
+        "Check the existing connection and settings format.","既存の連携と設定形式を確認してください。"));
+
+    private static string Title(Provider p)=>T(p.Label+" 연결 관리","Manage "+p.Label,p.Label+" の連携を管理");
 
     public static void Populate(ToolStripMenuItem root,Form owner)
     {
         foreach(var provider in Providers)
         {
-            var item=new ToolStripMenuItem(provider.Label+" 연결 관리…");
+            var item=new ToolStripMenuItem(Title(provider)+"…");
             item.Click+=(_,_)=>owner.BeginInvoke((Action)(()=>Manage(provider,owner)));
             root.DropDownItems.Add(item);
         }
@@ -39,31 +43,48 @@ internal static class AiHooks
     private static void Manage(Provider provider,Form owner)
     {
         if(owner.IsDisposed) return;
-        string title=provider.Label+" 연결 관리";
+        string title=Title(provider);
         try
         {
             string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string path=Location(provider,home,Environment.GetEnvironmentVariable(provider.Home));
             string exe=Environment.ProcessPath ?? throw Conflict();
             var plan=Prepare(provider,path,exe);
-            string action=plan.Connect ? "연결할까요?" : "연결을 해제할까요?";
+            string action=plan.Connect
+                ? T(provider.Label+" 연결할까요?","Connect "+provider.Label+"?",provider.Label+" と連携しますか？")
+                : T(provider.Label+" 연결을 해제할까요?","Disconnect "+provider.Label+"?",provider.Label+" の連携を解除しますか？");
             string detail=plan.Connect
-                ? "작업 상태가 바뀌면 아래 프로그램을 실행합니다.\n"+exe+
-                  "\n\n도구가 프롬프트를 포함한 이벤트를 이 프로그램으로 전달할 수 있습니다. 대화 내용은 저장하지 않습니다."
-                : "이 프로그램이 추가한 작업 상태 명령만 제거합니다.";
-            string message=provider.Label+" "+action+"\n\n현재 사용자 설정을 변경합니다.\n"+path+"\n\n"+detail+
-                "\n\n다른 프로젝트에도 적용됩니다. 변경 후 해당 도구를 다시 시작하세요.";
+                ? T("작업 상태가 바뀌면 아래 프로그램을 실행합니다.",
+                    "The tool will run this program when a task changes state.",
+                    "タスクの状態が変わると、次のプログラムが実行されます。")+"\n"+exe+"\n\n"+
+                  T("도구가 프롬프트를 포함한 이벤트를 이 프로그램으로 전달할 수 있습니다. 대화 내용은 저장하지 않습니다.",
+                    "The tool may send events containing prompts to this program. Buddy does not save conversations.",
+                    "ツールはプロンプトを含むイベントをこのプログラムに送ることがあります。Buddy は会話内容を保存しません。")
+                : T("이 프로그램이 추가한 작업 상태 명령만 제거합니다.",
+                    "Only the task status commands added by Buddy will be removed.",
+                    "Buddy が追加したタスク通知コマンドだけを削除します。");
+            string message=action+"\n\n"+T("현재 사용자 설정을 변경합니다.",
+                "This will change your user settings.","このユーザーの設定を変更します。")+"\n"+path+"\n\n"+detail+
+                "\n\n"+T("다른 프로젝트에도 적용됩니다. 변경 후 해당 도구를 다시 시작하세요.",
+                    "This applies to all your projects. Restart the tool after making this change.",
+                    "ほかのプロジェクトにも適用されます。変更後にツールを再起動してください。");
             if(MessageBox.Show(owner,message,title,MessageBoxButtons.YesNo,MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             Apply(plan);
-            MessageBox.Show(owner,(plan.Connect?"연결 설정을 저장했습니다.":"연결 설정을 제거했습니다.")+
-                "\n도구를 다시 시작하고 필요한 경우 도구에서 연결을 승인해 주세요.",
+            MessageBox.Show(owner,(plan.Connect?
+                T("연결 설정을 저장했습니다.","Connection settings saved.","連携設定を保存しました。"):
+                T("연결 설정을 제거했습니다.","Connection settings removed.","連携設定を削除しました。"))+
+                "\n"+T("도구를 다시 시작하고 필요한 경우 도구에서 연결을 승인해 주세요.",
+                    "Restart the tool and approve the connection if prompted.",
+                    "ツールを再起動し、必要に応じて連携を承認してください。"),
                 title,MessageBoxButtons.OK,MessageBoxIcon.Information);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or
             ArgumentException or NotSupportedException or JsonException or InvalidOperationException)
         {
-            MessageBox.Show(owner,"설정을 변경할 수 없습니다. 사용자 설정의 JSON 형식, 기존 연결과 쓰기 권한을 확인해 주세요.",
+            MessageBox.Show(owner,T("설정을 변경할 수 없습니다. 사용자 설정의 JSON 형식, 기존 연결과 쓰기 권한을 확인해 주세요.",
+                "Couldn’t change the settings. Check the JSON format, existing connections and write permissions.",
+                "設定を変更できませんでした。設定の JSON 形式、既存の連携、書き込み権限を確認してください。"),
                 title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
     }

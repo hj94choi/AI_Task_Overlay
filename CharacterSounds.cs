@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
 using MediaPlayer = System.Windows.Media.MediaPlayer;
+using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
@@ -15,7 +16,13 @@ namespace Codex_Buddy;
 internal sealed class CharacterSounds : IDisposable
 {
     private enum Cue { Start, Done, Stopped }
-    private static readonly string[] Labels = ["작업 시작","작업 완료","작업 중단"];
+    internal static string CueLabel(int index) => (Cue)index switch
+    {
+        Cue.Start => T("작업 시작","Task started","タスク開始"),
+        Cue.Done => T("작업 완료","Task completed","タスク完了"),
+        Cue.Stopped => T("작업 중단","Task stopped","タスク中断"),
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
     private static readonly int[] Levels = [0,10,25,50,75,100];
     private sealed record Clip(Guid Id, string Extension, string Name);
     private sealed record Settings(int Volume, Clip?[] Clips);
@@ -266,11 +273,13 @@ internal sealed class CharacterSounds : IDisposable
     }
 
     private static void Warn(string text) =>
-        MessageBox.Show(text,"캐릭터 알림음",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        MessageBox.Show(text,PetSounds,MessageBoxButtons.OK,MessageBoxIcon.Warning);
     private void Play(Cue cue,bool preview=false)
     {
         if(disposed || settings.Volume==0 || settings.Clips[(int)cue] is not Clip clip) return;
-        const string failed="재생할 수 없습니다. 다른 WAV 또는 MP3 파일을 선택해 주세요.";
+        string failed=T("재생할 수 없습니다. 다른 WAV 또는 MP3 파일을 선택해 주세요.",
+            "Couldn’t play this sound. Choose another WAV or MP3 file.",
+            "再生できません。別の WAV または MP3 ファイルを選んでください。");
         try
         {
             string file=FileFor(clip);
@@ -300,8 +309,9 @@ internal sealed class CharacterSounds : IDisposable
     private void Pick(Cue cue)
     {
         using var picker=new OpenFileDialog {
-            Title=Labels[(int)cue]+" 알림음 선택 (최대 16 MB)",
-            Filter="알림음 (*.wav, *.mp3)|*.wav;*.mp3", CheckFileExists=true,
+            Title=CueLabel((int)cue)+T(" 알림음 선택 (최대 16 MiB)"," · Choose a sound (up to 16 MiB)",
+                " · 通知音を選択（最大 16 MiB）"),
+            Filter=T("알림음","Sounds","通知音")+" (*.wav, *.mp3)|*.wav;*.mp3", CheckFileExists=true,
             RestoreDirectory=true, AddToRecent=false, DereferenceLinks=false
         };
         if(picker.ShowDialog()==DialogResult.OK) Assign(cue,picker.FileName);
@@ -320,7 +330,9 @@ internal sealed class CharacterSounds : IDisposable
                     try { action(); }
                     catch(Exception ex) when(Expected(ex))
                     {
-                        Warn("저장할 수 없습니다. 로컬 WAV 또는 MP3 파일(최대 16 MB)과 폴더 권한을 확인해 주세요.");
+                        Warn(T("저장할 수 없습니다. 로컬 WAV 또는 MP3 파일(최대 16 MiB)과 폴더 권한을 확인해 주세요.",
+                            "Couldn’t save the sound. Check the local WAV or MP3 file (up to 16 MiB) and folder permissions.",
+                            "保存できませんでした。ローカルの WAV または MP3 ファイル（最大 16 MiB）とフォルダーの権限を確認してください。"));
                     }
                 }
                 if(SynchronizationContext.Current is { } context) context.Post(Run,null);
@@ -331,21 +343,21 @@ internal sealed class CharacterSounds : IDisposable
         foreach(var cue in Enum.GetValues<Cue>())
         {
             var clip=settings.Clips[(int)cue];
-            var name=new StringInfo(clip?.Name ?? "없음");
+            var name=new StringInfo(clip?.Name ?? None);
             string label=name.LengthInTextElements>20 ? name.SubstringByTextElements(0,19)+"…" : name.String;
-            var submenu=new ToolStripMenuItem(Labels[(int)cue]+"  ·  "+label.Replace("&","&&"));
+            var submenu=new ToolStripMenuItem(CueLabel((int)cue)+"  ·  "+label.Replace("&","&&"));
             root.DropDownItems.Add(submenu);
-            Add(submenu,"파일 선택…",()=>Pick(cue));
-            Add(submenu,"미리 듣기",()=>Play(cue,true),clip!=null && settings.Volume>0);
-            Add(submenu,"선택 해제",()=>Assign(cue,null),clip!=null);
+            Add(submenu,T("파일 선택…","Choose file…","ファイルを選択…"),()=>Pick(cue));
+            Add(submenu,T("미리 듣기","Preview","試聴"),()=>Play(cue,true),clip!=null && settings.Volume>0);
+            Add(submenu,T("선택 해제","Clear selection","選択を解除"),()=>Assign(cue,null),clip!=null);
         }
         root.DropDownItems.Add(new ToolStripSeparator());
-        string Level(int v)=>v==0?"음소거":v+"%";
-        var volume=new ToolStripMenuItem("음량  ·  "+Level(settings.Volume));
+        string Level(int v)=>v==0?T("음소거","Mute","ミュート"):v+"%";
+        var volume=new ToolStripMenuItem(T("음량","Volume","音量")+"  ·  "+Level(settings.Volume));
         root.DropDownItems.Add(volume);
         foreach(int v in Levels)
             Add(volume,Level(v),()=>Save(settings with {Volume=v}),check:settings.Volume==v);
-        if(player!=null) Add(root,"재생 중지",Stop);
+        if(player!=null) Add(root,T("재생 중지","Stop playback","再生を停止"),Stop);
     }
 
     public void Dispose()

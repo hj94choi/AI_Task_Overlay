@@ -233,7 +233,8 @@ internal static partial class PetSprites
             new(x-k,y+k),new(x-r+1,y),new(x-k,y-k)];
         g.FillPolygon(fill,points);g.DrawPolygon(pen,points);
     }
-    private static Font Label(float size) => new("Malgun Gothic",size,FontStyle.Bold,GraphicsUnit.Pixel);
+    private static Font Label(float size) =>
+        new(UiLanguage.T("Malgun Gothic","Segoe UI","Yu Gothic UI"),size,FontStyle.Bold,GraphicsUnit.Pixel);
 
     public static Bitmap Paint(int w,int h,Action<Graphics> draw)
     {
@@ -290,8 +291,12 @@ internal static partial class PetSprites
         using var dark=new SolidBrush(Dark);
         using var normal=Label(21);
         var measured=g.MeasureString(face.Text,normal).Width;
-        using var font=Label(Math.Min(21,21*164/measured));
-        float w=Math.Clamp(g.MeasureString(face.Text,font).Width+50,116,216);
+        // Keep letters tall enough at the smallest scale. Only condense the text
+        // when a translated label or several counts would run into the icon.
+        const float available=164;
+        using var font=Label(Math.Clamp(21*available/measured,16,21));
+        float length=g.MeasureString(face.Text,font).Width;
+        float w=Math.Clamp(Math.Min(available,length)+50,116,216);
         float left=(Width-w)/2, x=left+22, mid=214;
         using var pill=new GraphicsPath();
         pill.AddArc(left,194,40,40,90,180);
@@ -317,7 +322,11 @@ internal static partial class PetSprites
                 using(var fill=new SolidBrush(Gold)) g.FillEllipse(fill,x-2.5f,mid+4.5f,5,5);
                 break;
         }
-        g.DrawString(face.Text,font,Brushes.White,new PointF(121,mid-1),Center);
+        var state=g.Save();
+        g.TranslateTransform(121,mid-1);
+        if(length>available)g.ScaleTransform(available/length,1);
+        g.DrawString(face.Text,font,Brushes.White,PointF.Empty,Center);
+        g.Restore(state);
     }
 
     public static void Preview(string file)
@@ -329,8 +338,8 @@ internal static partial class PetSprites
             using var heading=Label(24);
             using var ink=new SolidBrush(Dark);
             g.DrawString($"{Name}  ·  Codex Buddy",heading,ink,38,22);
-            var faces = new[]{ Face.Idle, new Face(Pose.Working,"작업 중"), new Face(Pose.Done,"완료"),
-                               new Face(Pose.Stopped,"중단") };
+            var faces = new[]{ Face.Idle, new Face(Pose.Working,UiLanguage.Working), new Face(Pose.Done,UiLanguage.Done),
+                               new Face(Pose.Stopped,UiLanguage.Stopped) };
             int[] times=[0,150,340,300];
             for (int i=0;i<faces.Length;i++)
             {
