@@ -66,6 +66,14 @@ internal static class Program
 
     private static int Verify(string[] args)
     {
+        if(args is ["--export-settings",var output])
+        {
+            PetSprites.Load(allowOverride:true);
+            using var cues=new CharacterSounds(ProfileTransfer.ActiveDirectory(ProfileTransfer.Root),false);
+            ProfileTransfer.Export(output,cues);
+            Console.WriteLine("Settings exported.");
+            return 0;
+        }
         PetSprites.Load();
         switch(args[0])
         {
@@ -80,6 +88,8 @@ internal static class Program
                 TaskSound.Test();
                 CharacterSounds.Test();
                 PetSprites.Test();
+                ProfileTransferTests.Run();
+                TransferFileTests.Run();
                 WindowTest.CheckStatusEdges();
                 foreach(var pose in Enum.GetValues<Pose>())
                 {

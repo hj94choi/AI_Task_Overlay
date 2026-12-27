@@ -26,7 +26,7 @@ internal sealed class CharacterSounds : IDisposable
     private Settings settings=new(25,new Clip?[3]);
     private MediaPlayer? player;
     private int? previous;
-    private bool disposed;
+    private bool disposed,settingsLoaded;
     private Action<Cue,int>? testSink;
 
     public CharacterSounds(string directory,bool testing)
@@ -37,13 +37,16 @@ internal sealed class CharacterSounds : IDisposable
         limit.Tick+=(_,_)=>Stop();
         try
         {
-            if(!LocalFile(config) || new FileInfo(config).Length>16384) return;
+            if(!LocalFile(config,true)) return;
+            if(!File.Exists(config)) { settingsLoaded=true;return; }
+            if(new FileInfo(config).Length>16384) return;
             var saved=JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(config));
             if(saved?.Clips is not {Length:3} || !Array.Exists(Levels,v=>v==saved.Volume)) return;
             foreach(var clip in saved.Clips)
                 if(clip!=null && (clip.Extension is not (".mp3" or ".wav") ||
                     clip.Name is not {Length:>0 and <=255} || clip.Name!=Path.GetFileName(clip.Name))) return;
             settings=saved;
+            settingsLoaded=true;
         }
         catch(Exception ex) when(Expected(ex)) { }
     }
@@ -107,6 +110,7 @@ internal sealed class CharacterSounds : IDisposable
                     if(b>=128) throw new InvalidDataException();
                     size=(size<<7)+b;
                 }
+                if(size>file.Length-14) throw new InvalidDataException();
                 file.Position=10+size;
                 file.ReadExactly(header[..4]);
             }
@@ -119,7 +123,7 @@ internal sealed class CharacterSounds : IDisposable
     {
         try { File.Delete(path); } catch(Exception e) when(Expected(e)) { }
     }
-    private void Save(Settings next)
+    private void Save(Settings next,bool replace=true)
     {
         EnsureFolder();
         string temp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
@@ -127,12 +131,89 @@ internal sealed class CharacterSounds : IDisposable
         {
             using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 JsonSerializer.Serialize(stream,next);
-            File.Move(temp,config,true);
+            File.Move(temp,config,replace);
             settings=next;
+            settingsLoaded=true;
             Stop();
         }
         finally { Remove(temp); }
     }
+
+    // A transfer contains display names and assigned audio only. Never trust a
+    // display name as a destination path, even after validating its extension.
+    private static string ClipExtension(string? name)
+    {
+        if(name is not {Length:>4 and <=255} || name!=name.Trim() || name[0]=='.' ||
+           name!=Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+            throw new InvalidDataException("Invalid sound name");
+        foreach(char c in name)
+            if(char.IsControl(c) || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')
+                throw new InvalidDataException("Invalid sound name");
+        string extension=Path.GetExtension(name).ToLowerInvariant();
+        if(extension is not (".wav" or ".mp3")) throw new InvalidDataException("Invalid sound extension");
+        string device=name[..name.IndexOf('.')].TrimEnd().ToUpperInvariant();
+        if(device is "CON" or "NUL" or "AUX" or "PRN" or "CONIN$" or "CONOUT$" ||
+           (device.Length==4 && device[..3] is ("COM" or "LPT") && "0123456789¹²³".Contains(device[3])))
+            throw new InvalidDataException("Reserved sound name");
+        return extension;
+    }
+
+    internal TransferSounds ExportSounds()
+    {
+        if(disposed || !settingsLoaded) throw new InvalidDataException("Unavailable sound settings");
+        var result=new TransferClip?[3];
+        for(int i=0;i<result.Length;i++)
+        {
+            if(settings.Clips[i] is not Clip clip) continue;
+            string path=FileFor(clip);
+            if(ClipExtension(clip.Name)!=clip.Extension || !LocalFile(path))
+                throw new InvalidDataException("Missing or invalid sound");
+            using var input=File.OpenRead(path);
+            Validate(input,clip.Extension);
+            input.Position=0;
+            byte[] data=new byte[checked((int)input.Length)];
+            input.ReadExactly(data);
+            result[i]=new TransferClip(clip.Name,data);
+        }
+        return new TransferSounds(settings.Volume,result);
+    }
+
+    // The caller owns this new staging profile and activates it only after every
+    // component succeeds. An existing sound directory must never be overwritten.
+    internal static CharacterSounds PrepareSounds(string directory,bool testing,TransferSounds data)
+    {
+        if(data?.Clips is not {Length:3} || !Array.Exists(Levels,v=>v==data.Volume))
+            throw new InvalidDataException("Invalid sound settings");
+        var clips=new Clip?[3];
+        for(int i=0;i<clips.Length;i++)
+        {
+            if(data.Clips[i] is not TransferClip item) continue;
+            string extension=ClipExtension(item.Name);
+            if(item.Data is null) throw new InvalidDataException("Missing sound data");
+            using var input=new MemoryStream(item.Data,false);
+            Validate(input,extension);
+            clips[i]=new Clip(Guid.NewGuid(),extension,item.Name);
+        }
+        string destination=Path.Combine(Path.GetFullPath(directory),"sounds");
+        if(!LocalFile(destination,true) || Directory.Exists(destination) || File.Exists(destination))
+            throw new InvalidDataException("A fresh sound directory is required");
+        var result=new CharacterSounds(directory,testing);
+        try
+        {
+            result.EnsureFolder();
+            for(int i=0;i<clips.Length;i++)
+            {
+                if(clips[i] is not Clip clip) continue;
+                using var output=new FileStream(result.FileFor(clip),FileMode.CreateNew,FileAccess.Write,FileShare.None);
+                output.Write(data.Clips[i]!.Data);
+            }
+            result.Save(new Settings(data.Volume,clips),replace:false);
+            return result;
+        }
+        catch { result.Dispose(); throw; }
+    }
+
+    internal void ResumeFrom(CharacterSounds previous) => this.previous=previous.previous;
 
     private void Assign(Cue cue,string? path)
     {
@@ -275,6 +356,46 @@ internal sealed class CharacterSounds : IDisposable
         limit.Dispose();
     }
 
+    private static void TestTransfer(string root,byte[] bytes)
+    {
+        static void Reject(Action action)
+        {
+            try { action(); }
+            catch(InvalidDataException) { return; }
+            throw new InvalidOperationException("Expected sound transfer rejection");
+        }
+        string empty=Path.Combine(root,"empty"),mapped=Path.Combine(root,"mapped");
+        using(var muted=PrepareSounds(empty,true,new TransferSounds(0,[null,null,null])))
+            muted.Observe(new(1,0,0,true));
+        using var baseline=new CharacterSounds(empty,true);
+        if(baseline.ExportSounds() is not {Volume:0,Clips:[null,null,null]})
+            throw new InvalidDataException("Silent profile did not persist");
+        baseline.Observe(new(1,0,0,true));
+        const string label="완료 & 알림.WAV";
+        var data=new TransferSounds(50,[null,new TransferClip(label,bytes),null]);
+        using var ready=PrepareSounds(mapped,true,data);
+        int heard=0;
+        ready.testSink=(cue,volume)=>heard+=cue==Cue.Done && volume==50 ? 1 : 100;
+        ready.ResumeFrom(baseline);
+        ready.Observe(new(1,0,0,true));
+        ready.Observe(new(0,1,0,true));
+        if(heard!=1) throw new InvalidDataException("Running gauge lost on sound profile swap");
+        Reject(()=>PrepareSounds(mapped,true,data).Dispose());
+        using var restored=new CharacterSounds(mapped,true);
+        var copy=restored.ExportSounds();
+        if(copy.Volume!=50 || copy.Clips[0]!=null || copy.Clips[2]!=null ||
+           copy.Clips[1] is not {Name:label} item || !bytes.AsSpan().SequenceEqual(item.Data))
+            throw new InvalidDataException("Sound data or display name changed");
+        foreach(string name in new[]{"","../bad.wav","con.wav","x.wav:stream","x.mp3","x.wav "})
+            Reject(()=>PrepareSounds(Path.Combine(root,"rejected"),true,
+                new TransferSounds(25,[new TransferClip(name,bytes),null,null])).Dispose());
+        Reject(()=>PrepareSounds(Path.Combine(root,"rejected"),true,
+            new TransferSounds(25,[new TransferClip("bad.wav",new byte[44]),null,null])).Dispose());
+        File.Delete(restored.FileFor(restored.settings.Clips[1]!));
+        Reject(()=>restored.ExportSounds());
+        Console.WriteLine("PASS sound profile transfer, mute, display names, rejected clips and resumed activity (silent sink)");
+    }
+
     public static void Test()
     {
         var dir=Directory.CreateTempSubdirectory("Buddy_Sounds_");
@@ -282,6 +403,7 @@ internal sealed class CharacterSounds : IDisposable
         {
             string wav=Path.Combine(dir.FullName,"test.wav");
             byte[] bytes=Convert.FromHexString("524946462600000057415645666D74201000000001000100401F0000803E00000200100064617461020000000000");
+            TestTransfer(dir.FullName,bytes);
             File.WriteAllBytes(wav,bytes);
             var hits=new List<Cue>();
             void Record(Cue cue,int volume)

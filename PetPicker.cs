@@ -15,9 +15,9 @@ internal static partial class PetSprites
 
     private static string LocalFolder()
     {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!Path.IsPathFullyQualified(home)) throw new IOException("Missing local application data folder.");
-        return Path.Combine(home, "Codex_Buddy", "pet");
+        string root=ProfileTransfer.Root;
+        if (!Path.IsPathFullyQualified(root)) throw new IOException("Missing local application data folder.");
+        return Path.Combine(ProfileTransfer.ActiveDirectory(root), "pet");
     }
 
     // GDI+ can report corrupt images as ArgumentException or OutOfMemoryException.
@@ -72,17 +72,19 @@ internal static partial class PetSprites
             if (!File.Exists(png)) return null;
             string label = ReadName(() => File.OpenRead(Path.Combine(folder, "name.txt")));
             using var manual = File.OpenRead(png);
-            return new Pet(LoadAtlas(manual), label, "local");
+            return Decode(ReadPng(manual), label, "local");
         }
         if (new FileInfo(marker).Length > 256) throw new InvalidDataException("Invalid pet selection.");
         string[] lines = File.ReadAllLines(marker);
         if (lines.Length == 1 && lines[0] == "bundled") return null;
+        if ((lines.Length is 1 or 2) && lines[0] == "builtin")
+            return Robot(lines.Length == 2 ? SafeName(lines[1]) : "Buddy", "local");
         if (lines.Length != 2 || lines[0].Length != 64 || !Array.TrueForAll(lines[0].ToCharArray(), Uri.IsHexDigit))
             throw new InvalidDataException("Invalid pet selection.");
         string key = lines[0];
         using var file = File.OpenRead(Path.Combine(folder, "imports", key + ".png"));
         VerifyCopy(file, key);
-        return new Pet(LoadAtlas(file), SafeName(lines[1]), "local", key);
+        return Decode(ReadPng(file), SafeName(lines[1]), "local", key);
     }
 
     private static void VerifyCopy(Stream file, string key)
@@ -97,17 +99,17 @@ internal static partial class PetSprites
         if (!string.Equals(Path.GetExtension(fileName), ".png", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Expected a PNG file.");
         byte[] bytes;
-        using (var file = File.OpenRead(fileName))
-        {
-            if (file.Length is < 33 or > MaxBytes) throw new InvalidDataException("Invalid size.");
-            bytes = new byte[(int)file.Length];
-            file.ReadExactly(bytes);
-        }
+        using (var file = File.OpenRead(fileName)) bytes = ReadPng(file);
         string key = Convert.ToHexString(SHA256.HashData(bytes));
         string label = SafeName(Path.GetFileNameWithoutExtension(fileName));
         if (current != null && current.Key == key && current.Name == label) return false;
-        using var stream = new MemoryStream(bytes, writable: false);
-        var next = new Pet(LoadAtlas(stream), label, "local", key);
+        Swap(SaveImage(folder, bytes, key, label, replace: true), ref current);
+        return true;
+    }
+
+    private static Pet SaveImage(string folder, byte[] bytes, string key, string label, bool replace)
+    {
+        var next = Decode(bytes, label, "local", key);
         try
         {
             // Store the exact bytes we validated. Never replace a user's source file.
@@ -120,11 +122,10 @@ internal static partial class PetSprites
                 VerifyCopy(copy, key);
             }
             else WriteAtomic(path, bytes, replace: false);
-            WriteAtomic(Path.Combine(folder, Selection), Encoding.UTF8.GetBytes(key + "\n" + label), replace: true);
+            WriteAtomic(Path.Combine(folder, Selection), Encoding.UTF8.GetBytes(key + "\n" + label), replace);
         }
         catch { next.Dispose(); throw; }
-        Swap(next, ref current);
-        return true;
+        return next;
     }
 
     private static bool Restore(string folder, ref Pet? current)
@@ -185,7 +186,9 @@ internal static partial class PetSprites
             File.Copy(source, manual);
             File.WriteAllText(Path.Combine(folder, "name.txt"), "Original");
             current = ReadLocal(folder);
-            if (current?.Name != "Original") throw new InvalidDataException("Manual pet did not load.");
+            byte[] original = File.ReadAllBytes(source);
+            if (current?.Name != "Original" || !original.AsSpan().SequenceEqual(current?.Png))
+                throw new InvalidDataException("Manual pet did not retain the supplied PNG.");
             if (!Import(folder, source, ref current) || current == null || current.Source != "local" || current.Name != "Mint")
                 throw new InvalidDataException("Valid pet did not activate.");
             var selected = current;
@@ -194,6 +197,7 @@ internal static partial class PetSprites
             catch (InvalidDataException) { rejected = true; }
             using var reopened = ReadLocal(folder);
             if (!rejected || !ReferenceEquals(current, selected) || reopened?.Key != selected.Key ||
+                !original.AsSpan().SequenceEqual(selected.Png) || !original.AsSpan().SequenceEqual(reopened?.Png) ||
                 selected.Frames[(7,0)].GetPixel(96,108).A != 255 || Import(folder, source, ref current))
                 throw new InvalidDataException("Invalid or duplicate selection changed the active pet.");
             if (!Restore(folder, ref current) || current?.Source is not ("embedded" or "builtin") ||

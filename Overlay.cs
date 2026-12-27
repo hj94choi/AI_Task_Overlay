@@ -17,7 +17,8 @@ internal sealed class Overlay : Form
     private static readonly string[] Sizes = ["작게","보통","크게","아주 크게"];
     private readonly string config;
     private readonly TaskSound sound;
-    private readonly CharacterSounds cues;
+    private CharacterSounds cues;
+    private readonly ITransferDialogs transfers;
     private readonly Stopwatch animation = Stopwatch.StartNew();
     private readonly Timer clock = new();
     private readonly SessionMonitor monitor;
@@ -100,14 +101,14 @@ internal sealed class Overlay : Form
         base.WndProc(ref m);
     }
 
-    public Overlay(string path,bool testing=false)
+    public Overlay(string path,bool testing=false,ITransferDialogs? transferDialogs=null)
     {
         test=testing;
+        transfers=transferDialogs??new TransferDialogs(this);
         dismissal=new MenuDismissal(menu,testing);
-        config=test ? Path.Combine(path,"preferences.json") : Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Codex_Buddy","preferences.json");
+        config=Path.Combine(test?path:ProfileTransfer.Root,"preferences.json");
         sound=new TaskSound(Path.Combine(test ? path : Program.CodexHome, "config.toml"));
-        cues=new CharacterSounds(Path.GetDirectoryName(config)!,test);
+        cues=new CharacterSounds(ProfileTransfer.ActiveDirectory(Path.GetDirectoryName(config)!),test);
         try
         {
             if (File.Exists(config) && new FileInfo(config).Length < 4096)
@@ -349,8 +350,36 @@ internal sealed class Overlay : Form
         Item("오른쪽 아래로 이동",()=>{Place(null,null);Save();});
         Item(Visible?"숨기기":"다시 표시",()=>{if(Visible) Hide();else Restore();});
         menu.Items.Add(new ToolStripSeparator());
+        Item("설정 내보내기…",()=>Transfer(false));
+        Item("설정 불러오기…",()=>Transfer(true));
+        menu.Items.Add(new ToolStripSeparator());
         Item("종료", Close);
         e.Cancel=false;
+    }
+
+    private void Transfer(bool importing)
+    {
+        try
+        {
+            string? file=transfers.Choose(importing);
+            if(file==null || closing)return;
+            if(importing)
+            {
+                var bundle=ProfileTransfer.Read(file);
+                if(!transfers.Confirm(bundle) || closing)return;
+                var previous=cues;
+                cues=ProfileTransfer.Import(Path.GetDirectoryName(config)!,test,bundle,previous);
+                previous.Dispose();
+                RefreshStatus();
+            }
+            else ProfileTransfer.Export(file,cues,replace:true);
+        }
+        catch(Exception error) when(TransferDialogs.CanReport(error))
+        {
+            transfers.Finish(importing,error);
+            return;
+        }
+        transfers.Finish(importing,null);
     }
 
     public void PostRestore()=>Post(Restore);

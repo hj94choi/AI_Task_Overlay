@@ -1,0 +1,176 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Codex_Buddy;
+
+internal sealed record TransferPet(string Name, byte[]? Png);
+internal sealed record TransferClip(string Name, byte[] Data);
+internal sealed record TransferSounds(int Volume, TransferClip?[] Clips);
+internal sealed record TransferBundle(TransferPet Pet, TransferSounds Sounds);
+
+internal static class ProfileTransfer
+{
+    // Version 1 has a fixed schema. Neither source paths nor entry names from
+    // the file are used as output paths. The checksum detects accidental damage.
+    private static ReadOnlySpan<byte> Magic => "Codex_Buddy\0\x01"u8;
+    private static readonly UTF8Encoding Utf8 = new(false,true);
+    private const int MiB=1024*1024, DigestSize=32;
+    private const string Marker="active-profile.txt";
+
+    internal static string Root => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Codex_Buddy");
+
+    private static InvalidDataException Invalid() => new("설정 파일이 손상되었거나 지원하지 않는 형식입니다.");
+
+    private static bool Plain(string path) =>
+        (File.GetAttributes(path)&FileAttributes.ReparsePoint)==0;
+
+    internal static string ActiveDirectory(string root)
+    {
+        string marker=Path.Combine(root,Marker);
+        try
+        {
+            if(!File.Exists(marker) || !Plain(marker) || new FileInfo(marker).Length!=32)return root;
+            string id=File.ReadAllText(marker,Utf8);
+            if(!Guid.TryParseExact(id,"N",out _))return root;
+            string profiles=Path.Combine(root,"profiles");
+            string path=Path.Combine(profiles,id);
+            if(Directory.Exists(path) && Plain(profiles) && Plain(path))return path;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or DecoderFallbackException) { }
+        return root;
+    }
+
+    internal static void Export(string path,CharacterSounds cues,bool replace=false)
+    {
+        path=Path.GetFullPath(path);
+        if(!string.Equals(Path.GetExtension(path),".buddy",StringComparison.OrdinalIgnoreCase))throw Invalid();
+        var pet=PetSprites.ExportPet();
+        var sound=cues.ExportSounds();
+        string temp=Path.Combine(Path.GetDirectoryName(path)!,"."+Guid.NewGuid().ToString("N")+".tmp");
+        bool pending=false;
+        try
+        {
+            using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
+            {
+                pending=true;
+                using var writer=new BinaryWriter(file,Utf8,leaveOpen:true);
+                void Name(string label)
+                {
+                    byte[] bytes=Utf8.GetBytes(label);
+                    if(bytes.Length is <1 or >1024)throw Invalid();
+                    writer.Write((ushort)bytes.Length);
+                    writer.Write(bytes);
+                }
+                writer.Write(Magic);
+                file.Position+=DigestSize;
+                Name(pet.Name);
+                writer.Write(pet.Png?.Length??0);
+                if(pet.Png!=null)writer.Write(pet.Png);
+                writer.Write((byte)sound.Volume);
+                foreach(var clip in sound.Clips)
+                {
+                    writer.Write(clip?.Data.Length??0);
+                    if(clip==null)continue;
+                    Name(clip.Name);
+                    writer.Write(clip.Data);
+                }
+                writer.Flush();
+                file.Position=Magic.Length+DigestSize;
+                byte[] checksum=SHA256.HashData(file);
+                file.Position=Magic.Length;
+                file.Write(checksum);
+                file.Flush(true);
+            }
+            File.Move(temp,path,replace);
+            pending=false;
+        }
+        finally
+        {
+            if(pending)File.Delete(temp);
+        }
+    }
+
+    internal static TransferBundle Read(string path)
+    {
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        using var reader=new BinaryReader(stream,Utf8);
+        byte[] Bytes(int length,int limit)
+        {
+            if(length<=0 || length>limit || length>stream.Length-stream.Position)throw Invalid();
+            byte[] bytes=new byte[length];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+        string Name(int limit)
+        {
+            string s=Utf8.GetString(Bytes(reader.ReadUInt16(),1024));
+            if(s.Length>limit || string.IsNullOrWhiteSpace(s) || s.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+                throw Invalid();
+            return s;
+        }
+        try
+        {
+            if(stream.Length>69*MiB || !Bytes(Magic.Length,64).AsSpan().SequenceEqual(Magic))throw Invalid();
+            var expected=Bytes(DigestSize,DigestSize);
+            if(!SHA256.HashData(stream).AsSpan().SequenceEqual(expected))throw Invalid();
+            stream.Position=Magic.Length+DigestSize;
+            string name=Name(24);
+            int imageLength=reader.ReadInt32();
+            var pet=new TransferPet(name,imageLength==0?null:Bytes(imageLength,20*MiB));
+            int volume=reader.ReadByte();
+            if(volume is not (0 or 10 or 25 or 50 or 75 or 100))throw Invalid();
+            var clips=new TransferClip?[3];
+            for(int i=0;i<clips.Length;i++)
+            {
+                int length=reader.ReadInt32();
+                if(length!=0)clips[i]=new TransferClip(Name(255),Bytes(length,16*MiB));
+            }
+            if(stream.Position!=stream.Length)throw Invalid();
+            return new TransferBundle(pet,new TransferSounds(volume,clips));
+        }
+        catch(Exception e) when(e is EndOfStreamException or DecoderFallbackException) {throw Invalid();}
+    }
+
+    // Stage a complete selection before publishing a single pointer.
+    // A failed disk write or interrupted import never pairs a new pet with old cues.
+    internal static CharacterSounds Import(string root,bool testing,TransferBundle bundle,CharacterSounds previous)
+    {
+        string parent=Path.Combine(root,"profiles");
+        Directory.CreateDirectory(parent);
+        if(!Plain(parent))throw Invalid();
+        string id=Guid.NewGuid().ToString("N");
+        string directory=Path.Combine(parent,id);
+        string marker=Path.Combine(root,Marker), pending=Path.Combine(parent,id+".tmp");
+        CharacterSounds? next=null;
+        bool committed=false;
+        Directory.CreateDirectory(directory);
+        try
+        {
+            using var pet=PetSprites.PreparePet(directory,bundle.Pet);
+            next=CharacterSounds.PrepareSounds(directory,testing,bundle.Sounds);
+            next.ResumeFrom(previous);
+            using(var file=new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                file.Write(Utf8.GetBytes(id));
+                file.Flush(true);
+            }
+            if(File.Exists(marker) && !Plain(marker))throw Invalid();
+            File.Move(pending,marker,true);
+            committed=true;
+            pet.Activate();
+            return next;
+        }
+        finally
+        {
+            if(!committed)
+            {
+                next?.Dispose();
+                try {File.Delete(pending);Directory.Delete(directory,true);}
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+    }
+}

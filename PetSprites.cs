@@ -24,7 +24,7 @@ internal static partial class PetSprites
 
     private const int MaxBytes = 20 * 1024 * 1024;
     private sealed record Pet(Dictionary<(int,int),Bitmap> Frames, string Name, string Source,
-        string? Key = null) : IDisposable
+        string? Key = null, byte[]? Png = null) : IDisposable
     {
         public void Dispose()
         {
@@ -44,18 +44,20 @@ internal static partial class PetSprites
 
     // Tests, icon generation and public preview builds never depend on a user's
     // profile. Only normal application startup opts in to the local override.
-    public static void Load(bool allowOverride = false)
+    public static void Load(bool allowOverride = false, string? directory = null)
     {
-        if (active != null) return;
+        if (active != null && directory == null) return;
+        Pet? next = null;
         if (allowOverride)
         {
-            try { active = ReadLocal(LocalFolder()); }
+            // An explicit directory is an already resolved test profile.
+            try { next = ReadLocal(directory == null ? LocalFolder() : Path.Combine(directory, "pet")); }
             catch (Exception error) when (PetError(error))
             {
                 Console.Error.WriteLine("Could not read the optional sprite sheet. Using the bundled pet.");
             }
         }
-        active ??= Bundled();
+        Swap(next ?? Bundled(), ref active);
     }
 
     private static Pet Bundled()
@@ -65,9 +67,14 @@ internal static partial class PetSprites
         if (stream != null)
         {
             string name = ReadName(() => assembly.GetManifestResourceStream("name.txt"));
-            return new Pet(LoadAtlas(stream), name, "embedded");
+            return Decode(ReadPng(stream), name, "embedded");
         }
-        var pet = new Pet(new(), "Buddy", "builtin");
+        return Robot("Buddy", "builtin");
+    }
+
+    private static Pet Robot(string name, string source)
+    {
+        var pet = new Pet(new(), name, source);
         try
         {
             foreach (var (row, delays) in Durations)
@@ -105,6 +112,21 @@ internal static partial class PetSprites
             else if (c is not (' ' or '-' or '_' or '.')) return "Buddy";
         }
         return hasLetter ? name : "Buddy";
+    }
+
+    private static byte[] ReadPng(Stream stream)
+    {
+        if (stream.Length is < 33 or > MaxBytes)
+            throw new InvalidDataException("Sprite sheet must be a PNG up to 20 MiB.");
+        var bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    private static Pet Decode(byte[] bytes, string name, string source, string? key = null)
+    {
+        using var stream = new MemoryStream(bytes, writable: false);
+        return new Pet(LoadAtlas(stream), name, source, key, bytes);
     }
 
     private static Dictionary<(int,int),Bitmap> LoadAtlas(Stream stream)

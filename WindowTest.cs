@@ -76,7 +76,9 @@ internal static class WindowTest
         const string original="[desktop]\nnotifications-turn-mode = 'always'\nnotifications-sound = 'classic'\nnotifications-questions-enabled = true\n";
         File.WriteAllText(settings,original);
         File.WriteAllText(prefs,"{\"Size\":1,\"Still\":false}");
-        using var overlay=new Overlay(temp.FullName,true);
+        string package=Path.Combine(temp.FullName,"test.buddy");
+        var dialogs=new TransferFileTests(package);
+        using var overlay=new Overlay(temp.FullName,true,dialogs);
         void Check(bool ok,string label)
         {
             if(!ok) throw new InvalidDataException(label);
@@ -231,6 +233,33 @@ internal static class WindowTest
                 Add("task_started");await Wait(Pose.Working,7);
                 Check(Frame().Width>small,"larger rendered frame after resize");
                 Add("turn_aborted");await Wait(Pose.Stopped,5);
+                const string save="설정 내보내기…", load="설정 불러오기…";
+                var saved=File.ReadAllBytes(prefs);
+                var native=File.ReadAllBytes(settings);
+                var position=overlay.Bounds;
+                dialogs.Cancel=true;
+                await Choose(save);
+                Check(!File.Exists(package) && dialogs.Completed==0,"cancel picker without writing");
+                dialogs.Cancel=false;
+                await Choose(save);
+                Check(File.Exists(package) && dialogs.Completed==1,"export via status menu");
+                await Choose(load);
+                Check(dialogs.Confirmations==1 && dialogs.Completed==1 &&
+                    ProfileTransfer.ActiveDirectory(temp.FullName)==temp.FullName,"decline before replacement");
+                byte[] exported=File.ReadAllBytes(package);
+                File.WriteAllText(package,"broken");
+                await Choose(load);
+                Check(dialogs.Failures==1 && dialogs.Confirmations==1 &&
+                    ProfileTransfer.ActiveDirectory(temp.FullName)==temp.FullName,"bad file leaves active settings alone");
+                File.WriteAllBytes(package,exported);
+                dialogs.Approve=true;
+                await Choose(load);
+                Check(dialogs.Completed==2 && dialogs.Confirmations==2 &&
+                    ProfileTransfer.ActiveDirectory(temp.FullName)!=temp.FullName && overlay.Bounds==position &&
+                    saved.AsSpan().SequenceEqual(File.ReadAllBytes(prefs)) && native.AsSpan().SequenceEqual(File.ReadAllBytes(settings)) &&
+                    overlay.Current.Pose==Pose.Stopped && overlay.Artwork.Visible,
+                    "confirmed import preserves placement, Codex settings and current task state");
+                TestMenu();
                 code=0;
             }
             catch(Exception ex) {Console.Error.WriteLine(ex);}
@@ -243,7 +272,7 @@ internal static class WindowTest
             File.Delete(second);
             File.Delete(settings);
             File.Delete(prefs);
-            temp.Delete();
+            temp.Delete(true);
         }
     }
 }
