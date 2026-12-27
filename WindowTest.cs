@@ -1,0 +1,249 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Codex_Buddy;
+
+internal static class WindowTest
+{
+    public static void CheckStatusEdges()
+    {
+        foreach (var face in new[]{Face.Idle, new Face(Pose.Working,"작업 중"),
+            new Face(Pose.Done,"완료"), new Face(Pose.Stopped,"중단"), Face.Checking})
+        {
+            var f=PetSprites.Frame(face.Pose,0,false);
+            using var image=PetSprites.Render(new Size(PetSprites.Width,PetSprites.Height),face,f.row,f.col);
+            int center=image.Width/2;
+            // The flat edges transition directly between transparency and the dark fill.
+            foreach(int y in new[]{192,193,194,195,196,232,233,234,235,236})
+            {
+                Color pixel=image.GetPixel(center,y);
+                if(pixel.A>60 && Math.Max(pixel.R,Math.Max(pixel.G,pixel.B))>90)
+                    throw new InvalidDataException($"Unexpected status border at {face.Text} y={y}");
+            }
+            if(image.GetPixel(center,196).A<245 || image.GetPixel(center,232).A<245)
+                throw new InvalidDataException($"Missing status fill for {face.Text}");
+        }
+        Console.WriteLine("PASS borderless status fill in every state");
+    }
+
+    // Optional one-time local receipt from this app only. No desktop or chat capture.
+    public static void CheckStartup(Overlay overlay)
+    {
+        overlay.CaptureFrame=true;
+        overlay.Shown+=async (_,_)=>{
+            try
+            {
+                for(int i=0;i<100 && overlay.Current==Face.Checking;i++) await Task.Delay(100);
+                await Task.Delay(1300);
+                if (overlay.IsDisposed || overlay.LastFrame is not Bitmap image) return;
+                using (var stream=new FileStream("Buddy_Frame.png",FileMode.CreateNew,FileAccess.Write))
+                    image.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+                using var report=new FileStream("Buddy_Status.json",FileMode.CreateNew,FileAccess.Write);
+                JsonSerializer.Serialize(report,new{
+                    visible=overlay.Visible,topmost=overlay.BothPinned,noActivation=overlay.Passive,pet=PetSprites.Source,
+                    spritePasses=overlay.TransparentClicks,spriteAligned=overlay.Artwork.Visible && overlay.Artwork.Bounds==overlay.Bounds,
+                    audioSelection=new TaskSound(Path.Combine(Program.CodexHome,"config.toml")).Diagnostic(),
+                    withinWorkArea=Screen.FromControl(overlay).WorkingArea.Contains(overlay.Bounds),
+                    animation=overlay.MotionEnabled,frames=overlay.PresentedFrames,
+                    pose=overlay.Current.Pose.ToString(),label=overlay.Current.Text,
+                    strip=overlay.Row, width=image.Width,height=image.Height,dpi=overlay.DeviceDpi
+                });
+            }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                Console.Error.WriteLine(ex.Message);
+            }
+            finally {overlay.CaptureFrame=false;}
+        };
+    }
+
+    public static int Run()
+    {
+        int code=1;
+        var temp=Directory.CreateTempSubdirectory("Buddy_UI_");
+        var file=Path.Combine(temp.FullName,"rollout-fixture.jsonl");
+        void Add(string type) => File.AppendAllText(file,JsonSerializer.Serialize(new{
+            timestamp=DateTime.UtcNow, type="event_msg", payload=new{type,turn_id="synthetic"}})+"\n");
+        File.WriteAllText(file,"{\"type\":\"session_meta\",\"payload\":{\"source\":\"vscode\",\"originator\":\"Codex Desktop\"}}\n");
+        var second=Path.Combine(temp.FullName,"rollout-parallel.jsonl");
+        var prefs=Path.Combine(temp.FullName,"preferences.json");
+        var settings=Path.Combine(temp.FullName,"config.toml");
+        const string original="[desktop]\nnotifications-turn-mode = 'always'\nnotifications-sound = 'classic'\nnotifications-questions-enabled = true\n";
+        File.WriteAllText(settings,original);
+        File.WriteAllText(prefs,"{\"Size\":1,\"Still\":false}");
+        using var overlay=new Overlay(temp.FullName,true);
+        void Check(bool ok,string label)
+        {
+            if(!ok) throw new InvalidDataException(label);
+            Console.WriteLine("PASS "+label);
+        }
+        Bitmap Frame() => overlay.LastFrame ?? throw new InvalidDataException("No layered window frame");
+        ToolStripMenuItem Choice(string name) => overlay.MenuForTest().Items.OfType<ToolStripMenuItem>()
+            .Single(x=>x.Text==name);
+        async Task Choose(string name)
+        {
+            var item=Choice(name);
+            if(!item.Enabled) throw new InvalidDataException("Unexpected disabled item: "+name);
+            item.PerformClick();
+            await Task.Delay(100);
+        }
+        void TestDrag()
+        {
+            var before=overlay.Location;
+            var body=new Point(overlay.Width/2,overlay.Height/2);
+            var pill=new Point(overlay.Width/2,214*overlay.Height/240);
+            var from=overlay.PointToScreen(pill);
+            var to=new Point(from.X-23,from.Y-34);
+            Check(!overlay.OnBadge(body) && overlay.OnBadge(pill),"only the badge accepts menu and drag");
+            overlay.BeginDrag(body,from);overlay.DragTo(to);overlay.FinishDrag();
+            Check(overlay.Location==before,"artwork cannot move overlay");
+            overlay.BeginDrag(pill,from);overlay.DragTo(to);overlay.FinishDrag();
+            Check(overlay.Location==new Point(before.X-23,before.Y-34) && overlay.Artwork.Bounds==overlay.Bounds,
+                "drag on badge moves both layers together");
+        }
+
+        void TestMenu()
+        {
+            var badge=new Point(overlay.Width/2,214*overlay.Height/240);
+            var popup=overlay.Popup;
+            overlay.ShowMenuAt(new Point(overlay.Width/2,overlay.Height/2));
+            Check(!popup.Visible,"artwork cannot open menu");
+            overlay.ShowMenuAt(badge);
+            Check(popup.Visible,"badge opens live menu");
+            var sizes=popup.Strip.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="캐릭터 크기");
+            sizes.ShowDropDown();
+            var nested=sizes.DropDown.Bounds;
+            popup.CheckInput(new Point(nested.Left+6,nested.Top+8),true,false,false);
+            Check(popup.Visible && sizes.DropDown.Visible,"submenu stays open for inside click");
+            var outside=new Point(overlay.Left-500,overlay.Top-500);
+            popup.CheckInput(outside,false,false,false);
+            Check(popup.Visible,"pointer leaving alone keeps menu open");
+            popup.CheckInput(outside,true,false,false);
+            Check(!popup.Visible && !sizes.DropDown.Visible,"outside click dismisses full menu");
+            overlay.ShowMenuAt(badge);
+            bool opened=popup.Visible;
+            popup.CheckInput(badge,false,true,false);
+            Check(opened && !popup.Visible,"reopen and dismiss with Escape");
+            overlay.ShowMenuAt(badge);
+            opened=popup.Visible;
+            popup.CheckInput(badge,false,false,true);
+            Check(opened && !popup.Visible && !overlay.Capture,"foreground switch dismisses menu without retaining input");
+        }
+
+        // Sample the character area, excluding the status pill. Never retain or dispose the
+        // overlay's frame across an await; it may be replaced on the next animation tick.
+        int[] Sample()
+        {
+            var image=Frame();
+            int[] pixels=new int[32*24];
+            for(int y=0;y<24;y++)
+                for(int x=0;x<32;x++)
+                    pixels[y*32+x]=image.GetPixel(x*image.Width/32,y*image.Height/32).ToArgb();
+            return pixels;
+        }
+        async Task CheckMotion()
+        {
+            var first=Sample();
+            for(int i=0;i<20;i++)
+            {
+                await Task.Delay(80);
+                if(!first.AsSpan().SequenceEqual(Sample()))
+                {
+                    Check(overlay.Current.Pose==Pose.Working && overlay.Row==7,"distinct working frames");
+                    return;
+                }
+            }
+            throw new InvalidDataException("No movement in working frames");
+        }
+        async Task Wait(Pose pose,int row)
+        {
+            for(int i=0;i<150 && (overlay.Current.Pose!=pose || overlay.Row!=row || overlay.LastFrame==null);i++)
+                await Task.Delay(50);
+            Check(overlay.Current.Pose==pose && overlay.Row==row,$"{pose} / strip {row} / {overlay.Current.Text}");
+            var image=Frame();
+            int opaque=0,total=image.Width*image.Height;
+            for(int y=0;y<image.Height;y++)
+                for(int x=0;x<image.Width;x++)
+                    if(image.GetPixel(x,y).A>200) opaque++;
+            Check(image.GetPixel(0,0).A==0 && image.GetPixel(image.Width-1,image.Height-1).A==0 &&
+                  opaque>total/8 && opaque<total*4/5,
+                  $"transparent edges and rendered content: {opaque} of {total} pixels, {image.Size}");
+        }
+        overlay.Shown+=async (_,_)=>{
+            try
+            {
+                await Wait(Pose.Idle,0);
+                Check(overlay.IsHandleCreated && overlay.Passive && overlay.BothPinned && overlay.Visible,
+                      "visible topmost window, no activation "+overlay.Styles);
+                Add("task_started");await Wait(Pose.Working,7);
+                await CheckMotion();
+                await HitTest.Check(overlay);
+                TestMenu();
+                TestDrag();
+                const string pin="항상 위에 표시", audio="Codex 작업 알림 소리";
+                var cues=Choice("캐릭터 알림음");
+                Check(cues.DropDownItems.OfType<ToolStripMenuItem>().Count(item=>item.Text?.EndsWith("없음")==true)==3,
+                    "start, completion and interruption are initially silent");
+                Check(Choice(pin).Checked && Choice(audio).Checked,"checked defaults with old preference format");
+                await Choose(audio);
+                Check(!Choice(audio).Checked && Choice(pin).Checked && new TaskSound(settings).SelectedName=="none"
+                    && File.ReadAllText(settings).Contains("notifications-turn-mode = 'always'"),
+                    "mute from menu preserves banners and pin state");
+                await Choose(pin);
+                Check(overlay.BothUnpinned && !overlay.TopMost && !overlay.Artwork.TopMost &&
+                      !Choice(pin).Checked && !Choice(audio).Checked,"unpin independent of sound");
+                overlay.Hide();
+                Check(!overlay.Visible && !overlay.Artwork.Visible,"both layers hide");
+                overlay.Restore();
+                Check(overlay.BothUnpinned && !overlay.TopMost && !overlay.Artwork.TopMost && overlay.Artwork.Visible,"restore retains unpinned state");
+                using(var reload=new Overlay(temp.FullName,true))
+                    Check(!reload.TopMost && !reload.Artwork.TopMost,"unpin persisted through reload");
+                await Choose(audio);
+                Check(Choice(audio).Checked && !Choice(pin).Checked && File.ReadAllText(settings)==original,
+                    "restores exact original sound and settings");
+                await Choose(pin);
+                Check(overlay.BothPinned && Choice(pin).Checked,"pin restored on both windows");
+                File.WriteAllText(second,File.ReadLines(file).First()+"\n"+JsonSerializer.Serialize(new{
+                    timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_started",turn_id="other"}})+"\n");
+                for(int i=0;i<120 && overlay.Current.Text!="작업 중 2";i++) await Task.Delay(50);
+                Check(overlay.Current.Text=="작업 중 2","two simultaneous sessions");
+                File.AppendAllText(second,JsonSerializer.Serialize(new{
+                    timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_complete",turn_id="other"}})+"\n");
+                await Wait(Pose.Working,4);
+                Check(overlay.Current.Text=="작업 중 1 · 완료 1","partial completion notice");
+                overlay.Acknowledge();await Wait(Pose.Working,7);
+                Add("task_complete");await Wait(Pose.Done,4);
+                TestMenu();
+                TestDrag();
+                await HitTest.Check(overlay);
+                overlay.ChangeSize(0);
+                overlay.Acknowledge();await Wait(Pose.Idle,0);
+                int small=Frame().Width;
+                Check(overlay.TransparentClicks,"sprite passes through and badge interactive");
+                overlay.Hide();Check(!overlay.Visible,"hide");
+                overlay.Restore();Check(overlay.Visible && overlay.TransparentClicks,"restore and retain click-through");
+                overlay.ChangeSize(3);
+                Add("task_started");await Wait(Pose.Working,7);
+                Check(Frame().Width>small,"larger rendered frame after resize");
+                Add("turn_aborted");await Wait(Pose.Stopped,5);
+                code=0;
+            }
+            catch(Exception ex) {Console.Error.WriteLine(ex);}
+            finally {overlay.Close();}
+        };
+        try {Application.Run(overlay);return code;}
+        finally
+        {
+            File.Delete(file);
+            File.Delete(second);
+            File.Delete(settings);
+            File.Delete(prefs);
+            temp.Delete();
+        }
+    }
+}

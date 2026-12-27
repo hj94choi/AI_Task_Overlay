@@ -1,0 +1,431 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace Codex_Buddy;
+
+internal sealed class Overlay : Form
+{
+    private sealed record Options(int Size=1,int? Right=null,int? Bottom=null,bool Still=false,bool AlwaysOnTop=true);
+    private static readonly double[] Scales = [.53,.68,.88,1.12];
+    private static readonly string[] Sizes = ["작게","보통","크게","아주 크게"];
+    private readonly string config;
+    private readonly TaskSound sound;
+    private readonly CharacterSounds cues;
+    private readonly Stopwatch animation = Stopwatch.StartNew();
+    private readonly Timer clock = new();
+    private readonly SessionMonitor monitor;
+    private readonly Activity status = new();
+    private readonly bool test;
+    private readonly ContextMenuStrip menu = new();
+    private readonly MenuDismissal dismissal;
+    private NotifyIcon? tray;
+    private Point? down;
+    private Point start;
+    private bool moved,ready,soundChanged;
+    private bool partialJump,canAnimate;
+    private Options options = new();
+    private Bitmap? badge;
+    private volatile bool closing;
+    public Face Current { get; private set; } = Face.Checking;
+    public int Row { get; private set; }
+    public Bitmap? LastFrame { get; private set; }
+    public bool MotionEnabled => test || (!options.Still && canAnimate);
+    public int PresentedFrames {get;private set;}
+    public bool Passive => (GetWindowLong(Handle,ExStyle) & NoActivate) != 0;
+    public bool TransparentClicks => (GetWindowLong(Artwork.Handle,ExStyle) & Transparent) != 0
+        && (GetWindowLong(Handle,ExStyle)&Transparent)==0;
+    public bool BothPinned => (GetWindowLong(Handle,ExStyle)&8)!=0 && (GetWindowLong(Artwork.Handle,ExStyle)&8)!=0;
+    internal bool BothUnpinned => ((GetWindowLong(Handle,ExStyle)|GetWindowLong(Artwork.Handle,ExStyle))&8)==0;
+    internal string Styles => $"badge={GetWindowLong(Handle,ExStyle):x}, sprite={GetWindowLong(Artwork.Handle,ExStyle):x}";
+    [DllImport("user32.dll",SetLastError=true)]
+    private static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int cx,int cy,uint flags);
+    internal Form Artwork {get;} = new SpriteWindow();
+    private const int ExStyle=-20, NoActivate=0x08000000, ToolWindow=0x80, Transparent=0x20, Layered=0x80000;
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hwnd,int index);
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]
+    private static extern bool ReadPreference(uint action,uint parameter,out int value,uint flags);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
+    [StructLayout(LayoutKind.Sequential,Pack=1)]
+    private struct Blend {public byte Op,Flags,Opacity,Alpha;}
+    [DllImport("user32.dll",SetLastError=true)]
+    private static extern bool UpdateLayeredWindow(IntPtr window, IntPtr target, ref Point position, ref Size size,
+        IntPtr source, ref Point origin, int key, ref Blend blend, int flags);
+    protected override bool ShowWithoutActivation => true;
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var p=base.CreateParams;
+            p.ExStyle |= NoActivate | ToolWindow | Layered;
+            return p;
+        }
+    }
+    // WS_EX_TRANSPARENT on this separate layered window lets even fully opaque
+    // artwork pass input to a different process. The owner only paints the pill.
+    private sealed class SpriteWindow : Form
+    {
+        internal SpriteWindow()
+        {
+            ShowInTaskbar=false;
+            FormBorderStyle=FormBorderStyle.None;
+            AutoScaleMode=AutoScaleMode.None;
+            StartPosition=FormStartPosition.Manual;
+        }
+        protected override bool ShowWithoutActivation => true;
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var p=base.CreateParams;
+                p.ExStyle|=Transparent|Layered|NoActivate|ToolWindow;
+                return p;
+            }
+        }
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if(m.Msg==0x21) {m.Result=(IntPtr)3;return;} // WM_MOUSEACTIVATE -> MA_NOACTIVATE
+        if(m.Msg==0x1c && m.WParam==IntPtr.Zero) dismissal?.Dismiss(); // WM_ACTIVATEAPP
+        base.WndProc(ref m);
+    }
+
+    public Overlay(string path,bool testing=false)
+    {
+        test=testing;
+        dismissal=new MenuDismissal(menu,testing);
+        config=test ? Path.Combine(path,"preferences.json") : Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Codex_Buddy","preferences.json");
+        sound=new TaskSound(Path.Combine(test ? path : Program.CodexHome, "config.toml"));
+        cues=new CharacterSounds(Path.GetDirectoryName(config)!,test);
+        try
+        {
+            if (File.Exists(config) && new FileInfo(config).Length < 4096)
+                options = JsonSerializer.Deserialize<Options>(File.ReadAllBytes(config)) ?? new();
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException) { }
+        options=options with { Size=Math.Clamp(options.Size,0,Scales.Length-1) };
+        ReadMotion();
+        FormBorderStyle=FormBorderStyle.None;
+        StartPosition=FormStartPosition.Manual;
+        AutoScaleMode=AutoScaleMode.None;
+        ShowInTaskbar=false; TopMost=options.AlwaysOnTop; Text=PetSprites.Name+" · Codex Buddy";
+        Artwork.TopMost=TopMost;
+        AccessibleName=Text;
+        ApplySize();
+        Place(options.Right,options.Bottom);
+        monitor=new SessionMonitor(path);
+        monitor.Changed+=Receive;
+        clock.Tick+=(_,_)=>Animate();
+        menu.Opening+=BuildMenu;
+        LocationChanged+=(_,_)=>AlignArtwork();
+        SizeChanged+=(_,_)=>AlignArtwork();
+        Shown+=(_,_)=>{
+            if(!test)
+            {
+                Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
+                tray=new NotifyIcon {Icon=Icon,ContextMenuStrip=menu,Text=Text,Visible=true};
+                tray.MouseClick+=(_,e)=> {if(e.Button==MouseButtons.Left) Restore();};
+                SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
+                SystemEvents.UserPreferenceChanged+=PreferencesChanged;
+            }
+            ApplySize();
+            Place(options.Right,options.Bottom);
+            ready=true;
+            AlignArtwork();
+            Artwork.Show(this);
+            ApplyPin();
+            Animate();
+            monitor.Start();
+        };
+        MouseDown+=(_,e)=>{ if(e.Button==MouseButtons.Left) BeginDrag(e.Location,Cursor.Position); };
+        MouseMove+=(_,e)=>{ if(e.Button==MouseButtons.Left) DragTo(Cursor.Position); };
+        MouseUp+=(_,e)=>{
+            if(e.Button==MouseButtons.Right) ShowMenuAt(e.Location);
+            if(e.Button==MouseButtons.Left) FinishDrag();
+        };
+        MouseCaptureChanged+=(_,_)=>{if(!Capture)down=null;};
+        DpiChanged+=(_,_)=>Post(()=>{ApplySize();Place(Right,Bottom);Animate();});
+        VisibleChanged+=(_,_)=>{
+            if(!ready || closing || Artwork.IsDisposed) return;
+            if(Visible) {AlignArtwork(); Artwork.Show(this);ApplyPin();Animate();}
+            else {dismissal.Dismiss();clock.Stop(); Artwork.Hide();}
+        };
+        FormClosed+=(_,_)=>{
+            closing=true;
+            clock.Stop();clock.Dispose();
+            monitor.Changed-=Receive; monitor.Dispose();
+            if(!test)
+            {
+                SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
+                SystemEvents.UserPreferenceChanged-=PreferencesChanged;
+            }
+            if(tray!=null){tray.Visible=false;tray.Dispose();}
+            cues.Dispose();dismissal.Dispose();menu.Dispose();Artwork.Dispose();badge?.Dispose();LastFrame?.Dispose();
+        };
+    }
+
+    internal void ShowMenuAt(Point local)
+    {
+        if(!Visible || !OnBadge(local))return;
+        if(menu.Visible) {dismissal.Dismiss();return;}
+        dismissal.Show(this,PointToScreen(local));
+    }
+
+    internal MenuDismissal Popup => dismissal;
+
+    private void AlignArtwork()
+    {
+        if(ready && !closing && !Artwork.IsDisposed && Artwork.Bounds!=Bounds) Artwork.Bounds=Bounds;
+    }
+    internal bool OnBadge(Point point) => badge is not null && point.X>=0 && point.Y>=0 &&
+        point.X<badge.Width && point.Y<badge.Height && badge.GetPixel(point.X,point.Y).A>0;
+    internal void BeginDrag(Point local,Point screen)
+    {
+        if(!OnBadge(local))return;
+        down=screen;start=Location;moved=false;
+        if(!test)Capture=true;
+    }
+    internal void DragTo(Point screen)
+    {
+        if(down is not Point p)return;
+        Size delta=new(screen.X-p.X,screen.Y-p.Y);
+        if(!moved && Math.Abs(delta.Width)+Math.Abs(delta.Height)<4)return;
+        moved=true;
+        Location=start+delta;
+    }
+    internal void FinishDrag()
+    {
+        if(!down.HasValue)return;
+        down=null;
+        if(!test)Capture=false;
+        if(moved){Place(Right,Bottom);Save();}
+        else Acknowledge();
+    }
+
+    private void Post(Action callback)
+    {
+        if (closing || !IsHandleCreated) return;
+        try {BeginInvoke((Action)(()=>{if(!closing)callback();}));}
+        catch(InvalidOperationException) when (closing || !IsHandleCreated) { }
+    }
+    private void Receive(MonitorSnapshot sample) => Post(()=>
+    {
+        cues.Observe(sample);
+        status.Update(sample);
+        partialJump=sample.Completed>0 && sample.Running>0 && sample.Available;
+        RefreshStatus();
+    });
+    public void Acknowledge() {partialJump=false;status.Acknowledge();RefreshStatus();}
+    private void RefreshStatus()
+    {
+        Face next=status.Display;
+        if(next!=Current) animation.Restart();
+        Current=next;
+        Text=PetSprites.Name+" · Codex Buddy · "+Current.Text;
+        AccessibleName=Text;
+        if(tray!=null)tray.Text=Text;
+        Animate();
+    }
+
+    private void Animate()
+    {
+        if(closing || !ready) return;
+        clock.Stop();
+        if(!Visible) return;
+        long elapsed=animation.ElapsedMilliseconds;
+        bool motion=MotionEnabled;
+        bool jump=partialJump && elapsed<1680 && motion;
+        var f=PetSprites.Frame(jump?Pose.Done:Current.Pose,elapsed,motion);
+        var image=PetSprites.RenderSprite(Size,Current,f.row,f.col,status.Completed>0);
+        var label=PetSprites.RenderBadge(Size,Current,f.col);
+        try
+        {
+            AlignArtwork();
+            Present(Handle,label);
+            Present(Artwork.Handle,image);
+            // Keep the composite only for diagnostics and tests.
+            if (test || CaptureFrame)
+            {
+                using var g=Graphics.FromImage(image);
+                g.DrawImageUnscaled(label,0,0);
+            }
+        }
+        catch { image.Dispose();label.Dispose();throw; }
+        badge?.Dispose();
+        badge=label;
+        LastFrame?.Dispose();
+        LastFrame=image; Row=f.row;
+        PresentedFrames++;
+        if(f.nextMs>0){clock.Interval=Math.Max(24,f.nextMs);clock.Start();}
+    }
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal bool CaptureFrame {get;set;}
+    private void Present(IntPtr window,Bitmap bitmap)
+    {
+        IntPtr dc=CreateCompatibleDC(IntPtr.Zero);
+        if(dc==IntPtr.Zero)throw new Win32Exception();
+        IntPtr image=IntPtr.Zero,original=IntPtr.Zero;
+        try
+        {
+            image=bitmap.GetHbitmap(Color.FromArgb(0));
+            original=SelectObject(dc,image);
+            var pos=Location; var size=bitmap.Size; var origin=Point.Empty;
+            var blend=new Blend{Opacity=(byte)(test? 2:255),Alpha=1};
+            if(!UpdateLayeredWindow(window,IntPtr.Zero,ref pos,ref size,dc,ref origin,0,ref blend,2))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+        finally
+        {
+            if(original!=IntPtr.Zero) SelectObject(dc,original);
+            if(image!=IntPtr.Zero) DeleteObject(image);
+            DeleteDC(dc);
+        }
+    }
+
+    internal ContextMenuStrip MenuForTest()
+    {
+        if(!test)throw new InvalidOperationException();
+        BuildMenu(null,new CancelEventArgs());
+        return menu;
+    }
+    private void BuildMenu(object? sender, CancelEventArgs e)
+    {
+        while(menu.Items.Count>0)
+        {
+            var first=menu.Items[0];
+            menu.Items.RemoveAt(0);
+            first.Dispose();
+        }
+        ToolStripMenuItem Item(string text,Action action,bool check=false)
+        {
+            var item=new ToolStripMenuItem(text){Checked=check};
+            item.Click+=(_,_)=>Post(action);
+            menu.Items.Add(item);
+            return item;
+        }
+        Item(PetSprites.Name+"  ·  "+Current.Text,Acknowledge).Enabled=false;
+        if(status.Completed+status.Interrupted>0) Item("알림 확인",Acknowledge);
+        menu.Items.Add(new ToolStripSeparator());
+        try
+        {
+            bool audible=sound.Enabled;
+            var audio=Item("Codex 작업 알림 소리",()=>SetSound(!audible),audible);
+            if(soundChanged)Item("소리 변경 미반영 시 Codex 재시작",()=>{}).Enabled=false;
+            audio.ToolTipText="작업 완료 · 승인 요청 · 질문의 소리만 변경합니다. 배너는 유지됩니다.\nCodex를 다시 시작해야 적용될 수 있습니다.";
+        }
+        catch(Exception ex) when(TaskSound.IsSettingError(ex))
+        {
+            Item("Codex 작업 알림 소리  ·  설정 확인 필요",()=>{}).Enabled=false;
+        }
+        var sounds=new ToolStripMenuItem("캐릭터 알림음");
+        cues.Populate(sounds);
+        menu.Items.Add(sounds);
+        Item("항상 위에 표시",()=>SetPinned(!options.AlwaysOnTop),options.AlwaysOnTop);
+        menu.Items.Add(new ToolStripSeparator());
+        Item("캐릭터 바꾸기…",()=>{if(PetSprites.Pick())RefreshStatus();});
+        if(PetSprites.Source=="local")Item("기본 캐릭터로 복원",()=>{if(PetSprites.Reset())RefreshStatus();});
+        var sizes=new ToolStripMenuItem("캐릭터 크기");
+        for(int i=0;i<Scales.Length;i++)
+        {
+            int size=i;
+            var item=new ToolStripMenuItem(Sizes[i]){Checked=options.Size==i};
+            item.Click+=(_,_)=>Post(()=>ChangeSize(size));
+            sizes.DropDownItems.Add(item);
+        }
+        menu.Items.Add(sizes);
+        Item("동작 줄이기",()=>{options=options with{Still=!options.Still};Animate();Save();},options.Still);
+        Item("오른쪽 아래로 이동",()=>{Place(null,null);Save();});
+        Item(Visible?"숨기기":"다시 표시",()=>{if(Visible) Hide();else Restore();});
+        menu.Items.Add(new ToolStripSeparator());
+        Item("종료", Close);
+        e.Cancel=false;
+    }
+
+    public void PostRestore()=>Post(Restore);
+    public void PostExit()=>Post(Close);
+    public void Restore()
+    {
+        if (closing) return;
+        if(!Visible) Show();
+        Place(options.Right,options.Bottom);
+        Animate();
+    }
+    private void SetPinned(bool enabled)
+    {
+        options=options with {AlwaysOnTop=enabled};
+        ApplyPin();
+        Save();
+    }
+    private void ApplyPin()
+    {
+        bool enabled=options.AlwaysOnTop;
+        TopMost=enabled;
+        Artwork.TopMost=enabled;
+        // Showing an owned window may change its native Z band. Reapply both handles
+        // after Show without moving focus or involving a window outside this overlay.
+        foreach(var h in new[]{Handle,Artwork.Handle})
+            if(!SetWindowPos(h,(IntPtr)(enabled?-1:-2),0,0,0,0,0x213))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    private void SetSound(bool enabled)
+    {
+        try { sound.Set(enabled); soundChanged=true; }
+        catch(Exception ex) when (TaskSound.IsSettingError(ex))
+        {
+            if(test)throw;
+            MessageBox.Show("Codex 작업 알림 소리 설정을 저장하지 못했습니다. 설정 파일을 확인해 주세요.",
+                            PetSprites.Name+" · Codex Buddy",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+    }
+    private void ApplySize()
+    {
+        double factor=Scales[options.Size]*DeviceDpi/96.0;
+        Size=new Size((int)Math.Round(factor*PetSprites.Width),(int)Math.Round(factor*PetSprites.Height));
+    }
+    public void ChangeSize(int size)
+    {
+        int x=Right,y=Bottom;
+        options=options with {Size=size};
+        ApplySize();Place(x,y);Animate();Save();
+    }
+    private void DisplaysChanged(object? sender,EventArgs e)=>Post(()=>{Place(options.Right,options.Bottom);Animate();});
+    private void ReadMotion() => canAnimate=(!ReadPreference(0x1042,0,out int enabled,0) || enabled!=0)
+        && !SystemInformation.HighContrast;
+    private void PreferencesChanged(object sender,UserPreferenceChangedEventArgs e)=>Post(()=>{ReadMotion();Animate();});
+    private void Place(int? right,int? bottom)
+    {
+        var screen=right.HasValue && bottom.HasValue
+            ? Screen.FromPoint(new Point(right.Value-1,bottom.Value-1))
+            : Screen.PrimaryScreen ?? Screen.AllScreens[0];
+        var area=screen.WorkingArea;
+        int x=Math.Clamp((right??area.Right-22)-Width,area.Left,Math.Max(area.Left,area.Right-Width));
+        int y=Math.Clamp((bottom??area.Bottom-20)-Height,area.Top,Math.Max(area.Top,area.Bottom-Height));
+        Location=new Point(x,y);
+        options=options with {Right=Right,Bottom=Bottom};
+    }
+    private void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+            File.WriteAllBytes(config,JsonSerializer.SerializeToUtf8Bytes(options));
+        }
+        catch(Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if(tray!=null) tray.Text=PetSprites.Name+" · 설정을 저장하지 못했습니다";
+        }
+    }
+}
