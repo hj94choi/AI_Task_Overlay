@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -12,9 +11,8 @@ namespace Codex_Buddy;
 
 internal sealed class Overlay : Form
 {
-    private sealed record Options(int Size=1,int? Right=null,int? Bottom=null,bool Still=false,bool AlwaysOnTop=true);
     private static readonly double[] Scales = [.53,.68,.88,1.12];
-    private static readonly string[] Sizes = ["작게","보통","크게","아주 크게"];
+    internal static readonly string[] Sizes = ["작게","보통","크게","아주 크게"];
     private readonly string config;
     private readonly TaskSound sound;
     private CharacterSounds cues;
@@ -22,6 +20,11 @@ internal sealed class Overlay : Form
     private readonly Stopwatch animation = Stopwatch.StartNew();
     private readonly Timer clock = new();
     private readonly SessionMonitor monitor;
+    private readonly AiActivity sources=new();
+    private readonly Timer sourceClock=new() {Interval=1000};
+    private bool externalOnly;
+    private long closeAfter;
+    private readonly bool independent;
     private readonly Activity status = new();
     private readonly bool test;
     private readonly ContextMenuStrip menu = new();
@@ -31,13 +34,14 @@ internal sealed class Overlay : Form
     private Point start;
     private bool moved,ready,soundChanged;
     private bool partialJump,canAnimate;
-    private Options options = new();
+    private OverlayOptions options;
     private Bitmap? badge;
     private volatile bool closing;
     public Face Current { get; private set; } = Face.Checking;
     public int Row { get; private set; }
     public Bitmap? LastFrame { get; private set; }
-    public bool MotionEnabled => test || (!options.Still && canAnimate);
+    public bool MotionEnabled => !options.Still && (test || canAnimate);
+    internal bool ReducedMotion => options.Still;
     public int PresentedFrames {get;private set;}
     public bool Passive => (GetWindowLong(Handle,ExStyle) & NoActivate) != 0;
     public bool TransparentClicks => (GetWindowLong(Artwork.Handle,ExStyle) & Transparent) != 0
@@ -101,21 +105,19 @@ internal sealed class Overlay : Form
         base.WndProc(ref m);
     }
 
-    public Overlay(string path,bool testing=false,ITransferDialogs? transferDialogs=null)
+    public Overlay(string path,bool testing=false,ITransferDialogs? transferDialogs=null,bool external=false)
     {
         test=testing;
+        externalOnly=external;
+        independent=!testing && !Directory.Exists(path);
+        closeAfter=Environment.TickCount64+30000;
+        sourceClock.Tick+=(_,_)=>CheckSources();
         transfers=transferDialogs??new TransferDialogs(this);
         dismissal=new MenuDismissal(menu,testing);
         config=Path.Combine(test?path:ProfileTransfer.Root,"preferences.json");
         sound=new TaskSound(Path.Combine(test ? path : Program.CodexHome, "config.toml"));
         cues=new CharacterSounds(ProfileTransfer.ActiveDirectory(Path.GetDirectoryName(config)!),test);
-        try
-        {
-            if (File.Exists(config) && new FileInfo(config).Length < 4096)
-                options = JsonSerializer.Deserialize<Options>(File.ReadAllBytes(config)) ?? new();
-        }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException) { }
-        options=options with { Size=Math.Clamp(options.Size,0,Scales.Length-1) };
+        options=OverlayOptions.Load(config);
         ReadMotion();
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
@@ -134,6 +136,7 @@ internal sealed class Overlay : Form
         Shown+=(_,_)=>{
             if(!test)
             {
+                sourceClock.Start();
                 Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
                 tray=new NotifyIcon {Icon=Icon,ContextMenuStrip=menu,Text=Text,Visible=true};
                 tray.MouseClick+=(_,e)=> {if(e.Button==MouseButtons.Left) Restore();};
@@ -164,6 +167,7 @@ internal sealed class Overlay : Form
         };
         FormClosed+=(_,_)=>{
             closing=true;
+            sourceClock.Stop();sourceClock.Dispose();
             clock.Stop();clock.Dispose();
             monitor.Changed-=Receive; monitor.Dispose();
             if(!test)
@@ -221,16 +225,43 @@ internal sealed class Overlay : Form
         catch(InvalidOperationException) when (closing || !IsHandleCreated) { }
     }
     private void Receive(MonitorSnapshot sample) => Post(()=>
+        Observe(sources.Desktop(sample,externalOnly || independent)));
+
+    internal void PostSignal(AiSignal incoming)=>Post(()=>ReceiveExternal(incoming));
+    internal void ReceiveExternal(AiSignal incoming)
     {
+        var sample=sources.Accept(incoming,Environment.TickCount64);
+        if(sample==null)return;
+        closeAfter=Environment.TickCount64+30000;
+        if(!status.Available)cues.Observe(new MonitorSnapshot(0,0,0,true));
+        Observe(sample);
+    }
+
+    private void CheckSources()
+    {
+        long now=Environment.TickCount64;
+        if(sources.Expire(now) is { } expired)
+        {
+            Observe(expired);
+            closeAfter=now+30000;
+        }
+        if(externalOnly && sources.ExternalCount==0 && now>=closeAfter && !menu.Visible && Enabled)
+            Close();
+    }
+
+    private void Observe(MonitorSnapshot sample)
+    {
+        if(status.Running==0 && sample.Running>0 && sample.Completed+sample.Interrupted==0)
+            sources.Acknowledge();
         cues.Observe(sample);
         status.Update(sample);
         partialJump=sample.Completed>0 && sample.Running>0 && sample.Available;
         RefreshStatus();
-    });
-    public void Acknowledge() {partialJump=false;status.Acknowledge();RefreshStatus();}
+    }
+    public void Acknowledge() {partialJump=false;sources.Acknowledge();status.Acknowledge();RefreshStatus();}
     private void RefreshStatus()
     {
-        Face next=status.Display;
+        Face next=sources.Describe(status.Display);
         if(next!=Current) animation.Restart();
         Current=next;
         Text=PetSprites.Name+" · Codex Buddy · "+Current.Text;
@@ -317,9 +348,16 @@ internal sealed class Overlay : Form
             return item;
         }
         Item(PetSprites.Name+"  ·  "+Current.Text,Acknowledge).Enabled=false;
+        if(sources.ExternalCount>0 || status.Completed+status.Interrupted>0)
+        {
+            var breakdown=new ToolStripMenuItem("AI별 작업 상태");
+            foreach(string entry in sources.Breakdown())breakdown.DropDownItems.Add(entry).Enabled=false;
+            if(breakdown.HasDropDownItems)menu.Items.Add(breakdown);
+            else breakdown.Dispose();
+        }
         if(status.Completed+status.Interrupted>0) Item("알림 확인",Acknowledge);
         menu.Items.Add(new ToolStripSeparator());
-        try
+        if(sound.HomeExists)try
         {
             bool audible=sound.Enabled;
             var audio=Item("Codex 작업 알림 소리",()=>SetSound(!audible),audible);
@@ -350,6 +388,9 @@ internal sealed class Overlay : Form
         Item("오른쪽 아래로 이동",()=>{Place(null,null);Save();});
         Item(Visible?"숨기기":"다시 표시",()=>{if(Visible) Hide();else Restore();});
         menu.Items.Add(new ToolStripSeparator());
+        var providers=new ToolStripMenuItem("AI 연결");
+        AiHooks.Populate(providers,this);
+        menu.Items.Add(providers);
         Item("설정 내보내기…",()=>Transfer(false));
         Item("설정 불러오기…",()=>Transfer(true));
         menu.Items.Add(new ToolStripSeparator());
@@ -368,11 +409,22 @@ internal sealed class Overlay : Form
                 var bundle=ProfileTransfer.Read(file);
                 if(!transfers.Confirm(bundle) || closing)return;
                 var previous=cues;
+                bool changed=bundle.Options!=null && sound.HomeExists && sound.Enabled!=bundle.Options.CodexSound;
                 cues=ProfileTransfer.Import(Path.GetDirectoryName(config)!,test,bundle,previous);
                 previous.Dispose();
+                if(bundle.Options is { } selected)
+                {
+                    soundChanged|=changed;
+                    int right=Right,bottom=Bottom;
+                    bool resize=options.Size!=selected.Size;
+                    bool repin=options.AlwaysOnTop!=selected.AlwaysOnTop;
+                    options=options.Apply(selected) with {OfflineSound=sound.HomeExists?null:selected.CodexSound};
+                    if(resize){ApplySize();Place(right,bottom);}
+                    if(repin)ApplyPin();
+                }
                 RefreshStatus();
             }
-            else ProfileTransfer.Export(file,cues,replace:true);
+            else ProfileTransfer.Export(file,cues,replace:true,options:options.Portable(sound));
         }
         catch(Exception error) when(TransferDialogs.CanReport(error))
         {
@@ -382,8 +434,14 @@ internal sealed class Overlay : Form
         transfers.Finish(importing,null);
     }
 
-    public void PostRestore()=>Post(Restore);
-    public void PostExit()=>Post(Close);
+    public void PostRestore()=>Post(()=>{externalOnly=false;Restore();});
+    public void PostAttach()=>Post(()=>externalOnly=false);
+    public void PostExit()=>Post(()=>
+    {
+        if(sources.ExternalCount==0){Close();return;}
+        externalOnly=true;
+        Observe(sources.Desktop(new(0,0,0,true),true));
+    });
     public void Restore()
     {
         if (closing) return;
@@ -450,7 +508,7 @@ internal sealed class Overlay : Form
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(config)!);
-            File.WriteAllBytes(config,JsonSerializer.SerializeToUtf8Bytes(options));
+            options.Save(config);
         }
         catch(Exception e) when (e is IOException or UnauthorizedAccessException)
         {

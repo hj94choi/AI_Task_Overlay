@@ -8,13 +8,16 @@ namespace Codex_Buddy;
 internal sealed record TransferPet(string Name, byte[]? Png);
 internal sealed record TransferClip(string Name, byte[] Data);
 internal sealed record TransferSounds(int Volume, TransferClip?[] Clips);
-internal sealed record TransferBundle(TransferPet Pet, TransferSounds Sounds);
+// Deliberately a separate allowlist from the local preferences (no coordinates).
+internal sealed record TransferOptions(int Size,bool AlwaysOnTop,bool Still,bool CodexSound);
+internal sealed record TransferBundle(TransferPet Pet,TransferSounds Sounds,TransferOptions? Options=null);
 
 internal static class ProfileTransfer
 {
-    // Version 1 has a fixed schema. Neither source paths nor entry names from
-    // the file are used as output paths. The checksum detects accidental damage.
-    private static ReadOnlySpan<byte> Magic => "Codex_Buddy\0\x01"u8;
+    // V2 appends four bytes to the V1 media body, covered by the same digest.
+    // A V1 bundle leaves the receiving PC's options untouched.
+    private static ReadOnlySpan<byte> Magic => "Codex_Buddy\0"u8;
+    private static int HeaderLength => Magic.Length+1;
     private static readonly UTF8Encoding Utf8 = new(false,true);
     private const int MiB=1024*1024, DigestSize=32;
     private const string Marker="active-profile.txt";
@@ -43,8 +46,9 @@ internal static class ProfileTransfer
         return root;
     }
 
-    internal static void Export(string path,CharacterSounds cues,bool replace=false)
+    internal static void Export(string path,CharacterSounds cues,bool replace=false,TransferOptions? options=null)
     {
+        if(options is { Size: <0 or >3 })throw Invalid();
         path=Path.GetFullPath(path);
         if(!string.Equals(Path.GetExtension(path),".buddy",StringComparison.OrdinalIgnoreCase))throw Invalid();
         var pet=PetSprites.ExportPet();
@@ -65,6 +69,7 @@ internal static class ProfileTransfer
                     writer.Write(bytes);
                 }
                 writer.Write(Magic);
+                writer.Write((byte)(options==null?1:2));
                 file.Position+=DigestSize;
                 Name(pet.Name);
                 writer.Write(pet.Png?.Length??0);
@@ -77,10 +82,17 @@ internal static class ProfileTransfer
                     Name(clip.Name);
                     writer.Write(clip.Data);
                 }
+                if(options!=null)
+                {
+                    writer.Write((byte)options.Size);
+                    writer.Write(options.AlwaysOnTop);
+                    writer.Write(options.Still);
+                    writer.Write(options.CodexSound);
+                }
                 writer.Flush();
-                file.Position=Magic.Length+DigestSize;
+                file.Position=HeaderLength+DigestSize;
                 byte[] checksum=SHA256.HashData(file);
-                file.Position=Magic.Length;
+                file.Position=HeaderLength;
                 file.Write(checksum);
                 file.Flush(true);
             }
@@ -114,9 +126,11 @@ internal static class ProfileTransfer
         try
         {
             if(stream.Length>69*MiB || !Bytes(Magic.Length,64).AsSpan().SequenceEqual(Magic))throw Invalid();
+            int version=reader.ReadByte();
+            if(version is not (1 or 2))throw Invalid();
             var expected=Bytes(DigestSize,DigestSize);
             if(!SHA256.HashData(stream).AsSpan().SequenceEqual(expected))throw Invalid();
-            stream.Position=Magic.Length+DigestSize;
+            stream.Position=HeaderLength+DigestSize;
             string name=Name(24);
             int imageLength=reader.ReadInt32();
             var pet=new TransferPet(name,imageLength==0?null:Bytes(imageLength,20*MiB));
@@ -128,8 +142,16 @@ internal static class ProfileTransfer
                 int length=reader.ReadInt32();
                 if(length!=0)clips[i]=new TransferClip(Name(255),Bytes(length,16*MiB));
             }
+            TransferOptions? options=null;
+            if(version==2)
+            {
+                int size=reader.ReadByte();
+                if(size>3)throw Invalid();
+                bool Flag()=>reader.ReadByte() switch {0=>false,1=>true,_=>throw Invalid()};
+                options=new TransferOptions(size,Flag(),Flag(),Flag());
+            }
             if(stream.Position!=stream.Length)throw Invalid();
-            return new TransferBundle(pet,new TransferSounds(volume,clips));
+            return new TransferBundle(pet,new TransferSounds(volume,clips),options);
         }
         catch(Exception e) when(e is EndOfStreamException or DecoderFallbackException) {throw Invalid();}
     }
@@ -158,7 +180,10 @@ internal static class ProfileTransfer
                 file.Flush(true);
             }
             if(File.Exists(marker) && !Plain(marker))throw Invalid();
-            File.Move(pending,marker,true);
+            void Commit()=>File.Move(pending,marker,true);
+            if(bundle.Options is { } options)
+                OverlayOptions.WithTransfer(root,testing,options,Commit);
+            else Commit();
             committed=true;
             pet.Activate();
             return next;

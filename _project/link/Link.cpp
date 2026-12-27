@@ -18,7 +18,11 @@ struct Handle {
 
 bool IsReady() {
     Handle ready(OpenEventW(SYNCHRONIZE, FALSE, Ready));
-    return ready.h && WaitForSingleObject(ready.h, 0) == WAIT_OBJECT_0;
+    if (!ready.h || WaitForSingleObject(ready.h, 0) != WAIT_OBJECT_0) return false;
+    // A task from another AI may have opened Buddy before Codex started.
+    Handle attached(OpenEventW(EVENT_MODIFY_STATE,FALSE,L"Local\\Codex_Buddy_Desktop_Attached"));
+    if (attached.h) SetEvent(attached.h);
+    return true;
 }
 
 // A normal second launch should restore a hidden pet. A background attach must

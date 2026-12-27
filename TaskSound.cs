@@ -20,6 +20,7 @@ internal sealed class TaskSound
     private readonly record struct Setting(string Name, Line? Header, Line? Entry, int ValueStart);
 
     public TaskSound(string configPath) => path = Path.GetFullPath(configPath);
+    public bool HomeExists => Directory.Exists(Path.GetDirectoryName(path));
     public string SelectedName => Find(Decode(Read(),out _)).Name;
     public bool Enabled => SelectedName != "none";
     public static bool IsSettingError(Exception error) => error is
@@ -38,6 +39,7 @@ internal sealed class TaskSound
             return File.ReadAllBytes(path);
         }
         catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
     }
 
     private static string Decode(byte[]? input, out bool bom)
@@ -49,38 +51,80 @@ internal sealed class TaskSound
         return s;
     }
 
-    public void Set(bool enabled)
+    public void Set(bool enabled) => WithSelection(enabled,static ()=>{});
+
+    // The profile activation is the final operation. Do not interpret a second
+    // toggle as an undo: a missing file, comments, and the old choice all matter.
+    internal void WithSelection(bool enabled,Action commit)
     {
+        ArgumentNullException.ThrowIfNull(commit);
         byte[]? original = Read();
         string text = Decode(original,out bool bom);
         var current = Find(text);
-        if ((current.Name != "none") == enabled) return;
+        if ((current.Name != "none") == enabled)
+        {
+            Verify(original);
+            commit();
+            return;
+        }
         string updated = Change(text,current,enabled);
         if ((Find(updated).Name != "none") != enabled) throw Unsupported();
         byte[] bytes = Utf8.GetBytes(bom ? "\uFEFF" + updated : updated);
-        string temp = Path.Combine(Path.GetDirectoryName(path)!, ".buddy-" + Guid.NewGuid().ToString("N") + ".tmp");
-        bool pending = false;
+        Publish(original,bytes);
         try
         {
-            using(var output = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            Verify(bytes);
+            commit();
+        }
+        catch
+        {
+            try
             {
-                pending = true;
-                output.Write(bytes);
+                Publish(bytes,original);
+                Verify(original);
+            }
+            catch(Exception error) when(IsSettingError(error))
+            {
+                throw new IOException("Codex 설정이 변경되었거나 복원할 수 없습니다. 알림음 설정을 확인해 주세요.");
+            }
+            throw;
+        }
+    }
+
+    private void Verify(byte[]? expected)
+    {
+        byte[]? actual=Read();
+        if(actual==null ? expected!=null : expected==null || !actual.AsSpan().SequenceEqual(expected))
+            throw new IOException("Codex 설정이 변경되었습니다. 다시 시도해 주세요.");
+    }
+
+    private void Publish(byte[]? expected,byte[]? replacement)
+    {
+        string? pending=null;
+        try
+        {
+            if(replacement!=null)
+            {
+                string temp=Path.Combine(Path.GetDirectoryName(path)!, ".buddy-"+Guid.NewGuid().ToString("N")+".tmp");
+                using var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+                pending=temp;
+                output.Write(replacement);
                 output.Flush(true);
             }
-            // Fail on a concurrent save. Never overwrite a newly created configuration.
-            if(original == null) File.Move(temp,path);
+            if(expected==null) File.Move(pending!,path); // never overwrite a new file
             else
             {
-                byte[]? check = Read();
-                if(check == null || !original.AsSpan().SequenceEqual(check))
-                    throw new IOException("Codex 설정이 변경되었습니다. 다시 시도해 주세요.");
-                File.Replace(temp,path,null);
+                // Exclude in-place writers during comparison and replacement.
+                // The same whole-file check protects another editor on rollback.
+                if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw Unsupported();
+                using var guard=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+                Verify(expected);
+                if(pending==null) File.Delete(path);
+                else File.Replace(pending,path,null);
             }
-            pending = false;
-            if (SelectedName != Find(updated).Name) throw new IOException("알림음 설정을 확인할 수 없습니다.");
+            pending=null;
         }
-        finally { if(pending) File.Delete(temp); }
+        finally { if(pending!=null) File.Delete(pending); }
     }
 
     private static string Change(string text,Setting setting,bool enabled)
@@ -240,6 +284,69 @@ internal sealed class TaskSound
         if(depth!=0 || quote!='\0') throw Unsupported();
     }
 
+    private static void TestSelection(TaskSound sound,string file)
+    {
+        const string classic="\uFEFF[desktop]\r\nnotifications-sound='classic' # retain\r\nnotifications-turn-mode='always'\r\n";
+        const string muted="[desktop]\nnotifications-sound='none' # saved";
+        var failure=new InvalidOperationException("Synthetic profile activation failure");
+        void RollBack(string? initial,bool enabled,string selected)
+        {
+            byte[]? before=initial==null ? null : Utf8.GetBytes(initial);
+            if(before==null) File.Delete(file); else File.WriteAllBytes(file,before);
+            int calls=0;
+            try
+            {
+                sound.WithSelection(enabled,()=>{
+                    calls++;
+                    if(sound.SelectedName!=selected) throw new InvalidDataException("Selection unavailable at commit");
+                    throw failure;
+                });
+                throw new InvalidDataException("Commit failure was suppressed");
+            }
+            catch(InvalidOperationException ex) when(ReferenceEquals(ex,failure)) { }
+            if(calls!=1 || (before==null ? File.Exists(file) : !before.AsSpan().SequenceEqual(File.ReadAllBytes(file))))
+                throw new InvalidDataException("Incomplete sound rollback");
+        }
+        RollBack(null,false,"none");
+        RollBack(null,true,"default");
+        RollBack("",false,"none");
+        RollBack("model='fixture'",false,"none");
+        RollBack(classic,false,"none");
+        RollBack("[desktop]\nnotifications-sound='default'\n",false,"none");
+        RollBack(muted,true,"default");
+        RollBack(muted,false,"none");
+        File.WriteAllBytes(file,Utf8.GetBytes(classic));
+        sound.Set(false);
+        int count=0;
+        sound.WithSelection(true,()=>{
+            if(sound.SelectedName!="classic") throw new InvalidDataException("Lost previous choice");
+            count++;
+        });
+        // A matching state must still activate the profile without reopening for writes.
+        using(var readOnly=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read))
+            sound.WithSelection(true,()=>count++);
+        if(count!=2 || !Utf8.GetBytes(classic).AsSpan().SequenceEqual(File.ReadAllBytes(file)))
+            throw new InvalidDataException("Same-state activation");
+        foreach(bool absent in new[]{false,true})
+        {
+            if(absent) File.Delete(file);
+            byte[]? concurrent=null;
+            try
+            {
+                sound.WithSelection(false,()=>{
+                    File.AppendAllText(file,"\n# unrelated edit during activation\n");
+                    concurrent=File.ReadAllBytes(file);
+                    throw failure;
+                });
+                throw new InvalidDataException("Expected rollback conflict");
+            }
+            catch(IOException) { }
+            if(concurrent==null || !concurrent.AsSpan().SequenceEqual(File.ReadAllBytes(file)))
+                throw new InvalidDataException("Concurrent edit was overwritten");
+        }
+        Console.WriteLine("PASS native sound selection, same-state activation, exact rollback and concurrent edits");
+    }
+
     public static void Test()
     {
         var folder=Directory.CreateTempSubdirectory("BuddySound_");
@@ -248,6 +355,7 @@ internal sealed class TaskSound
         try
         {
             if(!sound.Enabled) throw new InvalidDataException("absent file");
+            TestSelection(sound,file);
             foreach(string data in new[]{
                 "", "model = 'test'", "model = 'test'\r\n", "[desktop]", "[desktop]\r\nx = 'on'\r\n",
                 "[desktop]\nnotifications-sound=\"default\" # retain\nnotifications-turn-mode='always'\n",
@@ -279,7 +387,11 @@ internal sealed class TaskSound
             })
             {
                 File.WriteAllText(file,bad);
-                try { sound.Set(false);throw new InvalidOperationException("expected rejection"); }
+                try
+                {
+                    sound.WithSelection(false,()=>throw new InvalidOperationException("unexpected activation"));
+                    throw new InvalidOperationException("expected rejection");
+                }
                 catch(InvalidDataException) { }
                 if(File.ReadAllText(file)!=bad) throw new InvalidDataException("modified unsupported input");
             }

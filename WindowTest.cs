@@ -94,6 +94,8 @@ internal static class WindowTest
             item.PerformClick();
             await Task.Delay(100);
         }
+        const string pin="항상 위에 표시", audio="Codex 작업 알림 소리", still="동작 줄이기";
+        const string save="설정 내보내기…", load="설정 불러오기…";
         void TestDrag()
         {
             var before=overlay.Location;
@@ -176,6 +178,104 @@ internal static class WindowTest
                   opaque>total/8 && opaque<total*4/5,
                   $"transparent edges and rendered content: {opaque} of {total} pixels, {image.Size}");
         }
+        async Task TestTransfer()
+        {
+            Point Anchor() => new(overlay.Right,overlay.Bottom);
+            string Profile() => ProfileTransfer.ActiveDirectory(temp.FullName);
+            async Task<byte[]> Export(int size,bool pinned,bool reduced,bool audible)
+            {
+                int completed=dialogs.Completed;
+                await Choose(save);
+                var options=ProfileTransfer.Read(package).Options;
+                Check(dialogs.Completed==completed+1 && options is { } o && o.Size==size &&
+                    o.AlwaysOnTop==pinned && o.Still==reduced && o.CodexSound==audible,
+                    "menu export includes size, pin, motion and native sound");
+                return File.ReadAllBytes(package);
+            }
+            async Task Import(byte[] bytes,string? lockedPath=null)
+            {
+                File.WriteAllBytes(package,bytes);
+                int completed=dialogs.Completed,failed=dialogs.Failures,confirmed=dialogs.Confirmations;
+                string before=Profile();
+                var preferences=File.ReadAllBytes(prefs);
+                var config=File.ReadAllBytes(settings);
+                // FileShare.Read allows the preflight read but denies replacement on Windows.
+                using(var locked=lockedPath==null?null:File.Open(lockedPath,FileMode.Open,FileAccess.Read,FileShare.Read))
+                    await Choose(load);
+                Check(dialogs.Confirmations==confirmed+1,"import requires confirmation");
+                if(lockedPath!=null)
+                    Check(dialogs.Failures==failed+1 && dialogs.Completed==completed && Profile()==before &&
+                        preferences.AsSpan().SequenceEqual(File.ReadAllBytes(prefs)) &&
+                        config.AsSpan().SequenceEqual(File.ReadAllBytes(settings)),
+                        "no partial commit with locked "+Path.GetFileName(lockedPath));
+                else Check(dialogs.Completed==completed+1 && dialogs.Failures==failed && Profile()!=before,
+                    "confirmed import publishes a new profile");
+            }
+            void Verify(Size size,Point anchor,bool pinned,bool reduced,bool audible)
+            {
+                Check(overlay.Size==size && Frame().Size==size && Anchor()==anchor &&
+                    overlay.Artwork.Visible && overlay.Artwork.Bounds==overlay.Bounds && overlay.Current.Pose==Pose.Stopped,
+                    "both layers retain destination anchor and task state at requested size");
+                Check((pinned?overlay.BothPinned:overlay.BothUnpinned) && Choice(pin).Checked==pinned &&
+                    Choice(still).Checked==reduced && overlay.ReducedMotion==reduced && overlay.MotionEnabled!=reduced,
+                    "native pin on both layers and effective animation policy");
+                string text=File.ReadAllText(settings);
+                Check(Choice(audio).Checked==audible && new TaskSound(settings).SelectedName==(audible?"classic":"none") &&
+                    text.Contains("notifications-turn-mode = 'always'") && text.Contains("notifications-questions-enabled = true") &&
+                    (!audible || text==original),"preserve destination banners and local classic selection");
+                using var reloaded=new Overlay(temp.FullName,true);
+                Check(reloaded.TopMost==pinned && reloaded.Artwork.TopMost==pinned &&
+                    reloaded.ReducedMotion==reduced && reloaded.MotionEnabled!=reduced &&
+                    reloaded.Size==size && reloaded.Right==anchor.X && reloaded.Bottom==anchor.Y,
+                    "reopen saved size, local anchor, pin and motion");
+            }
+
+            dialogs.Cancel=true;
+            await Choose(save);
+            Check(!File.Exists(package) && dialogs.Completed==0,"cancel picker without writing");
+            dialogs.Cancel=false;
+            Size large=overlay.Size;
+            var exported=await Export(3,true,false,true);
+            var source=Anchor();
+            TestDrag();
+            var moved=await Export(3,true,false,true);
+            Check(Anchor()!=source && exported.AsSpan().SequenceEqual(moved),
+                "changing only screen position leaves the archive byte-identical");
+            await Choose(load);
+            Check(dialogs.Confirmations==1 && dialogs.Completed==2 && Profile()==temp.FullName,
+                "decline before replacement");
+            File.WriteAllText(package,"broken");
+            await Choose(load);
+            Check(dialogs.Failures==1 && dialogs.Confirmations==1 && Profile()==temp.FullName,
+                "bad file leaves active settings alone");
+
+            await Choose(audio);
+            await Export(3,true,false,false);
+            overlay.ChangeSize(0);
+            await Choose(pin);
+            await Choose(still);
+            Size small=overlay.Size;
+            Point destination=Anchor();
+            var quiet=await Export(0,false,true,false);
+            dialogs.Approve=true;
+            await Import(exported,settings);
+            Verify(small,destination,false,true,false);
+            await Import(exported);
+            Verify(large,destination,true,false,true);
+            TestDrag();
+            destination=Anchor();
+            await Import(quiet,Path.Combine(temp.FullName,"active-profile.txt"));
+            Verify(large,destination,true,false,true);
+            await Import(quiet);
+            Verify(small,destination,false,true,false);
+
+            // A legacy archive contains only the character and its audio mappings.
+            using(var legacy=new CharacterSounds(Profile(),true))
+                ProfileTransfer.Export(package,legacy,replace:true);
+            Check(ProfileTransfer.Read(package).Options==null,"legacy archive has no display options");
+            await Import(File.ReadAllBytes(package));
+            Verify(small,destination,false,true,false);
+        }
         overlay.Shown+=async (_,_)=>{
             try
             {
@@ -187,7 +287,6 @@ internal static class WindowTest
                 await HitTest.Check(overlay);
                 TestMenu();
                 TestDrag();
-                const string pin="항상 위에 표시", audio="Codex 작업 알림 소리";
                 var cues=Choice("캐릭터 알림음");
                 Check(cues.DropDownItems.OfType<ToolStripMenuItem>().Count(item=>item.Text?.EndsWith("없음")==true)==3,
                     "start, completion and interruption are initially silent");
@@ -233,33 +332,26 @@ internal static class WindowTest
                 Add("task_started");await Wait(Pose.Working,7);
                 Check(Frame().Width>small,"larger rendered frame after resize");
                 Add("turn_aborted");await Wait(Pose.Stopped,5);
-                const string save="설정 내보내기…", load="설정 불러오기…";
-                var saved=File.ReadAllBytes(prefs);
-                var native=File.ReadAllBytes(settings);
-                var position=overlay.Bounds;
-                dialogs.Cancel=true;
-                await Choose(save);
-                Check(!File.Exists(package) && dialogs.Completed==0,"cancel picker without writing");
-                dialogs.Cancel=false;
-                await Choose(save);
-                Check(File.Exists(package) && dialogs.Completed==1,"export via status menu");
-                await Choose(load);
-                Check(dialogs.Confirmations==1 && dialogs.Completed==1 &&
-                    ProfileTransfer.ActiveDirectory(temp.FullName)==temp.FullName,"decline before replacement");
-                byte[] exported=File.ReadAllBytes(package);
-                File.WriteAllText(package,"broken");
-                await Choose(load);
-                Check(dialogs.Failures==1 && dialogs.Confirmations==1 &&
-                    ProfileTransfer.ActiveDirectory(temp.FullName)==temp.FullName,"bad file leaves active settings alone");
-                File.WriteAllBytes(package,exported);
-                dialogs.Approve=true;
-                await Choose(load);
-                Check(dialogs.Completed==2 && dialogs.Confirmations==2 &&
-                    ProfileTransfer.ActiveDirectory(temp.FullName)!=temp.FullName && overlay.Bounds==position &&
-                    saved.AsSpan().SequenceEqual(File.ReadAllBytes(prefs)) && native.AsSpan().SequenceEqual(File.ReadAllBytes(settings)) &&
-                    overlay.Current.Pose==Pose.Stopped && overlay.Artwork.Visible,
-                    "confirmed import preserves placement, Codex settings and current task state");
+                await TestTransfer();
                 TestMenu();
+                overlay.Acknowledge();
+                overlay.ReceiveExternal(new("claude","A","start"));
+                Check(overlay.Current==new Face(Pose.Working,"Claude 작업 중"),"external AI starts on existing overlay");
+                overlay.ReceiveExternal(new("gemini","B","start"));
+                Check(overlay.Current.Text=="작업 중 2" &&
+                      Choice("AI별 작업 상태").DropDownItems.Count==2,"visible provider breakdown");
+                overlay.ReceiveExternal(new("gemini","B","done"));
+                Check(overlay.Current.Text=="작업 중 1 · 완료 1","completed peer leaves ongoing work visible");
+                overlay.PostExit();
+                await Task.Delay(100);
+                Check(overlay.Visible && overlay.Current.Pose==Pose.Working,"Codex exit preserves external work");
+                overlay.Acknowledge();
+                overlay.ReceiveExternal(new("claude","A","stop"));
+                Check(overlay.Current==new Face(Pose.Stopped,"Claude 중단"),"external interruption");
+                overlay.Acknowledge();
+                overlay.ReceiveExternal(new("ollama","C","start"));
+                overlay.ReceiveExternal(new("ollama","C","done"));
+                Check(overlay.Current==new Face(Pose.Done,"Ollama 완료"),"external completion on same character");
                 code=0;
             }
             catch(Exception ex) {Console.Error.WriteLine(ex);}

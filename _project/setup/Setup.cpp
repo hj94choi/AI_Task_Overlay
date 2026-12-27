@@ -129,11 +129,11 @@ bool Matches(const wstring& name,const wstring& exe,const wstring& work) {
         SUCCEEDED(link->GetWorkingDirectory(buf.data(),cap)) && !_wcsicmp(buf.data(),work.c_str()) &&
         SUCCEEDED(link->GetArguments(buf.data(),cap)) && !buf[0];
 }
-void Launch(const wstring& exe,const wstring& dir) {
+void Launch(const wstring& exe,const wstring& dir,bool visible=false) {
     STARTUPINFOW startup{};
     startup.cb=sizeof(startup);
     startup.dwFlags=STARTF_USESHOWWINDOW;
-    startup.wShowWindow=SW_HIDE;
+    startup.wShowWindow=visible ? SW_SHOWNOACTIVATE : SW_HIDE;
     PROCESS_INFORMATION info{};
     wstring args=L"\""+exe+L"\"";
     Require(CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,0,nullptr,
@@ -223,7 +223,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
     if(!test && MessageBoxW(nullptr,
         L"현재 사용자에게 Codex Buddy를 설치할까요?\n\n"
         L"관리자 권한이나 인터넷 연결은 필요하지 않습니다. 로그인할 때 연결 도우미가 실행되도록 시작프로그램에 등록합니다.\n\n"
-        L"Codex 데스크톱 앱은 별도로 설치되어 있어야 합니다.",
+        L"Codex는 자동 감지합니다. 다른 AI는 설치 후 상태 표시의 ‘AI 연결’ 메뉴에서 선택할 수 있습니다.",
         Title,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES) return 0;
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 3;
     int result=1;
@@ -234,8 +234,10 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
             setup.Prepare();
             Launch(setup.helper,setup.app);
             setup.keep=true;
-            MessageBoxW(nullptr,L"Codex Buddy 설치가 완료되었습니다.\nCodex 데스크톱 앱을 열면 캐릭터가 함께 나타납니다.",
-                Title,MB_OK|MB_ICONINFORMATION);
+            if(MessageBoxW(nullptr,L"설치가 완료되었습니다. 지금 캐릭터를 열까요?\n\n"
+                L"상태 표시를 우클릭하면 ‘AI 연결’과 ‘설정 불러오기’가 있습니다.\n"
+                L"Codex 데스크톱 앱은 실행할 때 자동으로 연결됩니다.",
+                Title,MB_YESNO|MB_ICONINFORMATION)==IDYES) Launch(setup.pet,setup.app,true);
             result=0;
         }
     } catch(const wchar_t* message) {

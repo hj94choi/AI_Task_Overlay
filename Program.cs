@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -24,6 +25,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args.Length>0 && args[0] is "--ai-event" or "--ai-hook")
+            return AiSignals.Run(args);
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         try
@@ -31,30 +34,53 @@ internal static class Program
             if(args.Length>0 && args[0]=="--hit-backstop") return HitTest.Backstop(args);
             bool check=args.Length==1 && args[0]=="--check-startup";
             bool linked=args.Length==1 && args[0]=="--linked";
-            if(args.Length!=0 && !check && !linked) return Verify(args);
+            bool external=args is ["--external"];
+            if(args.Length!=0 && !check && !linked && !external) return Verify(args);
             using var mutex = new Mutex(true, Instance, out bool first);
             if (!first)
             {
-                if (!linked && EventWaitHandle.TryOpenExisting(Instance+"_Show",out var show))
+                if (!linked && !external && EventWaitHandle.TryOpenExisting(Instance+"_Show",out var show))
                     using(show) show.Set();
                 return 0;
             }
             using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+"_Show");
             using var quit=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+"_Exit");
+            using var attached=new EventWaitHandle(false,EventResetMode.AutoReset,Instance+"_Attached");
             using var ready=new EventWaitHandle(false,EventResetMode.ManualReset,Instance+"_Ready");
             ready.Reset();
+            // Listen before decoding the sprite sheet. A short task may finish
+            // before a cold-starting overlay receives its first paint message.
+            var pending=new Queue<AiSignal>();
+            Overlay? receiver=null;
+            using var signals=new AiSignals(message=>
+            {
+                lock(pending)
+                {
+                    if(receiver!=null)receiver.PostSignal(message);
+                    else if(pending.Count<512)pending.Enqueue(message);
+                }
+            });
             PetSprites.Load(allowOverride:true);
-            using var overlay = new Overlay(SessionsFolder);
+            using var overlay = new Overlay(SessionsFolder,external:external);
             if(check) WindowTest.CheckStartup(overlay);
             _ = overlay.Handle;
-            overlay.Shown+=(_,_)=>ready.Set();
+            overlay.Shown+=(_,_)=>{
+                lock(pending)
+                {
+                    receiver=overlay;
+                    while(pending.TryDequeue(out var message))overlay.PostSignal(message);
+                }
+                ready.Set();
+            };
             overlay.FormClosed+=(_,_)=>ready.Reset();
             var closeListener = ThreadPool.RegisterWaitForSingleObject(quit,
-                (_,_) => overlay.PostExit(),null,-1,true);
+                (_,_) => overlay.PostExit(),null,-1,false);
+            var attachListener = ThreadPool.RegisterWaitForSingleObject(attached,
+                (_,_) => overlay.PostAttach(),null,-1,false);
             var listener = ThreadPool.RegisterWaitForSingleObject(signal,
                 (_,_) => overlay.PostRestore(),null,-1,false);
             try { Application.Run(overlay); return 0; }
-            finally { listener.Unregister(null);closeListener.Unregister(null); }
+            finally { listener.Unregister(null);closeListener.Unregister(null);attachListener.Unregister(null); }
         }
         catch (Exception ex)
         {
@@ -70,7 +96,9 @@ internal static class Program
         {
             PetSprites.Load(allowOverride:true);
             using var cues=new CharacterSounds(ProfileTransfer.ActiveDirectory(ProfileTransfer.Root),false);
-            ProfileTransfer.Export(output,cues);
+            var display=OverlayOptions.Load(Path.Combine(ProfileTransfer.Root,"preferences.json"),strict:true);
+            var native=new TaskSound(Path.Combine(CodexHome,"config.toml"));
+            ProfileTransfer.Export(output,cues,options:display.Portable(native));
             Console.WriteLine("Settings exported.");
             return 0;
         }
@@ -85,6 +113,9 @@ internal static class Program
             case "--preview": PetSprites.Preview(args[1]);return 0;
             case "--test":
                 Activity.Test();
+                AiActivity.Test();
+                AiSignals.Test();
+                AiHooks.Test();
                 TaskSound.Test();
                 CharacterSounds.Test();
                 PetSprites.Test();
