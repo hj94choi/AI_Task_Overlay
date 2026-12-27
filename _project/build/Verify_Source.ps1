@@ -33,12 +33,18 @@ try {
     }
     if ($Index) {
         Test-BuddyTree @(Read-BuddyGit @('ls-files','--stage'))
+        $scope = 'staged index'
     } else {
+        $shallow = @(Read-BuddyGit @('rev-parse','--is-shallow-repository'))
+        if ($shallow.Count -ne 1 -or $shallow[0] -cne 'false') {
+            throw 'Full history unavailable. Use -Index for the staged check, or verify history in a complete clone.'
+        }
         $commits = @(Read-BuddyGit @('rev-list','--all'))
         if (!$commits.Count) { throw 'No history. Use -Index before the first commit.' }
         foreach($commit in $commits) {
             Test-BuddyTree @(Read-BuddyGit @('ls-tree','-r',$commit))
         }
+        $scope = "$($commits.Count) commits reachable from local refs"
     }
-    Write-Output "PASS source paths and private data checks on $($objects.Count) unique blobs"
+    Write-Output "PASS source path and private data patterns in $scope ($($objects.Count) unique blobs)"
 } finally { Pop-Location }
