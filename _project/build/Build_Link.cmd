@@ -17,7 +17,8 @@ set "icon="
 if exist "_project\local\Codex_Buddy.ico" set "icon=/d BUDDY_LOCAL_ICON"
 rc.exe /nologo %icon% /i .build\link /fo .build\link\Link.res _project\link\Link.rc || exit /b 1
 set "opts=/nologo /std:c++17 /utf-8 /EHsc /MT /W4 /WX /O2 /DUNICODE /D_UNICODE /Fo.build\link\\"
-cl.exe %opts% _project\link\Desktop.cpp _project\link\Link.cpp _project\link\Main.cpp .build\link\Link.res /Fe.build\publish\Codex_Buddy_Link.exe /link /SUBSYSTEM:WINDOWS || exit /b 1
+cl.exe %opts% _project\link\Desktop.cpp _project\link\Link.cpp _project\link\Main.cpp .build\link\Link.res /Fe.build\publish\Codex_Buddy_Link.exe /link /SUBSYSTEM:WINDOWS shell32.lib ole32.lib uuid.lib || exit /b 1
 if "%~1"=="main" exit /b 0
 cl.exe %opts% _project\link\LinkTest.cpp .build\link\Link.obj .build\link\Desktop.obj /Fe.build\link\LinkTest.exe || exit /b 1
+".build\link\LinkTest.exe" --web || exit /b 1
 exit /b 0

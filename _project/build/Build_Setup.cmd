@@ -13,5 +13,5 @@ call "%vs%\Common7\Tools\VsDevCmd.bat" -no_logo -arch=amd64 -host_arch=amd64 || 
 set "icon="
 if exist "_project\local\Codex_Buddy.ico" set "icon=/d BUDDY_LOCAL_ICON"
 rc.exe /nologo %icon% /i .build\link /fo .build\setup\Setup.res _project\setup\Setup.rc || exit /b 1
-cl.exe /nologo /std:c++17 /utf-8 /EHsc /MT /W4 /WX /O2 /DUNICODE /D_UNICODE /Fo.build\setup\Setup.obj _project\setup\Setup.cpp .build\setup\Setup.res /Fe.build\setup\Codex_Buddy_Setup.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:"level='asInvoker' uiAccess='false'" shell32.lib ole32.lib uuid.lib user32.lib || exit /b 1
+cl.exe /nologo /std:c++17 /utf-8 /EHsc /MT /W4 /WX /O2 /DUNICODE /D_UNICODE /Fo.build\setup\Setup.obj _project\setup\Setup.cpp .build\setup\Setup.res /Fe.build\setup\Codex_Buddy_Setup.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:"level='asInvoker' uiAccess='false'" /MANIFESTDEPENDENCY:"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'" comctl32.lib shell32.lib ole32.lib uuid.lib user32.lib || exit /b 1
 exit /b 0

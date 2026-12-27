@@ -42,12 +42,13 @@ internal static class BrowserHost
             ulong.TryParse(args[1].AsSpan(parent.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _));
     }
 
+    private static bool ExtensionActive()=>BrowserLink.IsEnabled() && !SimpleWeb.Enabled;
     public static int Run(string[] args)
     {
         if (!Accepts(args)) return 2;
         try
         {
-            if (!BrowserLink.IsEnabled()) return 0;
+            if (!ExtensionActive()) return 0;
             nint input = GetStdHandle(-10), output = GetStdHandle(-11);
             if (GetFileType(input) != 3 || GetFileType(output) != 3) return 1; // FILE_TYPE_PIPE
             var worker = Task.Run(() =>
@@ -64,13 +65,13 @@ internal static class BrowserHost
                     if((ok!=(kind=="start")) && live.Remove(signal.Key,out var marker))marker.Dispose();
                     return ok;
                 }
-                try {return Exchange(reader, writer, BrowserLink.IsEnabled, Send);}
+                try {return Exchange(reader, writer, ExtensionActive, Send);}
                 finally {foreach(var marker in live.Values)marker.Dispose();}
             });
             // An idle port may be blocked indefinitely on a read. Once unregistered,
             // exit this dedicated process without waiting for a new browser message.
             while (!worker.Wait(1500))
-                if (!BrowserLink.IsEnabled()) return 0;
+                if (!ExtensionActive()) return 0;
             return worker.GetAwaiter().GetResult();
         }
         catch (Exception) { return 1; }

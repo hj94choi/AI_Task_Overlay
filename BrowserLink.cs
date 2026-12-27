@@ -181,6 +181,24 @@ internal static class BrowserLink
             }));
             web.DropDownItems.Add(item);
         }
+        bool simple=SimpleWeb.Enabled;
+        Item(simple ? T("간편 연동 끄기","Turn off simple detection","かんたん連携をオフにする") :
+            T("간편 연동 켜기…","Enable simple detection…","かんたん連携をオンにする…"),()=>{
+            if(!simple && MessageBox.Show(owner,T(
+                "확장 설치 없이 Chrome과 Edge 각 창의 선택된 탭에서 ChatGPT, Gemini, Claude를 감지할까요?\n\nWindows 접근성 기능으로 페이지 주소와 응답 중지 버튼을 확인합니다. 주소와 대화는 저장하지 않습니다. 켜져 있는 동안 확장 연결은 일시 중지됩니다.",
+                "Detect ChatGPT, Gemini and Claude in the selected tab of each Chrome and Edge window?\n\nWindows accessibility checks the page address and stop button. No addresses or chats are saved. This pauses the optional extension.",
+                "Chrome と Edge の各ウィンドウで選択中のタブから ChatGPT、Gemini、Claude を検出しますか？\n\nWindows のアクセシビリティ機能でアドレスと停止ボタンを確認します。アドレスと会話は保存しません。拡張機能の連携は一時停止します。"),
+                Label,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            SimpleWeb.Set(!simple);
+            disconnected();
+        });
+        if(simple)
+        {
+            if(!SimpleWeb.Running)Item(T("다시 연결","Reconnect","再接続"),()=>SimpleWeb.Set(true));
+            web.DropDownItems.Add(new ToolStripMenuItem(T("끄면 확장 연동 가능","Turn off to use the extension","オフにすると拡張機能を使用できます")){Enabled=false});
+            return;
+        }
+        web.DropDownItems.Add(new ToolStripSeparator());
         bool active=IsEnabled();
         Item(active?T("확장 폴더 및 설치 안내…","Extension folder and setup…","拡張機能フォルダーと設定…"):
             T("Chrome · Edge 연결…","Connect Chrome and Edge…","Chrome・Edge に接続…"),()=>{
@@ -229,7 +247,7 @@ internal static class BrowserLink
             using var host=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir,Name+".json")));
             if(Origin!="chrome-extension://"+id+"/" ||
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
-                manifest.GetProperty("version").GetString()!=typeof(BrowserLink).Assembly.GetName().Version!.ToString(3) ||
+                manifest.GetProperty("version").GetString()!="0.6.0" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
             string existing=Path.Combine(folder,"worker.js");

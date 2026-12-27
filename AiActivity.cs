@@ -82,11 +82,12 @@ internal sealed class AiActivity
 
     internal Face Describe(Face face)
     {
-        if(native>0 || face.Pose is Pose.Idle or Pose.Offline || face.Text.Contains(" · "))return face;
+        if(native>0 || face.Pose is Pose.Idle or Pose.Offline || face.Mixed)return face;
         var sources=tasks.Keys.Select(s=>s.Provider).Concat(notices).Distinct().Take(2).ToArray();
         if(sources.Length!=1 || sources[0] is "" or "codex")return face;
         string name=Label(sources[0]);
-        return face with {Text=(name.Length<=8?name:"AI")+" "+face.Text};
+        if(name.Length>8)name="AI";
+        return face with {Text=name+" "+face.Text,Provider=name};
     }
 
     internal static void Test()

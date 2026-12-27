@@ -25,6 +25,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args is ["--web-watch"])return SimpleWeb.Watch();
+        if(args.Length==1 && args[0] is "--web-enable" or "--web-check" or "--web-disable")
+            return SimpleWeb.Command(args[0]);
         if(args.Length>0 && args[0].StartsWith("chrome-extension://",StringComparison.Ordinal))
             return BrowserHost.Run(args);
         if(args.Length==1 && args[0] is "--browser-enable" or "--browser-check" or "--browser-disable")
@@ -116,6 +119,7 @@ internal static class Program
                 return selected=="unsupported"?1:0;
             case "--icon": PetSprites.MakeIcon(args[1]); return 0;
             case "--preview": PetSprites.Preview(args[1]);return 0;
+            case "--badge-preview": BadgePreview.Save(args[1]);return 0;
             case "--test":
                 Activity.Test();
                 AiActivity.Test();
@@ -124,6 +128,8 @@ internal static class Program
                 UiLanguage.Test();
                 BrowserLink.Test();
                 BrowserHostTests.Run();
+                SimpleWeb.Test();
+                BadgePreview.Test();
                 TaskSound.Test();
                 CharacterSounds.Test();
                 PetSprites.Test();

@@ -1,5 +1,7 @@
 # Codex Buddy contributor guide
 
+- SimpleWeb owns per-PC consent and the worker lifetime. WebMonitor uses Windows UI Automation for selected tabs. Use isolated browser fixtures, never log page addresses or chats. BrowserLink is the optional extension path. Badge and BadgePreview render fixed-size counters. See [RELEASE.md](RELEASE.md) for installer, web and display checks.
+
 - [Web setup and data boundaries](WEB.md) covers the Chrome and Edge companion. BrowserLink packages an allowlisted folder. BrowserHost accepts only status frames. Keep UI labels in UiLanguage and test Korean, English and Japanese. Use `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` for isolated browser tests. Never load a test extension into a personal browser profile.
 
 - See [README.md](README.md) for setup, user controls, data boundaries, and build commands.

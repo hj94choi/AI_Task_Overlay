@@ -34,6 +34,64 @@ DWORD session = 0;
 std::wstring overlay;
 ULONGLONG deadline = 0;
 
+unsigned webLaunches=0;
+BOOL WINAPI captureLaunch(LPCWSTR file,LPWSTR command,LPSECURITY_ATTRIBUTES,LPSECURITY_ATTRIBUTES,
+                          BOOL inherit,DWORD flags,LPVOID,LPCWSTR folder,LPSTARTUPINFOW startup,
+                          LPPROCESS_INFORMATION) {
+    ++webLaunches;
+    require(file && overlay==file && command && L"\""+overlay+L"\" --web-watch"==command,
+            "wrong web executable or arguments");
+    require(folder && overlay.substr(0,overlay.find_last_of(L'\\'))==folder && !inherit &&
+            (flags&CREATE_NO_WINDOW) && (startup->dwFlags&STARTF_USESHOWWINDOW) && startup->wShowWindow==SW_HIDE,
+            "web watcher must start hidden with its own working directory");
+    return TRUE; // Never launch a real watcher or open a browser in this mode.
+}
+
+int webTest() {
+    std::wstring module(32768,L'\0');
+    const DWORD length=GetModuleFileNameW(nullptr,module.data(),static_cast<DWORD>(module.size()));
+    require(length && length<module.size(),"test executable location");
+    module.resize(length);
+    const auto suffix=std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
+    const auto root=module.substr(0,module.find_last_of(L'\\'))+L"\\Web test "+suffix;
+    const auto folder=root+L"\\Codex_Buddy";
+    const auto marker=folder+L"\\web-enabled.txt";
+    overlay=folder+L"\\Codex_Buddy.exe";
+    require(CreateDirectoryW(root.c_str(),nullptr)!=FALSE,"fresh test profile");
+    require(CreateDirectoryW(folder.c_str(),nullptr)!=FALSE,"fresh test settings folder");
+    require(!buddy::StartWebIfEnabled(root,overlay,captureLaunch),"web must default to off");
+    for(const auto& data : {std::string(),std::string("0"),std::string("1\n"),std::string("1\0",2),
+                            std::string("\xef\xbb\xbf" "1"),std::string("1")}) {
+        {
+            Handle output(CreateFileW(marker.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+            const DWORD size=static_cast<DWORD>(data.size());
+            DWORD written=0;
+            require(output.value && WriteFile(output.value,data.data(),size,&written,nullptr) && written==size,
+                    "writing synthetic marker");
+        }
+        const bool launched=buddy::StartWebIfEnabled(root,overlay,captureLaunch);
+        require(DeleteFileW(marker.c_str())!=FALSE,"marker handle leaked");
+        require(launched==(data=="1"),"only an exact one-byte opt-in is valid");
+    }
+    require(webLaunches==1,"unexpected web launch count");
+    require(RemoveDirectoryW(folder.c_str()) && RemoveDirectoryW(root.c_str()),"cleaning test profile");
+
+    // Distinct fixture names, never the real link, desktop or watcher events.
+    const auto link=L"Local\\BuddyFixtureLink_"+suffix, web=L"Local\\BuddyFixtureWeb_"+suffix;
+    require(buddy::SignalStops(link.c_str(),web.c_str()),"absent helpers");
+    Handle watcher(CreateEventW(nullptr,FALSE,FALSE,web.c_str()));
+    require(watcher.value && GetLastError()!=ERROR_ALREADY_EXISTS,"fresh web test event");
+    require(buddy::SignalStops(link.c_str(),web.c_str()) &&
+            WaitForSingleObject(watcher.value,0)==WAIT_OBJECT_0 && WaitForSingleObject(watcher.value,0)==WAIT_TIMEOUT,
+            "web stop with no link and automatic reset");
+    Handle helper(CreateEventW(nullptr,TRUE,FALSE,link.c_str()));
+    require(helper.value && GetLastError()!=ERROR_ALREADY_EXISTS,"fresh link test event");
+    require(buddy::SignalStops(link.c_str(),web.c_str()) && WaitForSingleObject(helper.value,0)==WAIT_OBJECT_0 &&
+            WaitForSingleObject(watcher.value,0)==WAIT_OBJECT_0,"stop both helpers");
+    std::puts("PASS web opt-in, hidden launch arguments and independent stop signals (synthetic)");
+    return 0;
+}
+
 HANDLE findDesktop() {
     const auto index = current.load();
     HANDLE copy = nullptr;
@@ -190,6 +248,7 @@ void exercise(HANDLE worker) {
 int wmain(int argc, wchar_t** argv) {
     Handle worker;
     try {
+        if(argc==2 && wcscmp(argv[1],L"--web")==0) return webTest();
         deadline = GetTickCount64() + 19500;
         require(argc == 2, "usage: LinkTest.exe <full path to staged Codex_Buddy.exe>");
         overlay = argv[1];

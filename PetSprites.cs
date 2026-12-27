@@ -271,10 +271,10 @@ internal static partial class PetSprites
         DrawBadge(g,face,col);
     }
 
-    private static void DrawSprite(Graphics g,Face face,int row,int col,bool completed)
+    private static void DrawSprite(Graphics g,Face face,int row,int col,bool completed,Bitmap? robot=null)
     {
         g.FillEllipse(Shadow,46,180,128,10);
-        g.DrawImage(Images[(row,col)],14,-2,CellW,CellH);
+        g.DrawImage(robot??Images[(row,col)],14,-2,CellW,CellH);
         using var dark=new SolidBrush(Dark);
         if(face.Pose==Pose.Done || (completed && face.Pose==Pose.Working))
         {
@@ -286,47 +286,15 @@ internal static partial class PetSprites
         }
     }
 
-    private static void DrawBadge(Graphics g,Face face,int col)
+    // Comparison sheets always show the built-in robot, even in private builds.
+    internal static Bitmap RenderRobot(Face face,long milliseconds)
     {
-        using var dark=new SolidBrush(Dark);
-        using var normal=Label(21);
-        var measured=g.MeasureString(face.Text,normal).Width;
-        // Keep letters tall enough at the smallest scale. Only condense the text
-        // when a translated label or several counts would run into the icon.
-        const float available=164;
-        using var font=Label(Math.Clamp(21*available/measured,16,21));
-        float length=g.MeasureString(face.Text,font).Width;
-        float w=Math.Clamp(Math.Min(available,length)+50,116,216);
-        float left=(Width-w)/2, x=left+22, mid=214;
-        using var pill=new GraphicsPath();
-        pill.AddArc(left,194,40,40,90,180);
-        pill.AddArc(left+w-40,194,40,40,270,180);
-        pill.CloseFigure();
-        g.FillPath(dark,pill);
-        switch(face.Pose)
-        {
-            case Pose.Done: Tick(g,x,mid,1.08f,Mint);break;
-            case Pose.Working:
-                using(var pen=Ink(Blue,4))
-                for (int i=0;i<3;i++)
-                {
-                    float dy=2+5*(float)(.5+.5*Math.Sin(col*Math.PI/3+i*1.9));
-                    g.DrawLine(pen,x-6+i*6,mid-dy,x-6+i*6,mid+dy);
-                }
-                break;
-            case Pose.Idle:
-                using(var pen=Ink(Color.Lavender,3)) g.DrawEllipse(pen,x-5.5f,mid-5.5f,11,11);
-                break;
-            default:
-                using(var pen=Ink(Gold,4.5f)) g.DrawLine(pen,x,mid-7,x,mid+1);
-                using(var fill=new SolidBrush(Gold)) g.FillEllipse(fill,x-2.5f,mid+4.5f,5,5);
-                break;
-        }
-        var state=g.Save();
-        g.TranslateTransform(121,mid-1);
-        if(length>available)g.ScaleTransform(available/length,1);
-        g.DrawString(face.Text,font,Brushes.White,PointF.Empty,Center);
-        g.Restore(state);
+        var f=Frame(face.Pose,milliseconds,true);
+        using var robot=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length);
+        return Paint(Width,Height,g=>{
+            DrawSprite(g,face,f.row,f.col,face.Completed>0,robot);
+            DrawBadge(g,face,f.col);
+        });
     }
 
     public static void Preview(string file)

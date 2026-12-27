@@ -6,10 +6,15 @@ namespace Codex_Buddy;
 
 internal enum Pose { Idle, Working, Done, Stopped, Offline }
 
-internal readonly record struct Face(Pose Pose, string Text)
+// Text is the complete readable status for the tray, menu and accessibility.
+// The painted badge uses numeric fields directly, independent of localization.
+internal readonly record struct Face(Pose Pose, string Text,
+    int Running=0, int Completed=0, int Interrupted=0, string? Provider=null)
 {
     public static Face Idle => new(Pose.Idle, T("대기 중","Idle","待機中"));
     public static Face Checking => new(Pose.Offline, T("확인 중","Checking","確認中"));
+    public bool Mixed => (Running>0 && (Completed>0 || Interrupted>0)) || (Completed>0 && Interrupted>0);
+    public static string Number(int count)=>count>99?"99+":count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 // Completion notices are sticky. An incoming job clears notices from a previous idle period.
@@ -42,19 +47,19 @@ internal sealed class Activity
         {
             if (!Initialized) return Face.Checking;
             if (!Available) return new(Pose.Offline, T("연결 확인","Check connection","接続を確認"));
-            if (Running + Completed + Interrupted == 0) return Face.Idle;
+            if (Running == 0 && Completed == 0 && Interrupted == 0) return Face.Idle;
             var parts = new List<string>(3);
             int types = (Running > 0 ? 1 : 0) + (Completed > 0 ? 1 : 0) + (Interrupted > 0 ? 1 : 0);
             void Add(string label, int count)
             {
                 if (count > 0) parts.Add(count == 1 && types == 1 ? label :
-                    label + " " + (count > 99 ? "99+" : count.ToString()));
+                    label + " " + Face.Number(count));
             }
-            Add(types == 3 ? T("진행","Run","実行") : types==2 ? T("작업 중","Busy","作業中") : Working, Running);
-            Add(types == 3 ? T("완료","OK","完了") : Done, Completed);
-            Add(types > 1 ? T("중단","Stop","中断") : Stopped, Interrupted);
+            Add(Working, Running);
+            Add(Done, Completed);
+            Add(Stopped, Interrupted);
             Pose pose = Running > 0 ? Pose.Working : Interrupted > 0 ? Pose.Stopped : Pose.Done;
-            return new(pose, string.Join(" · ", parts));
+            return new(pose, string.Join(" · ", parts),Running,Completed,Interrupted);
         }
     }
 
@@ -63,12 +68,14 @@ internal sealed class Activity
         var a = new Activity();
         void Expect(Pose pose, string text)
         {
-            if (a.Display != new Face(pose, text)) throw new InvalidOperationException(a.Display.Text);
+            if (a.Display.Pose!=pose || a.Display.Text!=text) throw new InvalidOperationException(a.Display.Text);
         }
         Expect(Pose.Offline, "확인 중");
         a.Update(new(0, 0, 0, true)); Expect(Pose.Idle, "대기 중");
         a.Update(new(2, 0, 0, true)); Expect(Pose.Working, "작업 중 2");
         a.Update(new(1, 1, 0, true)); Expect(Pose.Working, "작업 중 1 · 완료 1");
+        if(a.Display is not { Mixed:true,Running:1,Completed:1,Interrupted:0 })
+            throw new InvalidOperationException("Mixed badge counts");
         a.Acknowledge(); Expect(Pose.Working, "작업 중");
         a.Update(new(0, 1, 0, true)); Expect(Pose.Done, "완료");
         a.Update(new(0, 0, 0, true)); Expect(Pose.Done, "완료");

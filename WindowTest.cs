@@ -110,7 +110,7 @@ internal static class WindowTest
             }
             Check(Language("한국어").Checked,"Korean test default");
             await Switch("English");
-            Check(overlay.Current==new Face(Pose.Working,"Working") && Language("English").Checked &&
+            Check(overlay.Current is {Pose:Pose.Working,Text:"Working",Running:1} && Language("English").Checked &&
                 Choice("Always on top").Checked && Choice("Character sounds").DropDownItems[0].Text=="Task started  ·  None"
                 && File.ReadAllText(language)=="en","live English status, menu and sound labels");
             using(var locked=File.Open(language,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -118,7 +118,7 @@ internal static class WindowTest
             Check(overlay.Current.Text=="Working" && Language("English").Checked &&
                 File.ReadAllText(language)=="en","language write failure leaves UI and file unchanged");
             await Switch("日本語");
-            Check(overlay.Current==new Face(Pose.Working,"作業中") && Language("日本語").Checked &&
+            Check(overlay.Current is {Pose:Pose.Working,Text:"作業中",Running:1} && Language("日本語").Checked &&
                 Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
                 && File.ReadAllText(language)=="ja","live Japanese status, menu and size labels");
             await Switch("한국어");
@@ -348,7 +348,10 @@ internal static class WindowTest
                 File.AppendAllText(second,JsonSerializer.Serialize(new{
                     timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_complete",turn_id="other"}})+"\n");
                 await Wait(Pose.Working,4);
-                Check(overlay.Current.Text=="작업 중 1 · 완료 1","partial completion notice");
+                Check(overlay.Current is {Mixed:true,Running:1,Completed:1,Text:"작업 중 1 · 완료 1"},
+                    "partial completion notice");
+                Check(overlay.OnBadge(new Point(overlay.Width/2,214*overlay.Height/240)) &&
+                    overlay.TransparentClicks && overlay.BothPinned,"mixed badge remains interactive and sprite passive");
                 overlay.Acknowledge();await Wait(Pose.Working,7);
                 Add("task_complete");await Wait(Pose.Done,4);
                 TestMenu();
@@ -368,7 +371,8 @@ internal static class WindowTest
                 TestMenu();
                 overlay.Acknowledge();
                 overlay.ReceiveExternal(new("claude","A","start"));
-                Check(overlay.Current==new Face(Pose.Working,"Claude 작업 중"),"external AI starts on existing overlay");
+                Check(overlay.Current is {Pose:Pose.Working,Text:"Claude 작업 중",Provider:"Claude",Running:1},
+                    "external AI starts on existing overlay");
                 overlay.ReceiveExternal(new("gemini","B","start"));
                 Check(overlay.Current.Text=="작업 중 2" &&
                       Choice("AI별 작업 상태").DropDownItems.Count==2,"visible provider breakdown");
@@ -379,11 +383,13 @@ internal static class WindowTest
                 Check(overlay.Visible && overlay.Current.Pose==Pose.Working,"Codex exit preserves external work");
                 overlay.Acknowledge();
                 overlay.ReceiveExternal(new("claude","A","stop"));
-                Check(overlay.Current==new Face(Pose.Stopped,"Claude 중단"),"external interruption");
+                Check(overlay.Current is {Pose:Pose.Stopped,Text:"Claude 중단",Provider:"Claude",Interrupted:1},
+                    "external interruption");
                 overlay.Acknowledge();
                 overlay.ReceiveExternal(new("ollama","C","start"));
                 overlay.ReceiveExternal(new("ollama","C","done"));
-                Check(overlay.Current==new Face(Pose.Done,"Ollama 완료"),"external completion on same character");
+                Check(overlay.Current is {Pose:Pose.Done,Text:"Ollama 완료",Provider:"Ollama",Completed:1},
+                    "external completion on same character");
                 code=0;
             }
             catch(Exception ex) {Console.Error.WriteLine(ex);}

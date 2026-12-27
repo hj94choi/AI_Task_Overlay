@@ -66,6 +66,50 @@ void EndOverlay(HANDLE stop) {
 }
 }
 
+bool StartWebIfEnabled(const std::wstring& local,const std::wstring& file,decltype(&CreateProcessW) launch) {
+    const std::wstring folder=local+L"\\Codex_Buddy";
+    const DWORD attrs=GetFileAttributesW(folder.c_str());
+    if(attrs==INVALID_FILE_ATTRIBUTES || !(attrs&FILE_ATTRIBUTE_DIRECTORY) || (attrs&FILE_ATTRIBUTE_REPARSE_POINT))
+        return false;
+    const std::wstring path=folder+L"\\web-enabled.txt";
+    {
+        HANDLE raw=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+                               FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+        if(raw==INVALID_HANDLE_VALUE) return false;
+        Handle marker(raw);
+        BY_HANDLE_FILE_INFORMATION info{};
+        char flag=0;
+        DWORD count=0;
+        if(!GetFileInformationByHandle(raw,&info) || (info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT) ||
+           info.nFileSizeHigh || info.nFileSizeLow!=1 || !ReadFile(raw,&flag,1,&count,nullptr) ||
+           count!=1 || flag!='1') return false;
+    }
+    // Independent of the overlay mutex, ready event and desktop lifetime.
+    std::wstring command=L"\""+file+L"\" --web-watch";
+    const auto working=file.substr(0,file.find_last_of(L"\\/"));
+    STARTUPINFOW startup{};
+    startup.cb=sizeof startup;
+    startup.dwFlags=STARTF_USESHOWWINDOW;
+    startup.wShowWindow=SW_HIDE;
+    PROCESS_INFORMATION process{};
+    if(!launch(file.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+               nullptr,working.c_str(),&startup,&process)) return false;
+    Handle child(process.hProcess),thread(process.hThread);
+    return true;
+}
+
+bool SignalStops(const wchar_t* link,const wchar_t* web) {
+    // Either process may already be gone. Always try both signals.
+    bool ok=true;
+    for(const auto name : {link,web}) {
+        Handle signal(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));
+        if(signal.h) {
+            if(!SetEvent(signal.h)) ok=false;
+        } else if(GetLastError()!=ERROR_FILE_NOT_FOUND) ok=false;
+    }
+    return ok;
+}
+
 int Watch(HANDLE stop,HANDLE (*findDesktop)(),const std::wstring& overlayPath,DWORD pollMs) {
     HANDLE found = nullptr;
     while (WaitForSingleObject(stop,0)==WAIT_TIMEOUT) {

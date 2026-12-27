@@ -258,13 +258,15 @@ internal sealed partial class AiSignals : IDisposable
         ref Startup startup, out Child child);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
 
-    private static bool Launch()
+    private static bool Launch()=>Launch(false);
+    internal static bool LaunchWatcher()=>Launch(true);
+    private static bool Launch(bool watcher)
     {
         string? exe = Environment.ProcessPath;
         if (exe == null) return false;
         string program = string.Equals(Path.GetFileNameWithoutExtension(exe), "dotnet",
             StringComparison.OrdinalIgnoreCase) ? " \"" + Path.GetFullPath(Environment.GetCommandLineArgs()[0]) + "\"" : "";
-        var command = new StringBuilder("\"" + exe + "\"" + program + " --external");
+        var command = new StringBuilder("\"" + exe + "\"" + program + (watcher?" --web-watch":" --external"));
         var startup = new Startup { Size = Marshal.SizeOf<Startup>() };
         // No shell or inherited hook pipes. CREATE_NO_WINDOW suppresses only a
         // console; do not use SW_HIDE on the overlay's first visible window.

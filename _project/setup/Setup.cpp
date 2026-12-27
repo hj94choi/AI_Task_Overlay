@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <commctrl.h>
 #include <shlobj.h>
 #include <wrl/client.h>
 #include <cstring>
@@ -33,15 +34,24 @@ const wchar_t* InstallerText(const wchar_t* en,const wchar_t* ko,const wchar_t* 
     return language==Language::Korean ? ko : language==Language::Japanese ? ja : en;
 }
 const wchar_t* const ConfirmInstall=InstallerText(
-    L"Install Codex Buddy for this Windows account?\n\n"
+    L"Install Codex Buddy for this Windows account?",
+    L"현재 Windows 사용자 계정에 Codex Buddy를 설치할까요?",
+    L"現在の Windows ユーザーに Codex Buddy をインストールしますか？");
+const wchar_t* const InstallDetails=InstallerText(
     L"Setup works offline without administrator privileges. It adds a startup shortcut so the connection helper runs when you sign in.\n\n"
-    L"Codex Buddy detects Codex automatically. After setup, right-click the status label below the character to connect other AI tools or change the language.",
-    L"현재 Windows 사용자 계정에 Codex Buddy를 설치할까요?\n\n"
+    L"Codex connects automatically. Right-click the status label below the character to connect other AI tools or change the language.\n\n"
+    L"Optional browser integration uses Windows accessibility APIs to detect the Stop button for ChatGPT, Gemini and Claude in the selected Chrome or Edge tab. "
+    L"No extension is required. Background tabs may go undetected. Leave the box unchecked to keep your current settings.",
     L"관리자 권한이나 인터넷 연결은 필요하지 않습니다. 로그인할 때 연결 도우미가 실행되도록 시작프로그램에 바로 가기를 추가합니다.\n\n"
-    L"Codex는 자동으로 감지합니다. 설치 후 캐릭터 아래 상태 표시를 우클릭하면 다른 AI를 연결하거나 언어를 바꿀 수 있습니다.",
-    L"現在の Windows ユーザーに Codex Buddy をインストールしますか？\n\n"
+    L"Codex는 자동으로 감지합니다. 설치 후 캐릭터 아래 상태 표시를 우클릭하면 다른 AI를 연결하거나 언어를 바꿀 수 있습니다.\n\n"
+    L"웹 브라우저 연동을 선택하면 Windows 접근성 API로 Chrome 또는 Edge에서 선택한 탭의 ChatGPT, Gemini, Claude 중지 버튼을 감지합니다. "
+    L"확장 프로그램은 필요하지 않습니다. 백그라운드 탭은 감지하지 못할 수 있습니다. 선택하지 않으면 기존 설정을 유지합니다.",
     L"管理者権限やインターネット接続は不要です。サインイン時に連携ヘルパーを起動するため、スタートアップにショートカットを追加します。\n\n"
-    L"Codex は自動で検出されます。インストール後にキャラクターの下のステータス表示を右クリックすると、他の AI との連携や言語の変更ができます。");
+    L"Codex は自動で検出されます。キャラクターの下のステータス表示を右クリックすると、他の AI との連携や言語の変更ができます。\n\n"
+    L"ウェブブラウザー連携を有効にすると、Windows のアクセシビリティ API を使って、Chrome または Edge で選択中のタブにある ChatGPT、Gemini、Claude の停止ボタンを検出します。"
+    L"拡張機能は不要です。バックグラウンドのタブは検出できない場合があります。チェックを入れなければ、現在の設定が維持されます。");
+const wchar_t* const BrowserOption=InstallerText(
+    L"Enable web browser integration",L"웹 브라우저 연동",L"ウェブブラウザー連携");
 const wchar_t* const InstallComplete=InstallerText(
     L"Codex Buddy is installed. Show the character now?\n\n"
     L"To change the display language, right-click the status label below the character and select “언어 / Language / 言語”. You can also connect other AI tools or import settings from this menu.\n\n"
@@ -52,6 +62,13 @@ const wchar_t* const InstallComplete=InstallerText(
     L"インストールが完了しました。今すぐキャラクターを表示しますか？\n\n"
     L"表示言語を変更するには、キャラクターの下のステータス表示を右クリックし、「언어 / Language / 言語」を選択します。同じメニューから他の AI との連携や設定の読み込みもできます。\n\n"
     L"Codex デスクトップアプリを開くと自動で連携します。");
+const wchar_t* const BrowserWarning=InstallerText(
+    L"Codex Buddy is installed, but setup could not confirm browser integration.\n\n"
+    L"To try again, right-click the status label below the character and select “AI connections → Web browser”.\n\nShow the character now?",
+    L"설치는 완료했지만 웹 브라우저 연동이 켜졌는지 확인하지 못했습니다.\n\n"
+    L"캐릭터 아래 상태 표시를 우클릭하고 ‘AI 연결 → 웹 브라우저’에서 다시 시도하세요.\n\n지금 캐릭터를 열까요?",
+    L"インストールは完了しましたが、ウェブブラウザー連携が有効になったことを確認できませんでした。\n\n"
+    L"キャラクターの下のステータス表示を右クリックし、「AI 連携 → ウェブブラウザー」から再度お試しください。\n\n今すぐキャラクターを表示しますか？");
 const wchar_t* const Conflict=InstallerText(
     L"A file or folder with the same name differs from this installation. Setup left it unchanged.\nCheck the existing version and its startup shortcut.",
     L"같은 이름의 파일이나 폴더가 설치본과 달라 기존 항목을 그대로 두었습니다.\n기존 버전과 시작프로그램 바로 가기를 확인해 주세요.",
@@ -86,6 +103,42 @@ const wchar_t* const ShortcutDescription=InstallerText(
     L"Codex デスクトップアプリに合わせて Codex Buddy を起動・終了");
 
 void Require(bool ok,const wchar_t* message) { if(!ok) throw message; }
+
+// --test-install-dialog returns this result without installing or launching anything.
+enum class Choice { InstallOnly=0, Cancel=2, Error=3, InstallWithWeb=10 };
+constexpr Choice Decision(HRESULT hr,int button,BOOL checked) noexcept {
+    if(hr!=S_OK) return Choice::Error;
+    if(button!=IDYES) return Choice::Cancel;
+    return checked ? Choice::InstallWithWeb : Choice::InstallOnly;
+}
+static_assert(Decision(S_OK,IDYES,FALSE)==Choice::InstallOnly);
+static_assert(Decision(S_OK,IDYES,TRUE)==Choice::InstallWithWeb);
+static_assert(Decision(S_OK,IDCANCEL,TRUE)==Choice::Cancel);
+static_assert(Decision(E_FAIL,IDYES,TRUE)==Choice::Error);
+
+Choice AskToInstall() {
+    const INITCOMMONCONTROLSEX controls{sizeof(INITCOMMONCONTROLSEX),ICC_STANDARD_CLASSES};
+    if(!InitCommonControlsEx(&controls)) return Choice::Error;
+    const TASKDIALOG_BUTTON buttons[]={
+        {IDYES,InstallerText(L"Install",L"설치",L"インストール")},
+        {IDCANCEL,InstallerText(L"Cancel",L"취소",L"キャンセル")}
+    };
+    TASKDIALOGCONFIG dialog{};
+    dialog.cbSize=sizeof(dialog);
+    dialog.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION;
+    dialog.pszWindowTitle=Title;
+    dialog.pszMainInstruction=ConfirmInstall;
+    dialog.pszContent=InstallDetails;
+    dialog.pszVerificationText=BrowserOption;
+    dialog.pButtons=buttons;
+    dialog.cButtons=ARRAYSIZE(buttons);
+    dialog.nDefaultButton=IDCANCEL;
+    dialog.cxWidth=300;
+    int button=IDCANCEL;
+    BOOL checked=FALSE;
+    const auto hr=TaskDialogIndirect(&dialog,&button,nullptr,&checked);
+    return Decision(hr,button,checked);
+}
 
 struct File {
     HANDLE h;
@@ -196,22 +249,38 @@ bool Matches(const wstring& name,const wstring& exe,const wstring& work) {
         SUCCEEDED(link->GetWorkingDirectory(buf.data(),cap)) && !_wcsicmp(buf.data(),work.c_str()) &&
         SUCCEEDED(link->GetArguments(buf.data(),cap)) && !buf[0];
 }
-void Launch(const wstring& exe,const wstring& dir,bool visible=false) {
-    const auto error=visible ? ShowError : StartError;
+enum class Action { StartHelper, ShowPet, EnableWeb };
+wstring CommandLine(const wstring& exe,Action action) {
+    wstring args=L"\""+exe+L"\"";
+    if(action==Action::EnableWeb) args+=L" --web-enable";
+    return args;
+}
+constexpr bool LaunchSucceeded(Action action,DWORD wait,DWORD exitCode) noexcept {
+    if(wait==WAIT_TIMEOUT) return action!=Action::EnableWeb;
+    return wait==WAIT_OBJECT_0 && exitCode==0;
+}
+static_assert(LaunchSucceeded(Action::EnableWeb,WAIT_OBJECT_0,0));
+static_assert(!LaunchSucceeded(Action::EnableWeb,WAIT_OBJECT_0,1));
+static_assert(!LaunchSucceeded(Action::EnableWeb,WAIT_TIMEOUT,0));
+static_assert(!LaunchSucceeded(Action::EnableWeb,WAIT_FAILED,0));
+static_assert(LaunchSucceeded(Action::StartHelper,WAIT_TIMEOUT,1));
+static_assert(LaunchSucceeded(Action::ShowPet,WAIT_TIMEOUT,1));
+
+bool Launch(const wstring& exe,const wstring& dir,Action action) {
     STARTUPINFOW startup{};
     startup.cb=sizeof(startup);
     startup.dwFlags=STARTF_USESHOWWINDOW;
-    startup.wShowWindow=visible ? SW_SHOWNOACTIVATE : SW_HIDE;
+    startup.wShowWindow=action==Action::ShowPet ? SW_SHOWNOACTIVATE : SW_HIDE;
     PROCESS_INFORMATION info{};
-    wstring args=L"\""+exe+L"\"";
-    Require(CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,0,nullptr,
-        dir.c_str(),&startup,&info)!=FALSE,error);
+    auto args=CommandLine(exe,action);
+    if(!CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,0,nullptr,
+        dir.c_str(),&startup,&info)) return false;
     CloseHandle(info.hThread);
     File process{info.hProcess};
-    if(WaitForSingleObject(info.hProcess,400)==WAIT_OBJECT_0) {
-        DWORD result=1;
-        Require(GetExitCodeProcess(info.hProcess,&result)!=FALSE && !result,error);
-    }
+    const DWORD wait=WaitForSingleObject(process.h,action==Action::EnableWeb ? 15000 : 400);
+    DWORD exitCode=1;
+    if(wait==WAIT_OBJECT_0 && !GetExitCodeProcess(process.h,&exitCode)) return false;
+    return LaunchSucceeded(action,wait,exitCode);
 }
 
 // A transaction owns only paths successfully created by this invocation. Never
@@ -264,7 +333,41 @@ struct Install {
         madeShortcut=true;
         Require(Matches(shortcut,helper,app),LinkError);
     }
+    template<class Runner>
+    bool Finish(bool web,Runner run) {
+        Require(run(helper,app,Action::StartHelper),StartError);
+        // Optional configuration cannot roll back a successful installation.
+        keep=true;
+        if(!web) return true;
+        try { return run(pet,app,Action::EnableWeb); }
+        catch(...) { return false; }
+    }
 };
+
+void CheckOptions(Install& setup) {
+    Require(CommandLine(setup.pet,Action::EnableWeb)==L"\""+setup.pet+L"\" --web-enable" &&
+        CommandLine(setup.pet,Action::ShowPet)==L"\""+setup.pet+L"\"",FileError);
+    // Only the second, non-owning transaction is exercised. Never run the real app.
+    auto simulate=[&](bool web,bool success) {
+        int calls=0;
+        setup.keep=false;
+        bool valid=true;
+        const bool result=setup.Finish(web,[&](const wstring& exe,const wstring& dir,Action action) {
+            ++calls;
+            valid=valid && dir==setup.app;
+            if(calls==1) {
+                valid=valid && !setup.keep && exe==setup.helper && action==Action::StartHelper;
+                return true;
+            }
+            valid=valid && setup.keep && exe==setup.pet && action==Action::EnableWeb;
+            return success;
+        });
+        Require(valid && calls==(web?2:1) && setup.keep && result==(!web || success),FileError);
+    };
+    simulate(false,false);
+    simulate(true,true);
+    simulate(true,false);
+}
 
 int SelfTest() {
     wchar_t temp[MAX_PATH+1]{};
@@ -279,6 +382,7 @@ int SelfTest() {
         Install again(dir,dir+L"\\Startup");
         again.Prepare();
         Require(!again.madeApp && !again.madeShortcut,Conflict);
+        CheckOptions(again);
     } catch(...) { RemoveDirectoryW(dir.c_str()); throw; }
     Require(RemoveDirectoryW(dir.c_str())!=FALSE,FileError);
     return 0;
@@ -287,12 +391,17 @@ int SelfTest() {
 
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
     const bool test=wcscmp(args,L"--self-test")==0;
-    if(*args && !test) return 2;
-    if(!test && MessageBoxW(nullptr,ConfirmInstall,
-        Title,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES) return 0;
+    const bool probe=wcscmp(args,L"--test-install-dialog")==0;
+    if(*args && !test && !probe) return 2;
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) {
-        if(!test) MessageBoxW(nullptr,InitError,Title,MB_OK|MB_ICONERROR);
+        if(!test && !probe) MessageBoxW(nullptr,InitError,Title,MB_OK|MB_ICONERROR);
         return 3;
+    }
+    const Choice choice=test ? Choice::InstallOnly : AskToInstall();
+    if(probe || choice==Choice::Cancel || choice==Choice::Error) {
+        if(!probe && choice==Choice::Error) MessageBoxW(nullptr,InitError,Title,MB_OK|MB_ICONERROR);
+        CoUninitialize();
+        return !probe && choice==Choice::Cancel ? 0 : static_cast<int>(choice);
     }
     int result=1;
     try {
@@ -300,10 +409,10 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
         else {
             Install setup(ReadKnownDirectory(FOLDERID_LocalAppData),ReadKnownDirectory(FOLDERID_Startup));
             setup.Prepare();
-            Launch(setup.helper,setup.app);
-            setup.keep=true;
-            if(MessageBoxW(nullptr,InstallComplete,
-                Title,MB_YESNO|MB_ICONINFORMATION)==IDYES) Launch(setup.pet,setup.app,true);
+            const bool success=setup.Finish(choice==Choice::InstallWithWeb,Launch);
+            if(MessageBoxW(nullptr,success ? InstallComplete : BrowserWarning,Title,
+                MB_YESNO|(success ? MB_ICONINFORMATION : MB_ICONWARNING))==IDYES)
+                Require(Launch(setup.pet,setup.app,Action::ShowPet),ShowError);
             result=0;
         }
     } catch(const wchar_t* message) {

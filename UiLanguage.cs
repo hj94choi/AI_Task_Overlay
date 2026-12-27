@@ -32,6 +32,15 @@ internal static class UiLanguage
 
     public static void Load()=>Load(ProfileTransfer.Root,CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
 
+    // Preview and regression renders run synchronously, without touching language.txt.
+    internal static void Preview(string code,Action render)
+    {
+        if(!Valid(code))throw new ArgumentOutOfRangeException(nameof(code));
+        string previous=Code;
+        try {Code=code;render();}
+        finally {Code=previous;}
+    }
+
     private static void Load(string root,string system)
     {
         bool existing=File.Exists(Path.Combine(root,"preferences.json"));
