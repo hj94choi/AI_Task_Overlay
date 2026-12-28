@@ -82,16 +82,16 @@ internal sealed class TransferFileTests(string path) : ITransferDialogs
             {
                 ProfileTransfer.Export(file,cues,replace:true,options:options);
                 var bytes=File.ReadAllBytes(file);
-                // Apart from the version and digest, V2 is exactly the V1 body plus
-                // these four bytes. Screen coordinates belong to the destination.
-                if(bytes.Length!=original.Length+4 || bytes[prefix]!=2 ||
+                // The exact suffix excludes any local screen coordinates.
+                int version=expected.Length==4?2:3;
+                if(bytes.Length!=original.Length+expected.Length || bytes[prefix]!=version ||
                    !bytes.AsSpan(0,prefix).SequenceEqual("Codex_Buddy\0"u8) ||
                    !bytes.AsSpan(start,original.Length-start).SequenceEqual(original.AsSpan(start)) ||
                    !bytes.AsSpan(original.Length).SequenceEqual(expected) ||
                    !bytes.AsSpan(prefix+1,32).SequenceEqual(SHA256.HashData(bytes.AsSpan(start))))
-                    throw new InvalidDataException("V2 wire layout, field order or digest mismatch");
+                    throw new InvalidDataException($"V{version} wire layout, field order or digest mismatch");
                 if(ProfileTransfer.Read(file).Options!=options)
-                    throw new InvalidDataException("V2 options did not round-trip");
+                    throw new InvalidDataException($"V{version} options did not round-trip");
                 return bytes;
             }
             RoundTrip(new TransferOptions(0,false,true,false),[0,0,1,0]);
@@ -100,7 +100,7 @@ internal sealed class TransferFileTests(string path) : ITransferDialogs
             var versionTwo=RoundTrip(new TransferOptions(2,true,true,false),[2,1,1,0]);
             damaged=(byte[])versionTwo.Clone();
             damaged[prefix]=3;
-            Reject(damaged,"unknown version 3");
+            Reject(damaged,"V3 without a label side");
             damaged[prefix]=1;
             Reject(damaged,"V2 payload mislabeled as V1");
             Reject(versionTwo[..^1],"truncated V2 options",true);
@@ -117,7 +117,36 @@ internal sealed class TransferFileTests(string path) : ITransferDialogs
                 damaged[original.Length+i]=byte.MaxValue;
                 Reject(damaged,"0xFF "+fields[i],true);
             }
-            Console.WriteLine("PASS V1 compatibility, V2 four-field layout and round-trip, media, overwrite protection, invalid fields and checksums");
+            var selected=new TransferOptions(2,true,true,false,3);
+            for(int side=0;side<3;side++)
+                RoundTrip(selected with {BadgePosition=side},[2,1,1,0,(byte)side]);
+            var versionThree=RoundTrip(selected,[2,1,1,0,3]);
+            foreach(int invalid in new[]{-1,4,256})
+            {
+                try
+                {
+                    ProfileTransfer.Export(file,cues,replace:true,options:selected with {BadgePosition=invalid});
+                    throw new InvalidOperationException("Exported an invalid label side");
+                }
+                catch(InvalidDataException) { }
+            }
+            if(!versionThree.AsSpan().SequenceEqual(File.ReadAllBytes(file)))
+                throw new InvalidDataException("Invalid label side replaced the previous export");
+            damaged=(byte[])versionThree.Clone();
+            damaged[prefix]=4;
+            Reject(damaged,"unknown version 4");
+            damaged[prefix]=2;
+            Reject(damaged,"V3 payload mislabeled as V2");
+            Reject(versionThree[..^1],"truncated V3",true);
+            Reject([..versionThree,0],"unexpected V3 trailing byte",true);
+            damaged=(byte[])versionThree.Clone();
+            damaged[^1]^=1;
+            Reject(damaged,"valid label side with a stale checksum");
+            damaged[^1]=4;
+            Reject(damaged,"out-of-range label side",true);
+            damaged[^1]=byte.MaxValue;
+            Reject(damaged,"0xFF label side",true);
+            Console.WriteLine("PASS V1/V2 compatibility, V3 four label sides, exact layout, media, overwrite protection, invalid fields and checksums");
         }
         finally {temp.Delete(true);}
     }

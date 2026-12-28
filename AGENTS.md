@@ -2,14 +2,9 @@
 
 Use the current [Agent Core specification](https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md) and [development standards](https://github.com/hj94choi/Agent_Core/blob/main/Engineering_Standards/DEVELOPMENT.md) when changing this project. Run the checks below locally. The app and browser extension work without a Core checkout.
 
-- SimpleWeb owns per-PC consent and the worker lifetime. WebMonitor uses Windows UI Automation for selected tabs. Use isolated browser fixtures, never log page addresses or chats. BrowserLink is the optional extension path. Badge and BadgePreview render fixed-size counters. See [RELEASE.md](RELEASE.md) for installer, web and display checks.
-
-- [Web setup and data boundaries](WEB.md) covers the Chrome and Edge companion. BrowserLink packages an allowlisted folder. BrowserHost accepts only status frames. Keep UI labels in UiLanguage and test Korean, English and Japanese. Use `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` for isolated browser tests. Never load a test extension into a personal browser profile.
-
-- See [README.md](README.md) for setup, user controls, data boundaries, and build commands.
-- See [RELEASE.md](RELEASE.md) before committing or packaging. Keep user artwork, sound files, logs, credentials and binaries out of Git.
-- SessionMonitor reads local events. Activity owns displayed state. Overlay owns the status window and passive sprite. MenuDismissal handles popup lifetime. CharacterSounds and TaskSound have independent settings.
-- ProfileTransfer moves the active artwork and cues as one .buddy file. Keep user bundles private. See ProfileTransferTests and TransferFileTests for isolated migration and rejection coverage.
-- See [AI.md](AI.md) for provider scope. AiHooks manages explicit opt-in, AiSignals only forwards status metadata, and AiActivity combines providers. Test with isolated JSON and pipe fixtures. Never register hooks on a real account during a test.
-- Run `.\Build_Codex_Buddy.cmd` on an interactive Windows desktop. Use synthetic fixtures for config writes, session events and sound tests. Do not capture other windows or play test audio automatically.
-- Exercise the native link and installer as described in the release checklist. Preserve the user's existing shortcuts, selected sounds, artwork and location.
+- Start with [README.md](README.md) for setup, controls and build commands. Follow [RELEASE.md](RELEASE.md) before committing or packaging. Keep personal artwork, sounds, profiles, logs, credentials, bundles and binaries out of Git.
+- SessionMonitor reads local events. Activity and AiActivity own status. Overlay and BadgeLayout position a passive sprite and an interactive panel using the character anchor. MenuDismissal manages popups. Badge renders localized rows. Check all four positions in Korean, English and Japanese with BadgePreview and WindowTest. Keep UI strings in UiLanguage or use its translation helper.
+- ProfileTransfer V3 includes the status direction. Keep coordinates, language, AI connections and browser profiles local. ProfileTransferTests and TransferFileTests cover older bundles, failed writes and invalid files. Preserve the independent CharacterSounds and TaskSound settings.
+- See [AI.md](AI.md) for provider scope. AiHooks requires opt-in. AiSignals forwards status metadata. Use isolated JSON and pipe fixtures. Never register hooks on real accounts during tests.
+- See [WEB.md](WEB.md) for Chrome and Edge. SimpleWeb manages consent. WebMonitor discovers selected tabs and rechecks known work. DedicatedBrowser, BrowserProcess, BrowserPipe and DedicatedTabs handle separate profiles. BrowserLink and BrowserHost support the optional extension. Never test with personal profiles, log browsing data or capture chats.
+- Run `.\Build_Codex_Buddy.cmd` on an interactive Windows desktop and `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` for the extension. Follow the release checklist for the installer and lifecycle. Use synthetic data. Preserve existing shortcuts and settings. Do not capture other windows or play audio automatically.

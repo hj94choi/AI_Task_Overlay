@@ -96,6 +96,19 @@ internal static class WindowTest
         }
         const string pin="항상 위에 표시", audio="Codex 작업 알림 소리", still="동작 줄이기";
         const string save="설정 내보내기…", load="설정 불러오기…";
+        async Task Position(int position)
+        {
+            ToolStripMenuItem Pick()=>Choice("상태 표시 위치").DropDownItems.OfType<ToolStripMenuItem>()
+                .Single(i=>i.Text==Overlay.BadgePositionName(position));
+            Pick().PerformClick();
+            await Task.Delay(100);
+            var layout=overlay.LayoutInfo;
+            Check(Pick().Checked && layout.Position==position && layout.Canvas==Frame().Size &&
+                OverlayOptions.Load(prefs,true).BadgePosition==position && overlay.Artwork.Bounds==overlay.Bounds &&
+                Screen.FromControl(overlay).WorkingArea.Contains(overlay.Bounds) &&
+                overlay.OnBadge(overlay.BadgePoint) && !overlay.OnBadge(layout.BodyPoint(110,106)),
+                "selected position saved with visible badge and passive artwork "+position);
+        }
         async Task TestLanguages()
         {
             var bounds=overlay.Bounds;
@@ -130,8 +143,8 @@ internal static class WindowTest
         void TestDrag()
         {
             var before=overlay.Location;
-            var body=new Point(overlay.Width/2,overlay.Height/2);
-            var pill=new Point(overlay.Width/2,214*overlay.Height/240);
+            var body=overlay.LayoutInfo.BodyPoint(110,106);
+            var pill=overlay.BadgePoint;
             var from=overlay.PointToScreen(pill);
             var to=new Point(from.X-23,from.Y-34);
             Check(!overlay.OnBadge(body) && overlay.OnBadge(pill),"only the badge accepts menu and drag");
@@ -144,9 +157,9 @@ internal static class WindowTest
 
         void TestMenu()
         {
-            var badge=new Point(overlay.Width/2,214*overlay.Height/240);
+            var badge=overlay.BadgePoint;
             var popup=overlay.Popup;
-            overlay.ShowMenuAt(new Point(overlay.Width/2,overlay.Height/2));
+            overlay.ShowMenuAt(overlay.LayoutInfo.BodyPoint(110,106));
             Check(!popup.Visible,"artwork cannot open menu");
             overlay.ShowMenuAt(badge);
             Check(popup.Visible,"badge opens live menu");
@@ -211,7 +224,7 @@ internal static class WindowTest
         }
         async Task TestTransfer()
         {
-            Point Anchor() => new(overlay.Right,overlay.Bottom);
+            Point Anchor() => new(overlay.CharacterBounds.Right,overlay.CharacterBounds.Bottom);
             string Profile() => ProfileTransfer.ActiveDirectory(temp.FullName);
             async Task<byte[]> Export(int size,bool pinned,bool reduced,bool audible)
             {
@@ -219,8 +232,9 @@ internal static class WindowTest
                 await Choose(save);
                 var options=ProfileTransfer.Read(package).Options;
                 Check(dialogs.Completed==completed+1 && options is { } o && o.Size==size &&
-                    o.AlwaysOnTop==pinned && o.Still==reduced && o.CodexSound==audible,
-                    "menu export includes size, pin, motion and native sound");
+                    o.AlwaysOnTop==pinned && o.Still==reduced && o.CodexSound==audible &&
+                    o.BadgePosition==overlay.LayoutInfo.Position,
+                    "menu export includes size, pin, motion, status position and native sound");
                 return File.ReadAllBytes(package);
             }
             async Task Import(byte[] bytes,string? lockedPath=null)
@@ -257,7 +271,8 @@ internal static class WindowTest
                 using var reloaded=new Overlay(temp.FullName,true);
                 Check(reloaded.TopMost==pinned && reloaded.Artwork.TopMost==pinned &&
                     reloaded.ReducedMotion==reduced && reloaded.MotionEnabled!=reduced &&
-                    reloaded.Size==size && reloaded.Right==anchor.X && reloaded.Bottom==anchor.Y,
+                    reloaded.Size==size && reloaded.CharacterBounds.Right==anchor.X && reloaded.CharacterBounds.Bottom==anchor.Y &&
+                    reloaded.LayoutInfo.Position==overlay.LayoutInfo.Position,
                     "reopen saved size, local anchor, pin and motion");
             }
 
@@ -285,6 +300,7 @@ internal static class WindowTest
             overlay.ChangeSize(0);
             await Choose(pin);
             await Choose(still);
+            await Position(1);
             Size small=overlay.Size;
             Point destination=Anchor();
             var quiet=await Export(0,false,true,false);
@@ -293,12 +309,14 @@ internal static class WindowTest
             Verify(small,destination,false,true,false);
             await Import(exported);
             Verify(large,destination,true,false,true);
+            Check(overlay.LayoutInfo.Position==0,"restore bottom status on import");
             TestDrag();
             destination=Anchor();
             await Import(quiet,Path.Combine(temp.FullName,"active-profile.txt"));
             Verify(large,destination,true,false,true);
             await Import(quiet);
             Verify(small,destination,false,true,false);
+            Check(overlay.LayoutInfo.Position==1,"restore left status on import");
 
             // A legacy archive contains only the character and its audio mappings.
             using(var legacy=new CharacterSounds(Profile(),true))
@@ -306,6 +324,8 @@ internal static class WindowTest
             Check(ProfileTransfer.Read(package).Options==null,"legacy archive has no display options");
             await Import(File.ReadAllBytes(package));
             Verify(small,destination,false,true,false);
+            Check(overlay.LayoutInfo.Position==1,"legacy archive keeps local status position");
+            await Position(0);
         }
         overlay.Shown+=async (_,_)=>{
             try
@@ -345,14 +365,25 @@ internal static class WindowTest
                     timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_started",turn_id="other"}})+"\n");
                 for(int i=0;i<120 && overlay.Current.Text!="작업 중 2";i++) await Task.Delay(50);
                 Check(overlay.Current.Text=="작업 중 2","two simultaneous sessions");
+                var portrait=overlay.CharacterBounds;
                 File.AppendAllText(second,JsonSerializer.Serialize(new{
                     timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_complete",turn_id="other"}})+"\n");
                 await Wait(Pose.Working,4);
                 Check(overlay.Current is {Mixed:true,Running:1,Completed:1,Text:"작업 중 1 · 완료 1"},
                     "partial completion notice");
-                Check(overlay.OnBadge(new Point(overlay.Width/2,214*overlay.Height/240)) &&
+                Check(overlay.OnBadge(overlay.BadgePoint) &&
                     overlay.TransparentClicks && overlay.BothPinned,"mixed badge remains interactive and sprite passive");
-                overlay.Acknowledge();await Wait(Pose.Working,7);
+                await Position(1);
+                Check(overlay.CharacterBounds.Size==portrait.Size,"side panel keeps the character size");
+                await Wait(Pose.Working,7);
+                await HitTest.Check(overlay);
+                TestMenu();
+                foreach(int position in new[]{2,3,0})await Position(position);
+                overlay.BeginDrag(overlay.BadgePoint,overlay.PointToScreen(overlay.BadgePoint));
+                overlay.FinishDrag();
+                await Wait(Pose.Working,7);
+                Check(!overlay.Current.Mixed && overlay.CharacterBounds==portrait,
+                    "click clears notice and restores the original character anchor");
                 Add("task_complete");await Wait(Pose.Done,4);
                 TestMenu();
                 TestDrag();

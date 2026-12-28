@@ -14,7 +14,11 @@ internal readonly record struct Face(Pose Pose, string Text,
     public static Face Idle => new(Pose.Idle, T("대기 중","Idle","待機中"));
     public static Face Checking => new(Pose.Offline, T("확인 중","Checking","確認中"));
     public bool Mixed => (Running>0 && (Completed>0 || Interrupted>0)) || (Completed>0 && Interrupted>0);
-    public static string Number(int count)=>count>99?"99+":count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // The localized state already names each row. The adjacent count is
+    // always the same numeric column in every language and menu.
+    public static string CountLabel(int count)=>count>99?"99+":count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public int Rows=>Mixed?(Running>0 && Completed>0 && Interrupted>0?3:2):
+        Provider!=null && (Running>1 || Completed>1 || Interrupted>1 || Text.Length>13)?2:1;
 }
 
 // Completion notices are sticky. An incoming job clears notices from a previous idle period.
@@ -53,7 +57,7 @@ internal sealed class Activity
             void Add(string label, int count)
             {
                 if (count > 0) parts.Add(count == 1 && types == 1 ? label :
-                    label + " " + Face.Number(count));
+                    label + " " + Face.CountLabel(count));
             }
             Add(Working, Running);
             Add(Done, Completed);

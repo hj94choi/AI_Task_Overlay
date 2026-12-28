@@ -11,12 +11,15 @@ internal sealed record OverlayOptions(int Size=1,int? Right=null,int? Bottom=nul
     // Keep a portable selection even on machines without a Codex home.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? OfflineSound {get;init;}
+    // Keep the original bottom placement for preferences saved by older versions.
+    public int BadgePosition {get;init;}
     internal TransferOptions Portable(TaskSound sound) =>
-        new(Size,AlwaysOnTop,Still,sound.HomeExists?sound.Enabled:OfflineSound??true);
+        new(Size,AlwaysOnTop,Still,sound.HomeExists?sound.Enabled:OfflineSound??true,BadgePosition);
 
     internal OverlayOptions Apply(TransferOptions value) => this with
     {
-        Size=value.Size, Still=value.Still, AlwaysOnTop=value.AlwaysOnTop
+        Size=value.Size, Still=value.Still, AlwaysOnTop=value.AlwaysOnTop,
+        BadgePosition=value.BadgePosition??BadgePosition
     };
 
     private static byte[]? Read(string path)
@@ -38,7 +41,8 @@ internal sealed record OverlayOptions(int Size=1,int? Right=null,int? Bottom=nul
         try
         {
             var saved=JsonSerializer.Deserialize<OverlayOptions>(bytes)??throw new JsonException();
-            return saved with { Size=Math.Clamp(saved.Size,0,3) };
+            return saved with { Size=Math.Clamp(saved.Size,0,3),
+                BadgePosition=saved.BadgePosition is >=0 and <=3?saved.BadgePosition:0 };
         }
         catch(JsonException error) {throw new IOException(UiLanguage.T("표시 설정을 읽을 수 없습니다.",
             "Couldn’t read display settings.","表示設定を読み込めませんでした。"),error);}

@@ -120,9 +120,16 @@ internal static class ProfileTransferTests
             byte[] original=File.ReadAllBytes(archive);
             File.Delete(archive);
             string target=temp.CreateSubdirectory("받는 PC").FullName;
+            string prefs=Path.Combine(target,"preferences.json");
+            string language=Path.Combine(target,"language.txt");
+            File.WriteAllText(language,"ja");
+            var local=new OverlayOptions(Right:821,Bottom:634) {BadgePosition=2};
+            local.Save(prefs);
+            var legacy=new TransferOptions(3,false,true,true);
             using(var empty=Reopen(target))
             using(var imported=ProfileTransfer.Import(target,true,bundle,empty))
                 CheckLive(bundle,imported);
+            Check(OverlayOptions.Load(prefs,true)==local,"V1 preserves all destination options");
 
             using(var current=Reopen(target))
             {
@@ -148,12 +155,14 @@ internal static class ProfileTransferTests
                 {
                     try
                     {
-                        using var unexpected=ProfileTransfer.Import(target,true,bundle with {Pet=robot},current);
+                        using var unexpected=ProfileTransfer.Import(target,true,
+                            bundle with {Pet=robot,Options=legacy with {BadgePosition=1}},current);
                         throw new InvalidOperationException("Locked selection marker was replaced.");
                     }
                     catch(Exception error) when(error is IOException or UnauthorizedAccessException) { }
                 }
                 Check(Active(target)==before,"failed commit changed the active profile");
+                Check(OverlayOptions.Load(prefs,true)==local,"failed commit changed the label side");
                 CheckLive(bundle,current);
             }
 
@@ -168,7 +177,27 @@ internal static class ProfileTransferTests
                 var replacement=roundTrip with {
                     Pet=new TransferPet("Buddy",null),
                     Sounds=new TransferSounds(0,[null,roundTrip.Sounds.Clips[1],roundTrip.Sounds.Clips[0]]) };
-                using(var next=ProfileTransfer.Import(target,true,replacement,surviving))
+                ProfileTransfer.Export(archive,surviving,replace:true,options:legacy);
+                var v2=ProfileTransfer.Read(archive);
+                using(var next=ProfileTransfer.Import(target,true,v2,surviving))
+                {
+                    Check(OverlayOptions.Load(prefs,true)==(local with {Size=3,AlwaysOnTop=false,Still=true}),
+                        "V2 restores other display options and preserves label side and coordinates");
+                    var native=new TaskSound(Path.Combine(target,"config.toml"));
+                    var source=new OverlayOptions(Right:1024,Bottom:768) {BadgePosition=1};
+                    ProfileTransfer.Export(archive,next,replace:true,options:source.Portable(native));
+                    var v3=ProfileTransfer.Read(archive);
+                    using var applied=ProfileTransfer.Import(target,true,v3,next);
+                    var loaded=OverlayOptions.Load(prefs,true);
+                    Check(loaded==(local with {BadgePosition=1}) && File.ReadAllText(language)=="ja",
+                        "V3 restores the label side and retains destination coordinates and language");
+                    byte[] exported=File.ReadAllBytes(archive);
+                    ProfileTransfer.Export(archive,applied,replace:true,options:loaded.Portable(native));
+                    Check(exported.AsSpan().SequenceEqual(File.ReadAllBytes(archive)),
+                        "coordinates excluded from V3 re-export");
+                }
+                using var active=Reopen(target);
+                using(var next=ProfileTransfer.Import(target,true,replacement,active))
                     CheckLive(replacement,next);
                 using var restarted=Reopen(target);
                 CheckLive(replacement,restarted);

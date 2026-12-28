@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 
 namespace Codex_Buddy;
 
@@ -8,22 +7,21 @@ internal static partial class PetSprites
 {
     // Logical pixels in the same 220 x 240 canvas as the artwork. The only
     // scaling applied to the type is the user's character size and monitor DPI.
-    private const float BadgeFont=21, BadgeMid=214, MaxBadgeWidth=216;
+    private const float BadgeFont=21;
 
-    private static void Pill(Graphics g,float width)
+    private static float PanelLeft(float width,int position)=>position switch
     {
-        float left=(Width-width)/2;
-        using var path=new GraphicsPath();
-        path.AddArc(left,194,40,40,90,180);
-        path.AddArc(left+width-40,194,40,40,270,180);
-        path.CloseFigure();
+        1=>Width-2-width,2=>2,_=>(Width-width)/2
+    };
+
+    private static void Panel(Graphics g,float left,float width,float height,float radius)
+    {
         using var dark=new SolidBrush(Dark);
-        g.FillPath(dark,path);
+        g.FillRoundedRectangle(dark,new RectangleF(left,0,width,height),new SizeF(radius,radius));
     }
 
-    private static void Symbol(Graphics g,Pose pose,float x,int col)
+    private static void Symbol(Graphics g,Pose pose,float x,float y,int col)
     {
-        const float y=BadgeMid;
         switch(pose)
         {
             case Pose.Working:
@@ -52,70 +50,57 @@ internal static partial class PetSprites
         }
     }
 
-    private static string SingleLabel(Graphics g,Font font,Face face)
+    private static void DrawBadge(Graphics g,Face face,int col,int position)
     {
-        bool Fits(string value)=>g.MeasureString(value,font).Width<=MaxBadgeWidth-44;
-        if(Fits(face.Text))return face.Text;
-        string shortState=face.Pose switch
+        using var font=Label(BadgeFont);
+        if(face.Rows==1)
         {
-            Pose.Working=>UiLanguage.T("진행","Busy","実行中"),
-            Pose.Done=>UiLanguage.Done,
-            Pose.Stopped=>UiLanguage.T("중단","Stop","中断"),
-            _=>UiLanguage.T("연결 확인","Offline","接続確認")
-        };
-        int count=Math.Max(face.Running,Math.Max(face.Completed,face.Interrupted));
-        string number=count>1?" "+Face.Number(count):"";
-        if(face.Provider is { } name)
-        {
-            string compact=name+" "+shortState+number;
-            if(Fits(compact))return compact;
-            // Keep the provider and exact count. The icon still conveys the state.
-            if(Fits(name+number))return name+number;
-        }
-        return shortState+number;
-    }
-
-    private static void DrawBadge(Graphics g,Face face,int col)
-    {
-        if(!face.Mixed)
-        {
-            using var label=Label(BadgeFont);
-            string text=SingleLabel(g,label,face);
-            float width=Math.Clamp(g.MeasureString(text,label).Width+50,116,MaxBadgeWidth);
-            Pill(g,width);
-            Symbol(g,face.Pose,(Width-width)/2+21,col);
-            g.DrawString(text,label,Brushes.White,new PointF(121,BadgeMid-1),Center);
+            string text=face.Text;
+            if(g.MeasureString(text,font).Width>172)
+            {
+                // Preserve a readable state even for a long custom provider.
+                // Its full name remains in the menu, tooltip and accessible name.
+                text=face.Pose switch
+                {
+                    Pose.Working=>UiLanguage.Working,
+                    Pose.Done=>UiLanguage.Done,
+                    Pose.Stopped=>UiLanguage.Stopped,
+                    _=>UiLanguage.T("연결 확인","Offline","接続確認")
+                };
+                int n=Math.Max(face.Running,Math.Max(face.Completed,face.Interrupted));
+                if(n>1)text+=" "+Face.CountLabel(n);
+            }
+            float w=Math.Clamp(g.MeasureString(text,font).Width+50,116,216);
+            float x=PanelLeft(w,position);
+            Panel(g,x,w,40,20);
+            Symbol(g,face.Pose,x+21,20,col);
+            g.DrawString(text,font,Brushes.White,new PointF(x+w/2+11,19),Center);
             return;
         }
 
-        // The digits have the same metrics in every language. Reserve space for
-        // two full-size digits plus a small raised '+' when a count exceeds 99.
-        using var digits=new Font("Segoe UI",BadgeFont,FontStyle.Bold,GraphicsUnit.Pixel);
-        static int NumberWidth(int n)=>n<10?14:26;
-        static int GroupWidth(int n)=>n<=0?0:23+NumberWidth(n)+(n>99?11:0);
-        int sum=GroupWidth(face.Running)+GroupWidth(face.Completed)+GroupWidth(face.Interrupted);
-        int gaps=face.Running>0 && face.Completed>0 && face.Interrupted>0?2:1;
-        float gap=Math.Min(21,(MaxBadgeWidth-22-sum)/gaps);
-        float content=sum+gaps*gap;
-        Pill(g,Math.Min(MaxBadgeWidth,content+30));
-        float left=(Width-content)/2;
-        void Group(Pose pose,int count)
+        // Each state has an icon, a full localized label and a right-aligned
+        // quantity. Keep both columns stable as tasks start and finish.
+        const float width=196;
+        float left=PanelLeft(width,position);
+        Panel(g,left,width,BadgeLayout.HeightFor(face.Rows),16);
+        using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
+        using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
+        float y=26;
+        if(face.Provider is { } name)
+        {
+            g.DrawString(name,font,Brushes.White,new PointF(left+width/2,y-1),Center);
+            y+=36;
+        }
+        void Row(Pose pose,string label,int count)
         {
             if(count<=0)return;
-            Symbol(g,pose,left+9,col);
-            float right=left+23+NumberWidth(count);
-            g.DrawString(Face.Number(Math.Min(99,count)),digits,Brushes.White,
-                new PointF(right-NumberWidth(count)/2f,BadgeMid-1),Center);
-            if(count>99)
-            {
-                using var plus=Ink(Color.White,2.3f);
-                g.DrawLine(plus,right+1,BadgeMid-3,right+9,BadgeMid-3);
-                g.DrawLine(plus,right+5,BadgeMid-7,right+5,BadgeMid+1);
-            }
-            left+=GroupWidth(count)+gap;
+            Symbol(g,pose,left+23,y,col);
+            g.DrawString(label,font,Brushes.White,new PointF(left+39,y-1),near);
+            g.DrawString(Face.CountLabel(count),font,Brushes.White,new PointF(left+width-12,y-1),far);
+            y+=36;
         }
-        Group(Pose.Working,face.Running);
-        Group(Pose.Done,face.Completed);
-        Group(Pose.Stopped,face.Interrupted);
+        Row(Pose.Working,UiLanguage.Working,face.Running);
+        Row(Pose.Done,UiLanguage.Done,face.Completed);
+        Row(Pose.Stopped,UiLanguage.Stopped,face.Interrupted);
     }
 }
