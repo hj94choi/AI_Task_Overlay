@@ -26,6 +26,7 @@ dotnet restore Codex_Buddy.csproj --configfile NuGet.Config %bundle% || goto res
 dotnet publish Codex_Buddy.csproj -c Release --no-restore %bundle% -p:UseSharedCompilation=false -o .build\portable || exit /b 1
 if not exist ".build\portable\Codex_Buddy.exe" exit /b 1
 ".build\portable\Codex_Buddy.exe" --test || exit /b 1
+".build\portable\Codex_Buddy.exe" --guide-test .build\guide-portable.png || exit /b 1
 call "_project\build\Build_Setup.cmd" || exit /b 1
 if not exist ".build\setup\Codex_Buddy_Setup.exe" exit /b 1
 ".build\setup\Codex_Buddy_Setup.exe" --self-test

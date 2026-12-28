@@ -19,6 +19,7 @@ call "_project\build\Build_Link.cmd" || exit /b 1
 if not exist ".build\publish\Codex_Buddy_Link.exe" exit /b 1
 dotnet "%dll%" --test || exit /b 1
 dotnet "%dll%" --window-test || exit /b 1
+dotnet "%dll%" --guide-test .build\guide.png || exit /b 1
 dotnet "%dll%" --preview .build\Codex_Buddy-Preview.png || exit /b 1
 "%app%" --test || exit /b 1
 if /i "%~1"=="--lifecycle" (

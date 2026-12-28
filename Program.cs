@@ -165,6 +165,7 @@ internal static class Program
                 }
                 return 0;
             case "--window-test": return WindowTest.Run();
+            case "--guide-test" when args.Length==2: return BrowserGuide.VerifyFrame(args[1]);
             default: return 2;
         }
     }

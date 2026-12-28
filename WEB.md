@@ -1,6 +1,6 @@
 # 웹 채팅 연결 · Web setup · ウェブチャットの設定
 
-**Codex Buddy 0.9.0** · Windows x64 · Chrome / Edge · [한국어](#한국어) · [English](#english) · [日本語](#日本語)
+**Codex Buddy 0.9.1** · **Extension 0.9.0** · Windows x64 · Chrome / Edge · [한국어](#한국어) · [English](#english) · [日本語](#日本語)
 
 ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
@@ -18,9 +18,12 @@ ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
 **끌어 놓기가 안 될 때** 안내의 **경로 복사**를 누르세요. 확장 관리 화면에서 **압축해제된 확장 프로그램 로드** 또는 **Load unpacked**를 선택하세요. 폴더 선택 창의 주소창에 경로를 붙여 넣고 Enter를 누른 뒤 `Extension` 폴더를 선택합니다. 별도의 확장 ZIP은 검토용입니다. 브라우저에는 설치 안내에서 준비한 폴더를 지정하세요.
 
+안내 창의 제목 표시줄을 끌거나 가장자리로 크기를 조절해 브라우저와 나란히 둘 수 있습니다. 안내 창을 닫아도 연결은 유지됩니다.
+
 ### 업데이트와 연결 확인
 
-- **이미 확장이 있는 경우** 앱에서 **확장 프로그램 설치…**를 다시 엽니다. 원본 그대로인 0.6.0 확장은 같은 폴더에서 0.9.0으로 갱신됩니다. 응답이 끝나고 초안을 저장한 뒤 확장 관리 화면에서 Codex Buddy의 **새로고침** 버튼을 한 번 누르거나 브라우저를 다시 시작하세요. 확장 팝업에서 **다시 확인**을 누르고, 이전부터 열려 있던 채팅 탭도 새로고침합니다. 수정한 파일이나 모르는 파일이 있으면 덮어쓰지 않습니다. 기존 폴더를 백업하고 충돌 원인을 확인하세요.
+- **확장 0.9.0**은 앱 0.9.1에서도 그대로 씁니다. 앱만 갱신했다면 확장 팝업에서 **다시 확인**을 누르세요.
+- **확장 0.6.0**은 앱에서 **확장 프로그램 설치…**를 다시 열면 같은 폴더에서 0.9.0으로 갱신됩니다. 응답이 끝나고 초안을 저장한 뒤 확장 관리 화면에서 Codex Buddy의 **새로고침** 버튼을 한 번 누르거나 브라우저를 다시 시작하세요. 확장 팝업에서 **다시 확인**을 누르고, 이전부터 열려 있던 채팅 탭도 새로고침합니다. 수정한 파일이나 모르는 파일이 있으면 덮어쓰지 않습니다. 기존 폴더를 백업하고 충돌 원인을 확인하세요.
 - 안내 창의 **PC 준비 완료 · 브라우저 연결 대기 중**은 앱 쪽 준비를 뜻합니다. 안내 창에 **확장 연결 확인됨**이 뜨면 확장과 앱이 통신한 것입니다. 설치·업데이트 직후 자동으로 연결을 확인합니다. **앱 연결 필요**가 표시되면 설치 안내를 다시 열고 해당 브라우저의 확장 팝업에서 **다시 확인**을 누르세요. 두 브라우저를 모두 쓸 때는 각각 확인하세요.
 - 연결됐지만 작업이 표시되지 않으면 해당 사이트에서 확장 실행이 허용됐는지 확인하세요. 절전 상태의 탭이나 사이트 변경으로 감지가 늦거나 누락될 수 있습니다. 회사나 학교에서 개발자 모드나 로컬 연결을 제한하는 경우에는 조직 정책을 따르세요.
 - 앱 언어는 상태 표시 우클릭 → **언어 / Language / 言語**에서, 확장 언어는 팝업에서 따로 바꿀 수 있습니다.
@@ -31,7 +34,7 @@ ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
 확장을 사용하지 않으려면 **AI 연결 → 웹 브라우저 → 간편 연동 켜기…**를 선택합니다. 이 동안 확장 연결은 일시 중지됩니다. Windows 접근성 기능으로 각 창에서 선택한 탭의 주소를 잠시 확인하고 지원 사이트의 응답 중지 버튼을 찾습니다. 탭을 바꿔도 추적을 이어 가지만 원래 탭으로 돌아올 때까지 완료 표시가 늦어질 수 있습니다. 30분 동안 계속 숨겨진 작업은 추적을 끝내고 중단으로 표시합니다.
 
-웹 감지를 모두 끄려면 같은 메뉴에서 **간편 연동 끄기**와 **로컬 연결 해제…** 중 표시된 항목을 각각 실행한 뒤 각 브라우저에서 확장을 삭제합니다. 0.9.0은 이전 버전이 만든 별도 브라우저 프로필을 열거나 삭제하지 않습니다. 아래의 이전 데이터 폴더에는 로그인 정보가 남아 있을 수 있으니 공유하지 마세요.
+웹 감지를 모두 끄려면 같은 메뉴에서 **간편 연동 끄기**와 **로컬 연결 해제…** 중 표시된 항목을 각각 실행한 뒤 각 브라우저에서 확장을 삭제합니다. 앱 0.9.0부터는 이전 버전이 만든 별도 브라우저 프로필을 열거나 삭제하지 않습니다. 아래의 이전 데이터 폴더에는 로그인 정보가 남아 있을 수 있으니 공유하지 마세요.
 
 ### 감지 범위와 개인정보
 
@@ -53,9 +56,12 @@ Add **Codex Buddy** to your usual browser to follow replies across tabs with you
 
 **If dragging doesn’t work**, choose **Copy path** in the guide, then **Load unpacked** on the extensions page. Paste the path into the folder picker’s address bar, press Enter and select the `Extension` folder. Use the folder prepared by the app. The separate extension ZIP is for review only.
 
+Drag the guide’s title bar or resize it from the edges to put it beside your browser. Closing the guide keeps the connection active.
+
 ### Update or check the connection
 
-- **Already loaded the extension?** Open **Set up extension…** again. Buddy updates unmodified 0.6.0 files in place to 0.9.0. Once replies have finished and drafts are saved, click **Reload** once on the Codex Buddy card on the extensions page or restart your browser. Open the popup, select **Check again** and refresh your existing chat tabs. Buddy preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
+- **Extension 0.9.0** stays the same in Buddy 0.9.1. If you updated only the desktop app, select **Check again** in the popup.
+- **Extension 0.6.0** users can open **Set up extension…** again. Buddy updates unmodified 0.6.0 files in place to 0.9.0. Once replies have finished and drafts are saved, click **Reload** once on the Codex Buddy card on the extensions page or restart your browser. Open the popup, select **Check again** and refresh your existing chat tabs. Buddy preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
 - In the guide, **Desktop ready · Waiting for the extension** means the app is ready. **Extension connected** confirms that an extension reached the app. The extension checks automatically on installation or update. If it says **Connect the desktop app**, reopen the setup guide and click **Check again** in the extension popup. Check each browser separately.
 - If replies don’t appear, check the extension’s site access. Sleeping tabs and site changes can delay or prevent detection. Follow your organization’s policies if Developer mode or local connections are restricted.
 - Right-click the status panel to choose **언어 / Language / 言語 → English**. The extension popup has a separate language selector.
@@ -66,7 +72,7 @@ If you already use **simple detection**, it stays on while you set up the extens
 
 To use Buddy without an extension, select **AI connections → Web browser → Enable simple detection…**. This pauses the extension. Windows accessibility temporarily checks the selected tab’s address in each window and looks for a stop button on supported sites. Switching tabs keeps known work open. Completion may take until you return to the tab. After 30 minutes continuously hidden, Buddy stops tracking the task and marks it as stopped.
 
-To switch off all web detection, choose **Turn off simple detection** and **Disconnect local host…** where available, then remove the extension from each browser. Version 0.9.0 leaves old separate browser profiles unopened and untouched. Keep the legacy data folder below private because it may contain sign-in data.
+To switch off all web detection, choose **Turn off simple detection** and **Disconnect local host…** where available, then remove the extension from each browser. Since version 0.9.0, the desktop app leaves old separate browser profiles unopened and untouched. Keep the legacy data folder below private because it may contain sign-in data.
 
 ### Scope and privacy
 
@@ -88,9 +94,12 @@ The browser may ask for permission to read and change data on the three sites. T
 
 **ドラッグできない場合**は、ガイドの **パスをコピー** を押し、管理画面で **パッケージ化されていない拡張機能を読み込む** または **Load unpacked** を選びます。フォルダー選択画面のアドレスバーにパスを貼り付け、Enter キーを押して `Extension` フォルダーを選択してください。別途用意された拡張機能の ZIP はレビュー用です。
 
+ガイドのタイトルバーをドラッグしたり、ウィンドウの端でサイズを調整したりして、ブラウザーと並べて表示できます。ガイドを閉じても接続は維持されます。
+
 ### 更新と接続確認
 
-- **すでに拡張機能を使っている場合**は、アプリから **拡張機能を設定…** をもう一度開きます。変更されていない 0.6.0 のファイルは同じフォルダーで 0.9.0 に更新されます。応答が終わり下書きを保存したら、拡張機能の管理画面で Codex Buddy の **再読み込み** を一度押すか、ブラウザーを再起動します。拡張機能のポップアップで **再確認** を押して、以前から開いていたチャットも再読み込みしてください。変更されたファイルや不明なファイルは上書きされません。更新が止まった場合はフォルダーをバックアップして内容を確認してください。
+- **拡張機能 0.9.0** はアプリ 0.9.1 でもそのまま使えます。アプリだけを更新した場合は、拡張機能のポップアップで **再確認** を押してください。
+- **拡張機能 0.6.0** を使っている場合は、アプリから **拡張機能を設定…** をもう一度開きます。変更されていないファイルは同じフォルダーで 0.9.0 に更新されます。応答が終わり下書きを保存したら、拡張機能の管理画面で Codex Buddy の **再読み込み** を一度押すか、ブラウザーを再起動します。拡張機能のポップアップで **再確認** を押して、以前から開いていたチャットも再読み込みしてください。変更されたファイルや不明なファイルは上書きされません。更新が止まった場合はフォルダーをバックアップして内容を確認してください。
 - ガイドの **PC の準備完了 · 拡張機能の接続待ち** はアプリ側の準備ができたことを示します。**拡張機能の接続を確認しました** と表示されると、拡張機能とアプリの通信が確認できています。インストールや更新の直後に自動で接続を確認します。**アプリへの接続が必要です** と表示されたら、設定ガイドを開き直し、拡張機能のポップアップで **再確認** を押します。ブラウザーごとに確認してください。
 - 接続後も応答状況が表示されない場合は、対象サイトへのアクセスが許可されているか確認してください。タブのスリープやサイトの変更により、検出が遅れたり通知が届かなかったりすることがあります。開発者モードやローカル接続が制限されている場合は、組織のポリシーに従ってください。
 - アプリの言語はステータスを右クリックして **언어 / Language / 言語 → 日本語** から、拡張機能の言語はポップアップから変更できます。
@@ -101,7 +110,7 @@ The browser may ask for permission to read and change data on the three sites. T
 
 拡張機能を使わない場合は **AI 連携 → ウェブブラウザー → かんたん連携をオンにする…** を選びます。その間、拡張機能の連携は一時停止します。Windows のアクセシビリティ機能で各ウィンドウの選択中のタブのアドレスを一時的に確認し、対象サイトの応答停止ボタンを検出します。タブを切り替えても追跡を続けますが、元のタブに戻るまで完了通知が遅れることがあります。30 分間連続で非表示になると追跡を終了して中断と表示します。
 
-すべてのウェブ連携を解除するには、同じメニューに **かんたん連携をオフにする** と **ローカル接続を解除…** があれば選び、各ブラウザーから拡張機能を削除します。0.9.0 では旧版が作成した別のプロファイルを開いたり削除したりしません。ログイン情報が残っている可能性があるため、下記の旧版のデータフォルダーは共有しないでください。
+すべてのウェブ連携を解除するには、同じメニューに **かんたん連携をオフにする** と **ローカル接続を解除…** があれば選び、各ブラウザーから拡張機能を削除します。アプリ 0.9.0 以降は旧版が作成した別のプロファイルを開いたり削除したりしません。ログイン情報が残っている可能性があるため、下記の旧版のデータフォルダーは共有しないでください。
 
 ### 検出範囲とプライバシー
 

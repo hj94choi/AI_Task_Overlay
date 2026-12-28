@@ -18,7 +18,7 @@ Codex 데스크톱은 자동으로 감지합니다. Claude Code, Gemini CLI, Git
 | 설치 위치 | `%LOCALAPPDATA%\Programs\Codex_Buddy` |
 | 로그인 시 시작 | `shell:startup\Codex_Buddy_Link.lnk` |
 | 버전 | `Codex_Buddy.csproj`의 `Version` |
-| 공유용 묶음 · 소스 | `Codex_Buddy-v0.9.0-windows-x64.zip`, `Codex_Buddy-v0.9.0-source.zip` |
+| 공유용 묶음 · 소스 | `Codex_Buddy-v0.9.1-windows-x64.zip`, `Codex_Buddy-v0.9.1-source.zip` |
 | 확장 프로그램 검토용 | `Codex_Buddy-v0.9.0-extension.zip` (일반 설치에는 필요 없음) |
 | 설치 파일 | 묶음 안의 `Codex_Buddy_Setup.exe` |
 | 개인 설정 파일 | `Codex_Buddy-Settings-날짜-시간.buddy` |
@@ -52,11 +52,11 @@ Codex 데스크톱은 자동으로 감지합니다. Claude Code, Gemini CLI, Git
 
 **캐릭터를 기준으로 한 상태 표시 방향**은 함께 옮깁니다. **모니터에서 캐릭터가 놓인 좌표**는 각 PC에 따로 저장합니다. 불러올 때 받는 PC의 캐릭터 오른쪽 아래 기준점을 유지하고, 화면을 벗어나는 경우에만 작업 영역 안으로 조정합니다.
 
-| 내보낸 앱 버전 | 파일 형식 | 0.9.0에서 불러오는 설정 |
+| 내보낸 앱 버전 | 파일 형식 | 0.9.1에서 불러오는 설정 |
 | --- | --- | --- |
 | 0.4.0 | V1 | 캐릭터, 작업 시작·완료·중단별 음원과 음량 |
 | 0.5.0~0.7.0 | V2 | V1 항목과 캐릭터 크기, 항상 위에 표시, 동작 줄이기, Codex 작업 알림 소리 켜기·끄기 |
-| 0.8.0~0.9.0 | V3 | V2 항목과 상태 표시 방향 |
+| 0.8.0~0.9.1 | V3 | V2 항목과 상태 표시 방향 |
 
 이전 파일에 없는 설정은 현재 PC의 값을 유지합니다. 불러오기를 취소하거나 손상된 파일을 선택해도 기존 설정은 유지됩니다. Codex의 배너와 알림음 종류는 해당 PC의 선택을 따릅니다. Codex가 없는 PC에는 Codex 설정 폴더를 만들지 않습니다. 이후 Codex를 설치하면 해당 PC의 Codex 설정이 우선합니다.
 
@@ -101,7 +101,7 @@ AI 연결과 언어는 PC별로 선택합니다. 브라우저 프로필과 로�
 
 1. 개인 설정을 내보내고 진행 중인 응답이 끝나면 초안을 저장합니다. 이전 버전에서 별도로 연 브라우저 창은 모두 닫으세요. 앱을 완전히 제거할 때는 **AI 연결**에서 직접 연결한 도구를 해제하고 [브라우저 연결도 해제](WEB.md)하세요.
 2. 캐릭터 메뉴에서 **종료**를 누르고 설치 폴더에서 `Codex_Buddy_Link.exe --stop`을 실행합니다. Windows 실행 창에서 `shell:startup`을 열고 `Codex_Buddy_Link.lnk`만 삭제합니다. 설치 폴더에서 `Codex_Buddy.exe`와 `Codex_Buddy_Link.exe`를 지우고 폴더가 비면 제거합니다.
-3. 업데이트할 때는 개인 설정 폴더를 남겨 두고 새 버전을 설치합니다. 기존 확장을 계속 쓰려면 웹 브라우저 연동을 선택해 최신 파일을 준비한 뒤 [확장 업데이트 절차](WEB.md)를 따르세요.
+3. 업데이트할 때는 개인 설정 폴더를 남겨 두고 새 버전을 설치합니다. 기존 확장을 계속 쓰려면 웹 브라우저 연동을 선택하세요. 앱 0.9.1에는 기존과 같은 확장 0.9.0이 포함됩니다. 이미 이 확장을 사용 중이면 팝업에서 **다시 확인**을 누르세요. 확장 0.6.0을 사용 중이면 [확장 업데이트 절차](WEB.md)를 따르세요.
 
 ## 빌드와 검사
 
@@ -118,6 +118,6 @@ dotnet restore Codex_Buddy.csproj -r win-x64 -p:SelfContained=true --source http
 | `.\Build_Codex_Buddy.cmd --lifecycle` | 실행 중인 오버레이가 없는 상태에서 호스트 시작·교체·종료 및 재실행 검사 |
 | `.\_project\build\Verify_Source.ps1` | Git 이력 내 파일 경로와 민감 정보 패턴 점검 |
 
-창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. `.build\publish`의 작은 실행 파일에는 .NET 9 데스크톱 런타임이 필요합니다. 설치 파일은 `.build\portable`의 자체 포함 실행 파일과 도우미를 사용합니다.
+창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. 기본 빌드의 `--guide-test`가 만든 `.build\guide.png`에서 제목 표시줄과 창 버튼을 포함한 설치 안내 창 전체를 확인하세요. 실제 버튼 동작과 배율별 점검 방법은 [RELEASE.md](RELEASE.md)에 있습니다.
 
-공개 전 점검과 배포 범위는 [RELEASE.md](RELEASE.md)를 참고하세요.
+`.build\publish`의 작은 실행 파일에는 .NET 9 데스크톱 런타임이 필요합니다. 설치 파일은 `.build\portable`의 자체 포함 실행 파일과 도우미를 사용합니다.

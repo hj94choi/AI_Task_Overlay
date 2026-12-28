@@ -11,7 +11,7 @@ namespace Codex_Buddy;
 
 // All browser-side actions are user initiated. Only fixed, local settings
 // pages can be opened, using the normal browser, with no profile switches.
-internal sealed class BrowserGuide : Form
+internal sealed partial class BrowserGuide : Form
 {
     private const string Receipt=@"Local\Codex_Buddy_Extension_Check";
     private readonly EventWaitHandle? receipt;
@@ -97,23 +97,19 @@ internal sealed class BrowserGuide : Form
         Text="Codex Buddy   ·   "+Title;
         ShowIcon=false;
         StartPosition=FormStartPosition.Manual;
-        FormBorderStyle=FormBorderStyle.FixedDialog;
-        MaximizeBox=false;
-        MinimizeBox=true;
-        AutoScaleDimensions=new SizeF(96,96);
-        AutoScaleMode=AutoScaleMode.Dpi;
+        FormBorderStyle=FormBorderStyle.None;
+        AutoScaleMode=AutoScaleMode.None;
         Font=new Font(T("Malgun Gothic","Segoe UI","Yu Gothic UI"),10f);
         BackColor=Color.White;
         ForeColor=Ink;
-        AutoScroll=true;
-        ClientSize=new Size(444,526);
+        InitializeFrame(test);
         TopMost=!test;
         var bold=new Font(Font,FontStyle.Bold);
         Label Line(string text,int y,int height,bool strong=false)
         {
             var label=new Label {Text=text,UseMnemonic=false,Font=strong?bold:Font,
                 Bounds=new Rectangle(22,y,400,height),TextAlign=ContentAlignment.MiddleLeft};
-            Controls.Add(label);
+            content.Controls.Add(label);
             return label;
         }
         Button ActionButton(string text,int x,int y,int width,int height,Action action,bool primary=false)
@@ -123,7 +119,7 @@ internal sealed class BrowserGuide : Form
                 BackColor=primary?Accent:Paper,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand};
             button.FlatAppearance.BorderSize=0;
             button.Click+=(_,_)=>action();
-            Controls.Add(button);
+            content.Controls.Add(button);
             return button;
         }
         Line(T("1   관리 주소를 복사해 새 탭에 붙여 넣기","1   Copy the address and paste it into a new tab","1   管理 URL をコピーして新しいタブに貼り付ける"),10,34,true);
@@ -165,17 +161,13 @@ internal sealed class BrowserGuide : Form
         status.ForeColor=Accent;
         status.Padding=new Padding(10,0,10,0);
         status.AccessibleRole=AccessibleRole.StatusBar;
+        FinishLayout();
         if(!test)
         {
             receipt=new EventWaitHandle(false,EventResetMode.AutoReset,Receipt);
             timer.Tick+=(_,_)=>CheckSignal();
             timer.Start();
         }
-        Shown+=(_,_)=>{
-            var area=Screen.FromPoint(Cursor.Position).WorkingArea;
-            MaximumSize=area.Size;
-            Location=new Point(Math.Max(area.Left,area.Right-Width-20),area.Top+Math.Max(0,(area.Height-Height)/2));
-        };
         KeyPreview=true;
         KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Close();};
         FormClosed+=(_,_)=>{timer.Stop();};
@@ -187,7 +179,12 @@ internal sealed class BrowserGuide : Form
         CheckFiles();
         var form=Application.OpenForms.OfType<BrowserGuide>().FirstOrDefault();
         if(form==null)new BrowserGuide().Show();
-        else {form.WindowState=FormWindowState.Normal;form.Activate();}
+        else
+        {
+            if(form.WindowState==FormWindowState.Minimized)
+                form.WindowState=form.wasMaximized?FormWindowState.Maximized:FormWindowState.Normal;
+            form.Activate();
+        }
     }
     internal static int Run()
     {
@@ -205,7 +202,7 @@ internal sealed class BrowserGuide : Form
     {
         foreach(var code in new[]{"ko","en","ja"})UiLanguage.Preview(code,()=>{
             using var form=new BrowserGuide(true);
-            if(form.Controls.OfType<Button>().Count()!=5 || form.status.Text.Length<6 ||
+            if(form.content.Controls.OfType<Button>().Count()!=5 || form.status.Text.Length<6 ||
                 form.receipt!=null || form.TopMost)throw new InvalidDataException("Extension guide layout");
         });
         if(Page(false)!="chrome://extensions/" || Page(true)!="edge://extensions/")
