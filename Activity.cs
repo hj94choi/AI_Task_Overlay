@@ -14,8 +14,9 @@ internal readonly record struct Face(Pose Pose, string Text,
     public static Face Idle => new(Pose.Idle, T("대기 중","Idle","待機中"));
     public static Face Checking => new(Pose.Offline, T("확인 중","Checking","確認中"));
     public bool Mixed => (Running>0 && (Completed>0 || Interrupted>0)) || (Completed>0 && Interrupted>0);
-    public static string Number(int count)=>count>99?"99+":count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    public static string CountLabel(int count)=>Number(count)+T("건","","件");
+    // The localized state already names each row. The adjacent count is
+    // always the same numeric column in every language and menu.
+    public static string CountLabel(int count)=>count>99?"99+":count.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public int Rows=>Mixed?(Running>0 && Completed>0 && Interrupted>0?3:2):
         Provider!=null && (Running>1 || Completed>1 || Interrupted>1 || Text.Length>13)?2:1;
 }
@@ -75,8 +76,8 @@ internal sealed class Activity
         }
         Expect(Pose.Offline, "확인 중");
         a.Update(new(0, 0, 0, true)); Expect(Pose.Idle, "대기 중");
-        a.Update(new(2, 0, 0, true)); Expect(Pose.Working, "작업 중 2건");
-        a.Update(new(1, 1, 0, true)); Expect(Pose.Working, "작업 중 1건 · 완료 1건");
+        a.Update(new(2, 0, 0, true)); Expect(Pose.Working, "작업 중 2");
+        a.Update(new(1, 1, 0, true)); Expect(Pose.Working, "작업 중 1 · 완료 1");
         if(a.Display is not { Mixed:true,Running:1,Completed:1,Interrupted:0 })
             throw new InvalidOperationException("Mixed badge counts");
         a.Acknowledge(); Expect(Pose.Working, "작업 중");

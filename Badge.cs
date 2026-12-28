@@ -80,7 +80,7 @@ internal static partial class PetSprites
 
         // Each state has an icon, a full localized label and a right-aligned
         // quantity. Keep both columns stable as tasks start and finish.
-        float width=UiLanguage.Code=="en"?196:202;
+        const float width=196;
         float left=PanelLeft(width,position);
         Panel(g,left,width,BadgeLayout.HeightFor(face.Rows),16);
         using var near=new StringFormat(Center){Alignment=StringAlignment.Near};

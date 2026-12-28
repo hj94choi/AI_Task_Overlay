@@ -73,6 +73,14 @@ internal static class BadgePreview
         foreach(string code in Languages)
             UiLanguage.Preview(code,()=>
             {
+                string expected=code switch
+                {
+                    "ko"=>"작업 중 2 · 완료 1 · 중단 99+",
+                    "ja"=>"作業中 2 · 完了 1 · 中断 99+",
+                    _=>"Working 2 · Done 1 · Stopped 99+"
+                };
+                if(Sample(2,1,100).Text!=expected || Face.CountLabel(12)!="12" || Face.CountLabel(99)!="99")
+                    throw new InvalidDataException("Localized status requires a plain numeric column: "+code);
                 foreach(double scale in new[]{.53,.68,.88,1,1.12,1.68,2.24})
                 foreach(int side in new[]{0,1,2,3})
                 {

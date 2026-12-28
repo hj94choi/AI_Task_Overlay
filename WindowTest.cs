@@ -363,13 +363,13 @@ internal static class WindowTest
                 Check(overlay.BothPinned && Choice(pin).Checked,"pin restored on both windows");
                 File.WriteAllText(second,File.ReadLines(file).First()+"\n"+JsonSerializer.Serialize(new{
                     timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_started",turn_id="other"}})+"\n");
-                for(int i=0;i<120 && overlay.Current.Text!="작업 중 2건";i++) await Task.Delay(50);
-                Check(overlay.Current.Text=="작업 중 2건","two simultaneous sessions");
+                for(int i=0;i<120 && overlay.Current.Text!="작업 중 2";i++) await Task.Delay(50);
+                Check(overlay.Current.Text=="작업 중 2","two simultaneous sessions");
                 var portrait=overlay.CharacterBounds;
                 File.AppendAllText(second,JsonSerializer.Serialize(new{
                     timestamp=DateTime.UtcNow,type="event_msg",payload=new{type="task_complete",turn_id="other"}})+"\n");
                 await Wait(Pose.Working,4);
-                Check(overlay.Current is {Mixed:true,Running:1,Completed:1,Text:"작업 중 1건 · 완료 1건"},
+                Check(overlay.Current is {Mixed:true,Running:1,Completed:1,Text:"작업 중 1 · 완료 1"},
                     "partial completion notice");
                 Check(overlay.OnBadge(overlay.BadgePoint) &&
                     overlay.TransparentClicks && overlay.BothPinned,"mixed badge remains interactive and sprite passive");
@@ -405,10 +405,10 @@ internal static class WindowTest
                 Check(overlay.Current is {Pose:Pose.Working,Text:"Claude 작업 중",Provider:"Claude",Running:1},
                     "external AI starts on existing overlay");
                 overlay.ReceiveExternal(new("gemini","B","start"));
-                Check(overlay.Current.Text=="작업 중 2건" &&
+                Check(overlay.Current.Text=="작업 중 2" &&
                       Choice("AI별 작업 상태").DropDownItems.Count==2,"visible provider breakdown");
                 overlay.ReceiveExternal(new("gemini","B","done"));
-                Check(overlay.Current.Text=="작업 중 1건 · 완료 1건","completed peer leaves ongoing work visible");
+                Check(overlay.Current.Text=="작업 중 1 · 완료 1","completed peer leaves ongoing work visible");
                 overlay.PostExit();
                 await Task.Delay(100);
                 Check(overlay.Visible && overlay.Current.Pose==Pose.Working,"Codex exit preserves external work");
