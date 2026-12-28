@@ -22,46 +22,45 @@ internal static class BadgePreview
 
     internal static void Save(string path)
     {
-        const int width=1080,height=692;
+        const int width=1440,height=796;
         using var page=PetSprites.Paint(width,height,g=>
         {
             using var background=new LinearGradientBrush(new Rectangle(0,0,width,height),
-                Color.FromArgb(243,250,254),Color.FromArgb(232,235,249),50);
+                Color.FromArgb(245,251,255),Color.FromArgb(232,235,249),50);
             g.FillRectangle(background,0,0,width,height);
             using var dark=new SolidBrush(Color.FromArgb(32,34,55));
             using var muted=new SolidBrush(Color.FromArgb(68,80,108));
-            using var heading=new Font("Malgun Gothic",29,FontStyle.Bold,GraphicsUnit.Pixel);
-            using var caption=new Font("Malgun Gothic",18,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var heading=new Font("Malgun Gothic",30,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var caption=new Font("Malgun Gothic",21,FontStyle.Bold,GraphicsUnit.Pixel);
             using var centered=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-            g.DrawString("Codex Buddy   ·   작업 상태",heading,dark,38,23);
+            g.DrawString("Codex Buddy   ·   상태 표시 위치",heading,dark,43,24);
             UiLanguage.Preview("ko",()=>
             {
-                Face[] examples=[Sample(2,1,0),Sample(4,0,2),Sample(0,12,1),Sample(123,145,110)];
-                string[] names=["진행 중 · 완료","진행 중 · 중단","완료 · 중단","세 상태 모두 100건 이상"];
-                for(int i=0;i<examples.Length;i++)
+                void Example(int side,int x,int center,Face face,long time)
                 {
-                    int x=150+i*260;
-                    using var robot=PetSprites.RenderRobot(examples[i],i*160+130);
-                    g.DrawImageUnscaled(robot,x-PetSprites.Width/2,79);
-                    g.DrawString(names[i],caption,muted,new PointF(x,345),centered);
+                    using var robot=PetSprites.RenderRobot(face,time,side);
+                    g.DrawImageUnscaled(robot,x-robot.Width/2,center-robot.Height/2);
+                    g.DrawString(Overlay.BadgePositionName(side),caption,muted,new PointF(x,462),centered);
                 }
+                Example(1,250,279,Sample(2,1,0),160);
+                Example(3,600,276,Sample(0,3,1),340);
+                Example(0,840,262,Sample(2,1,1),640);
+                Example(2,1190,279,Sample(4,0,2),430);
             });
             using var rule=new Pen(Color.FromArgb(201,213,228),1);
-            g.DrawLine(rule,40,389,width-40,389);
+            g.DrawLine(rule,45,515,width-45,515);
             for(int i=0;i<Languages.Length;i++)
             {
-                int x=200+i*340;
+                int x=272+i*448;
                 UiLanguage.Preview(Languages[i],()=>
                 {
                     using var language=new Font(UiLanguage.T("Malgun Gothic","Segoe UI","Yu Gothic UI"),
-                        21,FontStyle.Bold,GraphicsUnit.Pixel);
-                    g.DrawString(UiLanguage.T("한국어","English","日本語"),language,dark,new PointF(x,431),centered);
-                    Face[] examples=[Sample(1,0,0,true),Sample(0,12,0),Sample(0,0,3)];
-                    for(int row=0;row<examples.Length;row++)
-                    {
-                        using var badge=PetSprites.RenderBadge(new Size(PetSprites.Width,PetSprites.Height),examples[row],1);
-                        g.DrawImageUnscaled(badge,x-PetSprites.Width/2,493+row*64-214);
-                    }
+                        23,FontStyle.Bold,GraphicsUnit.Pixel);
+                    g.DrawString(UiLanguage.T("한국어","English","日本語"),language,dark,new PointF(x,567),centered);
+                    var face=Sample(12,102,3);
+                    var layout=BadgeLayout.Create(new Size(220,240),face,0);
+                    using var badge=PetSprites.RenderBadge(layout,face,1);
+                    g.DrawImageUnscaled(badge,x-layout.HandlePoint.X,681-layout.HandlePoint.Y);
                 });
             }
         });
@@ -75,45 +74,74 @@ internal static class BadgePreview
             UiLanguage.Preview(code,()=>
             {
                 foreach(double scale in new[]{.53,.68,.88,1,1.12,1.68,2.24})
+                foreach(int side in new[]{0,1,2,3})
                 {
                     var size=new Size((int)Math.Round(PetSprites.Width*scale),(int)Math.Round(PetSprites.Height*scale));
-                    int baseline=Inspect(size,Sample(99,99,0),3);
-                    Inspect(size,Sample(1,0,2),5);
-                    Inspect(size,Sample(0,2,1),6);
-                    int maximum=Inspect(size,Sample(999,999,999),7);
-                    if(Math.Abs(baseline-maximum)>1)
-                        throw new InvalidDataException("Mixed counts changed digit height");
-                    Inspect(size,Sample(1,0,0,true),1);
-                    Inspect(size,Sample(0,0,101,true),4);
-                    Inspect(size,Sample(0,8,0),2);
+                    int baseline=Inspect(size,Sample(99,99,0),side,3);
+                    Inspect(size,Sample(1,0,2),side,5);
+                    Inspect(size,Sample(0,2,1),side,6);
+                    int maximum=Inspect(size,Sample(999,999,999),side,7);
+                    if(Math.Abs(baseline-maximum)>2)
+                        throw new InvalidDataException("Mixed counts changed character height");
+                    Inspect(size,Sample(1,0,0,true),side,1);
+                    Inspect(size,Sample(0,0,101,true),side,4);
+                    Inspect(size,Sample(0,8,0),side,2);
                 }
             });
         if(previous!=UiLanguage.Code)throw new InvalidDataException("Badge tests changed UI language");
-        Console.WriteLine("PASS badge rendering, three languages, status colors, fixed digit height and extreme counts");
+        Console.WriteLine("PASS labeled status rows, four positions, three languages, screen edges and fixed type size");
     }
 
-    // Inspect the actual transparent layer, not an estimate from the layout geometry.
-    private static int Inspect(Size size,Face face,int expected)
+    private static int Inspect(Size size,Face face,int side,int expected)
     {
-        using var badge=PetSprites.RenderBadge(size,face,1);
-        int top=size.Height,bottom=-1,colors=0;
-        for(int y=size.Height*190/PetSprites.Height;y<size.Height;y++)
-        for(int x=0;x<size.Width;x++)
+        var layout=BadgeLayout.Create(size,face,side);
+        Rectangle panel=layout.Panel,art=layout.Character;
+        bool positioned=side switch
         {
-            var p=badge.GetPixel(x,y);
-            if(p.A<128)continue;
-            if(p.R<166 && p.G>160 && p.B>210)colors|=1; // blue bars
-            if(p.R<166 && p.G>193 && p.B<205)colors|=2; // mint tick
-            if(p.R>192 && p.G>145 && p.B<160)colors|=4; // amber square
-            if(p.R<176 || p.G<176 || p.B<176)continue;
-            if(x<size.Width*.04 || x>size.Width*.96)
-                throw new InvalidDataException("Badge text touches its edge");
-            top=Math.Min(top,y);
-            bottom=Math.Max(bottom,y);
+            1=>panel.Right<=art.Left,2=>panel.Left>=art.Right,
+            3=>panel.Bottom<=art.Top,_=>panel.Top>=layout.BodyPoint(0,193).Y
+        };
+        var area=new Rectangle(-2000,0,2000,1600);
+        var center=new Point(-820,900);
+        var placed=layout.Place(area,center);
+        if(!positioned || art.Size!=size || placed.X+art.Right!=center.X || placed.Y+art.Bottom!=center.Y ||
+            !area.Contains(layout.Place(area,new Point(area.Right,area.Bottom))) ||
+            !area.Contains(layout.Place(area,area.Location)))
+            throw new InvalidDataException("Badge placement or character anchor changed");
+
+        // Inspect the real rendered rows. A colored icon and a bare count without
+        // the localized label must not pass the multi-status checks.
+        using var badge=PetSprites.RenderBadge(layout,face,1);
+        int colors=0,firstHeight=0;
+        for(int row=0;row<face.Rows;row++)
+        {
+            int top=badge.Height,bottom=-1;
+            bool words=false,count=false;
+            int start=panel.Y+panel.Height*row/face.Rows;
+            int end=panel.Y+panel.Height*(row+1)/face.Rows;
+            for(int y=start;y<end;y++)
+            for(int x=panel.Left;x<panel.Right;x++)
+            {
+                var p=badge.GetPixel(x,y);
+                if(p.A<128)continue;
+                if(p.R<166 && p.G>160 && p.B>210)colors|=1;
+                if(p.R<166 && p.G>193 && p.B<205)colors|=2;
+                if(p.R>192 && p.G>145 && p.B<160)colors|=4;
+                if(p.R<176 || p.G<176 || p.B<176)continue;
+                float local=(x-panel.Left)*220f/panel.Width;
+                if(local<6 || local>214)throw new InvalidDataException("Badge text touches its edge");
+                words|=local is >40 and <115;
+                count|=local>155;
+                top=Math.Min(top,y);
+                bottom=Math.Max(bottom,y);
+            }
+            int height=bottom-top+1;
+            if((face.Mixed && (!words || !count)) || height<size.Height*.038 || height>size.Height*.13)
+                throw new InvalidDataException($"Badge {UiLanguage.Code} {side} {size}, {face.Text} row {row}, height {height}");
+            if(row==0)firstHeight=height;
         }
-        int height=bottom-top+1;
-        if(colors!=expected || height<size.Height*.038 || height>size.Height*.13)
-            throw new InvalidDataException($"Badge {UiLanguage.Code} {size}, {face.Text}: colors {colors}/{expected}, height {height}");
-        return height;
+        if(colors!=expected || badge.GetPixel(layout.HandlePoint.X,layout.HandlePoint.Y).A<245)
+            throw new InvalidDataException($"Status symbols or drag target, colors {colors}/{expected}");
+        return firstHeight;
     }
 }

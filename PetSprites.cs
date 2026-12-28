@@ -254,21 +254,32 @@ internal static partial class PetSprites
         Draw(g,face,row,col,completed);
     });
 
-    public static Bitmap RenderSprite(Size size, Face face,int row,int col,bool completed) =>
-        Paint(size.Width,size.Height,g=>{
-            g.ScaleTransform((float)size.Width/Width,(float)size.Height/Height);
+    public static Bitmap RenderSprite(Size size,Face face,int row,int col,bool completed) =>
+        RenderSprite(BadgeLayout.Create(size,Face.Idle,0),face,row,col,completed);
+    public static Bitmap RenderSprite(BadgeLayout layout,Face face,int row,int col,bool completed) =>
+        Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
+            Transform(g,layout.Character.Location,layout.Character.Size);
             DrawSprite(g,face,row,col,completed);
         });
     public static Bitmap RenderBadge(Size size,Face face,int col) =>
-        Paint(size.Width,size.Height,g=>{
-            g.ScaleTransform((float)size.Width/Width,(float)size.Height/Height);
-            DrawBadge(g,face,col);
+        RenderBadge(BadgeLayout.Create(size,face,0),face,col);
+    public static Bitmap RenderBadge(BadgeLayout layout,Face face,int col) =>
+        Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
+            Transform(g,layout.Panel.Location,layout.Character.Size);
+            DrawBadge(g,face,col,layout.Position);
         });
+
+    private static void Transform(Graphics g,Point location,Size size)
+    {
+        g.TranslateTransform(location.X,location.Y);
+        g.ScaleTransform((float)size.Width/Width,(float)size.Height/Height);
+    }
 
     private static void Draw(Graphics g,Face face,int row,int col,bool completed=false)
     {
         DrawSprite(g,face,row,col,completed);
-        DrawBadge(g,face,col);
+        g.TranslateTransform(0,194);
+        DrawBadge(g,face,col,0);
     }
 
     private static void DrawSprite(Graphics g,Face face,int row,int col,bool completed,Bitmap? robot=null)
@@ -287,13 +298,17 @@ internal static partial class PetSprites
     }
 
     // Comparison sheets always show the built-in robot, even in private builds.
-    internal static Bitmap RenderRobot(Face face,long milliseconds)
+    internal static Bitmap RenderRobot(Face face,long milliseconds,int position)
     {
         var f=Frame(face.Pose,milliseconds,true);
         using var robot=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length);
-        return Paint(Width,Height,g=>{
+        var layout=BadgeLayout.Create(new Size(Width,Height),face,position);
+        return Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
+            Transform(g,layout.Character.Location,layout.Character.Size);
             DrawSprite(g,face,f.row,f.col,face.Completed>0,robot);
-            DrawBadge(g,face,f.col);
+            g.ResetTransform();
+            Transform(g,layout.Panel.Location,layout.Character.Size);
+            DrawBadge(g,face,f.col,layout.Position);
         });
     }
 

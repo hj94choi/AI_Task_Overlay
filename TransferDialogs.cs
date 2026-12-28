@@ -43,7 +43,9 @@ internal sealed class TransferDialogs(Form owner) : ITransferDialogs
         static string Toggle(bool value)=>value?T("켜짐","On","オン"):T("꺼짐","Off","オフ");
         string display=bundle.Options is { } o
             ? $"{PetSize}    {Overlay.Sizes[o.Size]}\n{AlwaysOnTop}    {Toggle(o.AlwaysOnTop)}\n"+
-              $"{ReduceMotion}    {Toggle(o.Still)}\n{CodexSounds}    {Toggle(o.CodexSound)}\n\n"
+              $"{ReduceMotion}    {Toggle(o.Still)}\n{CodexSounds}    {Toggle(o.CodexSound)}\n"+
+              Overlay.BadgePositionTitle+"    "+(o.BadgePosition is int side
+                ? Overlay.BadgePositionName(side) : T("현재 설정 유지","Keep current setting","現在の設定を維持"))+"\n\n"
             : T("이전 버전 파일입니다. 표시 설정과 Codex 알림 소리는 유지됩니다.",
                 "This older file will leave display settings and Codex sounds unchanged.",
                 "旧バージョンのファイルです。表示設定と Codex の通知音は変わりません。")+"\n\n";
@@ -69,9 +71,9 @@ internal sealed class TransferDialogs(Form owner) : ITransferDialogs
             null when importing => T("설정을 적용했습니다.\nCodex 알림음 변경이 반영되지 않으면 Codex를 다시 시작하세요.",
                 "Settings applied.\nIf the sound hasn’t changed, restart Codex.",
                 "設定を適用しました。\n通知音の変更が反映されない場合は Codex を再起動してください。"),
-            null => T("화면 위치를 제외한 캐릭터와 알림 설정을 저장했습니다.\n다른 PC에서 상태 표시를 우클릭하고 ‘설정 불러오기’를 선택하세요.\n개인 이미지와 음원이 포함될 수 있으니 파일을 비공개로 보관하세요.",
-                "Character and sound settings saved. Screen position is excluded.\nOn the other PC, right-click the status label and choose “Import settings”.\nKeep this file private. It may contain your images and audio.",
-                "キャラクターと通知音の設定を保存しました。表示位置は含まれません。\n別の PC でステータスを右クリックし、「設定を読み込む」を選んでください。\n個人の画像や音声が含まれる場合があるため、ファイルは公開しないでください。"),
+            null => T("캐릭터와 알림 설정을 저장했습니다. 상태 표시의 방향은 포함하고 화면 좌표는 제외했습니다.\n다른 PC에서 상태 표시를 우클릭하고 ‘설정 불러오기’를 선택하세요.\n개인 이미지와 음원이 포함될 수 있으니 파일을 비공개로 보관하세요.",
+                "Character and sound settings saved. The file includes where the label appears relative to the character. Screen coordinates stay on this PC.\nOn the other PC, right-click the status label and choose “Import settings”.\nKeep this file private. It may contain your images and audio.",
+                "キャラクターと通知音の設定を保存しました。キャラクターに対するステータスの位置は含まれますが、画面上の座標は含まれません。\n別の PC でステータスを右クリックし、「設定を読み込む」を選んでください。\n個人の画像や音声が含まれる場合があるため、ファイルは公開しないでください。"),
             InvalidDataException when importing => T("설정 파일이 손상되었거나 호환되지 않습니다. 원래 PC에서 다시 내보내 주세요.",
                 "The settings file is damaged or incompatible. Export it again on the original PC.",
                 "設定ファイルが破損しているか、互換性がありません。元の PC でもう一度書き出してください。"),

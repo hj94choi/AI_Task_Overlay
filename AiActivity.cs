@@ -45,9 +45,10 @@ internal sealed class AiActivity
     }
 
     private static bool Web(string provider)=>provider is "chatgpt-web" or "gemini-web" or "claude-web";
+    private static bool Tabs(string provider)=>provider is "chatgpt-tabs" or "gemini-tabs" or "claude-tabs";
     internal MonitorSnapshot? ClearWeb()=>RemoveWhere(entry=>Web(entry.Key.Provider));
     internal MonitorSnapshot? Expire(long now)=>RemoveWhere(entry=>
-        Web(entry.Key.Provider) && entry.Key.Key.Length==64
+        (Web(entry.Key.Provider)||Tabs(entry.Key.Provider)) && entry.Key.Key.Length==64
         ? now-entry.Value>=5000 && !BrowserHost.Alive(entry.Key.Key)
         : now-entry.Value>=MaxAge);
 
@@ -65,17 +66,18 @@ internal sealed class AiActivity
 
     internal void Acknowledge()=>notices.Clear();
     internal static string Label(string source)=>source switch {
-        "chatgpt-web"=>"ChatGPT", "claude" or "claude-web"=>"Claude",
-        "gemini" or "gemini-web"=>"Gemini", "copilot"=>"Copilot",
+        "chatgpt-web" or "chatgpt-tabs"=>"ChatGPT", "claude" or "claude-web" or "claude-tabs"=>"Claude",
+        "gemini" or "gemini-web" or "gemini-tabs"=>"Gemini", "copilot"=>"Copilot",
         "ollama"=>"Ollama", "codex"=>"Codex", _=>source
     };
 
     internal IEnumerable<string> Breakdown()
     {
-        static string Detail(string id)=>Label(id)+(Web(id)?T(" (웹)"," (web)"," (ウェブ)"):"");
-        if(native>0)yield return $"Codex  ·  {Working} {native}";
+        static string Detail(string id)=>Label(id)+(Tabs(id)?T(" (전용 창)"," (Buddy)"," (専用)") :
+            Web(id)?T(" (웹)"," (web)"," (ウェブ)"):"");
+        if(native>0)yield return $"Codex  ·  {Working} {Face.CountLabel(native)}";
         foreach(var group in tasks.Keys.GroupBy(k=>k.Provider).OrderBy(g=>g.Key).Take(8))
-            yield return $"{Detail(group.Key)}  ·  {Working} {group.Count()}";
+            yield return $"{Detail(group.Key)}  ·  {Working} {Face.CountLabel(group.Count())}";
         foreach(var provider in notices.OrderBy(p=>p).Take(8))
             yield return Detail(provider)+"  ·  "+T("새 알림","New alert","新着通知");
     }

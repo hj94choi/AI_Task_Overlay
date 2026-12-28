@@ -39,36 +39,36 @@ const wchar_t* const ConfirmInstall=InstallerText(
     L"現在の Windows ユーザーに Codex Buddy をインストールしますか？");
 const wchar_t* const InstallDetails=InstallerText(
     L"Setup works offline without administrator privileges. It adds a startup shortcut so the connection helper runs when you sign in.\n\n"
-    L"Codex connects automatically. Right-click the status label below the character to connect other AI tools or change the language.\n\n"
+    L"Codex connects automatically. Right-click the status label to connect other AI tools or change the language.\n\n"
     L"Optional browser integration uses Windows accessibility APIs to detect the Stop button for ChatGPT, Gemini and Claude in the selected Chrome or Edge tab. "
-    L"No extension is required. Background tabs may go undetected. Leave the box unchecked to keep your current settings.",
+    L"Leave unchecked to keep your settings. To track background tabs without an extension, use “Open web AI” in the status menu. Sign in separately in that window.",
     L"관리자 권한이나 인터넷 연결은 필요하지 않습니다. 로그인할 때 연결 도우미가 실행되도록 시작프로그램에 바로 가기를 추가합니다.\n\n"
-    L"Codex는 자동으로 감지합니다. 설치 후 캐릭터 아래 상태 표시를 우클릭하면 다른 AI를 연결하거나 언어를 바꿀 수 있습니다.\n\n"
+    L"Codex는 자동으로 감지합니다. 설치 후 상태 표시를 우클릭하면 다른 AI를 연결하거나 언어를 바꿀 수 있습니다.\n\n"
     L"웹 브라우저 연동을 선택하면 Windows 접근성 API로 Chrome 또는 Edge에서 선택한 탭의 ChatGPT, Gemini, Claude 중지 버튼을 감지합니다. "
-    L"확장 프로그램은 필요하지 않습니다. 백그라운드 탭은 감지하지 못할 수 있습니다. 선택하지 않으면 기존 설정을 유지합니다.",
+    L"선택하지 않으면 기존 설정을 유지합니다. 확장 없이 백그라운드 탭도 감지하려면 상태 표시 메뉴의 ‘웹 AI 열기’를 사용하세요. 전용 창에는 따로 로그인해야 합니다.",
     L"管理者権限やインターネット接続は不要です。サインイン時に連携ヘルパーを起動するため、スタートアップにショートカットを追加します。\n\n"
-    L"Codex は自動で検出されます。キャラクターの下のステータス表示を右クリックすると、他の AI との連携や言語の変更ができます。\n\n"
+    L"Codex は自動で検出されます。ステータス表示を右クリックすると、他の AI との連携や言語の変更ができます。\n\n"
     L"ウェブブラウザー連携を有効にすると、Windows のアクセシビリティ API を使って、Chrome または Edge で選択中のタブにある ChatGPT、Gemini、Claude の停止ボタンを検出します。"
-    L"拡張機能は不要です。バックグラウンドのタブは検出できない場合があります。チェックを入れなければ、現在の設定が維持されます。");
+    L"オフなら現在の設定を維持します。拡張機能なしでバックグラウンドのタブも検出するには、ステータスメニューの「ウェブ AI を開く」を使います。専用ウィンドウでのログインが必要です。");
 const wchar_t* const BrowserOption=InstallerText(
     L"Enable web browser integration",L"웹 브라우저 연동",L"ウェブブラウザー連携");
 const wchar_t* const InstallComplete=InstallerText(
     L"Codex Buddy is installed. Show the character now?\n\n"
-    L"To change the display language, right-click the status label below the character and select “언어 / Language / 言語”. You can also connect other AI tools or import settings from this menu.\n\n"
+    L"To change the display language, right-click the status label and select “언어 / Language / 言語”. You can also connect other AI tools or import settings from this menu.\n\n"
     L"Codex Buddy connects automatically when you open Codex Desktop.",
     L"설치가 완료되었습니다. 지금 캐릭터를 열까요?\n\n"
-    L"표시 언어를 바꾸려면 캐릭터 아래 상태 표시를 우클릭하고 ‘언어 / Language / 言語’를 선택하세요. 같은 메뉴에서 다른 AI를 연결하거나 설정을 불러올 수 있습니다.\n\n"
+    L"표시 언어를 바꾸려면 상태 표시를 우클릭하고 ‘언어 / Language / 言語’를 선택하세요. 같은 메뉴에서 다른 AI를 연결하거나 설정을 불러올 수 있습니다.\n\n"
     L"Codex 데스크톱 앱을 열면 자동으로 연결됩니다.",
     L"インストールが完了しました。今すぐキャラクターを表示しますか？\n\n"
-    L"表示言語を変更するには、キャラクターの下のステータス表示を右クリックし、「언어 / Language / 言語」を選択します。同じメニューから他の AI との連携や設定の読み込みもできます。\n\n"
+    L"表示言語を変更するには、ステータス表示を右クリックし、「언어 / Language / 言語」を選択します。同じメニューから他の AI との連携や設定の読み込みもできます。\n\n"
     L"Codex デスクトップアプリを開くと自動で連携します。");
 const wchar_t* const BrowserWarning=InstallerText(
     L"Codex Buddy is installed, but setup could not confirm browser integration.\n\n"
-    L"To try again, right-click the status label below the character and select “AI connections → Web browser”.\n\nShow the character now?",
+    L"To try again, right-click the status label and select “AI connections → Web browser”.\n\nShow the character now?",
     L"설치는 완료했지만 웹 브라우저 연동이 켜졌는지 확인하지 못했습니다.\n\n"
-    L"캐릭터 아래 상태 표시를 우클릭하고 ‘AI 연결 → 웹 브라우저’에서 다시 시도하세요.\n\n지금 캐릭터를 열까요?",
+    L"상태 표시를 우클릭하고 ‘AI 연결 → 웹 브라우저’에서 다시 시도하세요.\n\n지금 캐릭터를 열까요?",
     L"インストールは完了しましたが、ウェブブラウザー連携が有効になったことを確認できませんでした。\n\n"
-    L"キャラクターの下のステータス表示を右クリックし、「AI 連携 → ウェブブラウザー」から再度お試しください。\n\n今すぐキャラクターを表示しますか？");
+    L"ステータス表示を右クリックし、「AI 連携 → ウェブブラウザー」から再度お試しください。\n\n今すぐキャラクターを表示しますか？");
 const wchar_t* const Conflict=InstallerText(
     L"A file or folder with the same name differs from this installation. Setup left it unchanged.\nCheck the existing version and its startup shortcut.",
     L"같은 이름의 파일이나 폴더가 설치본과 달라 기존 항목을 그대로 두었습니다.\n기존 버전과 시작프로그램 바로 가기를 확인해 주세요.",

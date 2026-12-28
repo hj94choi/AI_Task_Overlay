@@ -119,9 +119,9 @@ internal static class HitTest
             var frame = overlay.LastFrame ?? throw new InvalidDataException("Missing overlay frame");
             if (frame.Size != bounds.Size || overlay.Bounds != bounds || art.Bounds != bounds)
                 throw new InvalidDataException("Window bounds changed during the hit-test probe");
-            Point At(int x, int y) => new(x * frame.Width / PetSprites.Width, y * frame.Height / PetSprites.Height);
+            Point At(int x, int y) => overlay.LayoutInfo.BodyPoint(x,y);
             var body = At(110, 106);
-            var pill = At(110, 214);
+            var pill = overlay.BadgePoint;
             if (frame.GetPixel(body.X, body.Y).A < 220 || frame.GetPixel(pill.X, pill.Y).A < 220)
                 throw new InvalidDataException("Hit-test points must be inside opaque artwork and status fill");
             void Expect(Point local, IntPtr expected, string label)
@@ -135,6 +135,13 @@ internal static class HitTest
             Expect(new Point(1, 1), back, "Transparent corner");
             Expect(body, back, "Opaque sprite");
             Expect(pill, overlay.Handle, "Status control");
+            if(overlay.Current.Mixed)
+            {
+                Rectangle panel=overlay.LayoutInfo.Panel;
+                for(int row=0;row<overlay.Current.Rows;row++)
+                    Expect(new Point(pill.X,panel.Y+(2*row+1)*panel.Height/(2*overlay.Current.Rows)),
+                        overlay.Handle,"Mixed status row");
+            }
             if (overlay.Current.Pose == Pose.Done) Expect(At(187, 53), back, "Completion check");
             await child.StandardInput.WriteLineAsync(FormattableString.Invariant(
                 $"{overlay.Handle.ToInt64()} {body.X} {body.Y} {pill.X} {pill.Y}"));

@@ -15,6 +15,17 @@ internal sealed class Overlay : Form
     private static readonly double[] Scales = [.53,.68,.88,1.12];
     internal static string[] Sizes => [T("작게","Small","小"),T("보통","Medium","中"),
         T("크게","Large","大"),T("아주 크게","Extra large","特大")];
+    internal static string BadgePositionTitle=>T("상태 표시 위치","Status position","ステータスの位置");
+    internal static string BadgePositionName(int position)=>position switch
+    {
+        1=>T("왼쪽","Left","左"),2=>T("오른쪽","Right","右"),
+        3=>T("위","Above","上"),_=>T("아래","Below","下")
+    };
+    private Size characterSize;
+    private BadgeLayout layout;
+    internal BadgeLayout LayoutInfo=>layout;
+    internal Rectangle CharacterBounds=>new(Location+(Size)layout.Character.Location,layout.Character.Size);
+    internal Point BadgePoint=>layout.HandlePoint;
     private readonly string config;
     private readonly TaskSound sound;
     private CharacterSounds cues;
@@ -161,7 +172,7 @@ internal sealed class Overlay : Form
             if(e.Button==MouseButtons.Left) FinishDrag();
         };
         MouseCaptureChanged+=(_,_)=>{if(!Capture)down=null;};
-        DpiChanged+=(_,_)=>Post(()=>{ApplySize();Place(Right,Bottom);Animate();});
+        DpiChanged+=(_,_)=>Post(()=>{ApplySize();Place(options.Right,options.Bottom);Animate();});
         VisibleChanged+=(_,_)=>{
             if(!ready || closing || Artwork.IsDisposed) return;
             if(Visible) {AlignArtwork(); Artwork.Show(this);ApplyPin();Animate();}
@@ -200,7 +211,7 @@ internal sealed class Overlay : Form
     internal void BeginDrag(Point local,Point screen)
     {
         if(!OnBadge(local))return;
-        down=screen;start=Location;moved=false;
+        down=screen;start=CharacterBounds.Location;moved=false;
         if(!test)Capture=true;
     }
     internal void DragTo(Point screen)
@@ -209,14 +220,14 @@ internal sealed class Overlay : Form
         Size delta=new(screen.X-p.X,screen.Y-p.Y);
         if(!moved && Math.Abs(delta.Width)+Math.Abs(delta.Height)<4)return;
         moved=true;
-        Location=start+delta;
+        Location=start+delta-(Size)layout.Character.Location;
     }
     internal void FinishDrag()
     {
         if(!down.HasValue)return;
         down=null;
         if(!test)Capture=false;
-        if(moved){Place(Right,Bottom);Save();}
+        if(moved){Place(CharacterBounds.Right,CharacterBounds.Bottom);Save();}
         else Acknowledge();
     }
 
@@ -281,8 +292,19 @@ internal sealed class Overlay : Form
         bool motion=MotionEnabled;
         bool jump=partialJump && elapsed<1680 && motion;
         var f=PetSprites.Frame(jump?Pose.Done:Current.Pose,elapsed,motion);
-        var image=PetSprites.RenderSprite(Size,Current,f.row,f.col,status.Completed>0);
-        var label=PetSprites.RenderBadge(Size,Current,f.col);
+        var next=BadgeLayout.Create(characterSize,Current,options.BadgePosition);
+        if(layout!=next)
+        {
+            if(down!=null)
+            {
+                var anchor=CharacterBounds.Location;
+                layout=next;
+                Bounds=new Rectangle(anchor-(Size)layout.Character.Location,layout.Canvas);
+            }
+            else Place(options.Right,options.Bottom);
+        }
+        var image=PetSprites.RenderSprite(layout,Current,f.row,f.col,status.Completed>0);
+        var label=PetSprites.RenderBadge(layout,Current,f.col);
         try
         {
             AlignArtwork();
@@ -391,10 +413,24 @@ internal sealed class Overlay : Form
             sizes.DropDownItems.Add(item);
         }
         menu.Items.Add(sizes);
+        var positions=new ToolStripMenuItem(BadgePositionTitle);
+        foreach(int position in new[]{1,2,3,0})
+        {
+            var choice=new ToolStripMenuItem(BadgePositionName(position)){Checked=options.BadgePosition==position};
+            choice.Click+=(_,_)=>Post(()=>{
+                options=options with {BadgePosition=position};
+                Place(options.Right,options.Bottom);
+                Animate();
+                Save();
+            });
+            positions.DropDownItems.Add(choice);
+        }
+        menu.Items.Add(positions);
         Item(ReduceMotion,()=>{options=options with{Still=!options.Still};Animate();Save();},options.Still);
         Item(T("오른쪽 아래로 이동","Move to bottom right","右下に移動"),()=>{Place(null,null);Save();});
         Item(Visible?T("숨기기","Hide","非表示"):T("다시 표시","Show","再表示"),()=>{if(Visible) Hide();else Restore();});
         menu.Items.Add(new ToolStripSeparator());
+        DedicatedBrowser.AddMenu(menu,this);
         var providers=new ToolStripMenuItem(T("AI 연결","AI connections","AI 連携"));
         AiHooks.Populate(providers,this);
         BrowserLink.Populate(providers,this,()=>{ if(sources.ClearWeb() is { } snapshot) Observe(snapshot); });
@@ -442,11 +478,11 @@ internal sealed class Overlay : Form
                 if(bundle.Options is { } selected)
                 {
                     soundChanged|=changed;
-                    int right=Right,bottom=Bottom;
                     bool resize=options.Size!=selected.Size;
                     bool repin=options.AlwaysOnTop!=selected.AlwaysOnTop;
                     options=options.Apply(selected) with {OfflineSound=sound.HomeExists?null:selected.CodexSound};
-                    if(resize){ApplySize();Place(right,bottom);}
+                    if(resize)ApplySize();
+                    Place(options.Right,options.Bottom);
                     if(repin)ApplyPin();
                 }
                 RefreshStatus();
@@ -509,13 +545,12 @@ internal sealed class Overlay : Form
     private void ApplySize()
     {
         double factor=Scales[options.Size]*DeviceDpi/96.0;
-        Size=new Size((int)Math.Round(factor*PetSprites.Width),(int)Math.Round(factor*PetSprites.Height));
+        characterSize=new Size((int)Math.Round(factor*PetSprites.Width),(int)Math.Round(factor*PetSprites.Height));
     }
     public void ChangeSize(int size)
     {
-        int x=Right,y=Bottom;
         options=options with {Size=size};
-        ApplySize();Place(x,y);Animate();Save();
+        ApplySize();Place(options.Right,options.Bottom);Animate();Save();
     }
     private void DisplaysChanged(object? sender,EventArgs e)=>Post(()=>{Place(options.Right,options.Bottom);Animate();});
     private void ReadMotion() => canAnimate=(!ReadPreference(0x1042,0,out int enabled,0) || enabled!=0)
@@ -527,10 +562,12 @@ internal sealed class Overlay : Form
             ? Screen.FromPoint(new Point(right.Value-1,bottom.Value-1))
             : Screen.PrimaryScreen ?? Screen.AllScreens[0];
         var area=screen.WorkingArea;
-        int x=Math.Clamp((right??area.Right-22)-Width,area.Left,Math.Max(area.Left,area.Right-Width));
-        int y=Math.Clamp((bottom??area.Bottom-20)-Height,area.Top,Math.Max(area.Top,area.Bottom-Height));
-        Location=new Point(x,y);
-        options=options with {Right=Right,Bottom=Bottom};
+        int x=Math.Clamp((right??area.Right-22)-characterSize.Width,area.Left,Math.Max(area.Left,area.Right-characterSize.Width));
+        int y=Math.Clamp((bottom??area.Bottom-20)-characterSize.Height,area.Top,Math.Max(area.Top,area.Bottom-characterSize.Height));
+        var anchor=new Point(x+characterSize.Width,y+characterSize.Height);
+        options=options with {Right=anchor.X,Bottom=anchor.Y};
+        layout=BadgeLayout.Create(characterSize,Current,options.BadgePosition);
+        Bounds=layout.Place(area,anchor);
     }
     private void Save()
     {

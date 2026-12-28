@@ -25,6 +25,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args is ["--web-window",var engine,var site])return DedicatedBrowser.Run(engine,site);
         if(args is ["--web-watch"])return SimpleWeb.Watch();
         if(args.Length==1 && args[0] is "--web-enable" or "--web-check" or "--web-disable")
             return SimpleWeb.Command(args[0]);
@@ -129,6 +130,7 @@ internal static class Program
                 BrowserLink.Test();
                 BrowserHostTests.Run();
                 SimpleWeb.Test();
+                DedicatedBrowser.Test();
                 BadgePreview.Test();
                 TaskSound.Test();
                 CharacterSounds.Test();
