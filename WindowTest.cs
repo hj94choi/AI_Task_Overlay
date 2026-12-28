@@ -121,10 +121,10 @@ internal static class WindowTest
                 Language(name).PerformClick();
                 await Task.Delay(100);
             }
-            Check(Language("한국어").Checked,"Korean test default");
+            Check(Language("한국어").Checked && Choice("AI 컨트롤러…").Enabled,"Korean test default and controller");
             await Switch("English");
             Check(overlay.Current is {Pose:Pose.Working,Text:"Working",Running:1} && Language("English").Checked &&
-                Choice("Always on top").Checked && Choice("Character sounds").DropDownItems[0].Text=="Task started  ·  None"
+                Choice("AI controller…").Enabled && Choice("Always on top").Checked && Choice("Character sounds").DropDownItems[0].Text=="Task started  ·  None"
                 && File.ReadAllText(language)=="en","live English status, menu and sound labels");
             using(var locked=File.Open(language,FileMode.Open,FileAccess.Read,FileShare.Read))
                 await Switch("日本語");
@@ -132,7 +132,7 @@ internal static class WindowTest
                 File.ReadAllText(language)=="en","language write failure leaves UI and file unchanged");
             await Switch("日本語");
             Check(overlay.Current is {Pose:Pose.Working,Text:"作業中",Running:1} && Language("日本語").Checked &&
-                Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
+                Choice("AI コントローラー…").Enabled && Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
                 && File.ReadAllText(language)=="ja","live Japanese status, menu and size labels");
             await Switch("한국어");
             Check(overlay.Current.Text=="작업 중" && Language("한국어").Checked &&

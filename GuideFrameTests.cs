@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace Codex_Buddy;
 
-internal sealed partial class BrowserGuide
+internal abstract partial class GuideFrame
 {
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window,IntPtr dc,uint flags);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
@@ -29,7 +29,7 @@ internal sealed partial class BrowserGuide
     // frame, a missing header or a displaced button. Never copy desktop pixels.
     private Bitmap CaptureGuide()
     {
-        Require(testing && !TopMost && receipt==null,"expected isolated test form");
+        Require(testing && !TopMost,"expected isolated test form");
         Refresh();
         var bitmap=new Bitmap(Width,Height,PixelFormat.Format24bppRgb);
         using var g=Graphics.FromImage(bitmap);
@@ -79,7 +79,8 @@ internal sealed partial class BrowserGuide
         Show();
         Application.DoEvents();
         Require(Bounds==RectangleToScreen(ClientRectangle),"unexpected native frame");
-        Require(content.Controls.OfType<Button>().Count()==5 && content.Top>=0 && viewport.Top==Px(41),"body layout");
+        int buttons=this is BrowserGuide?6:4;
+        Require(content.Controls.OfType<Button>().Count()==buttons && content.Top>=0 && viewport.Top==Px(41),"body layout");
         var expected=code switch {
             "ko"=>new[]{"최소화","최대화","이전 크기로 복원","닫기"},
             "ja"=>new[]{"最小化","最大化","元のサイズに戻す","閉じる"},
@@ -223,6 +224,8 @@ internal sealed partial class BrowserGuide
             using var guide=new BrowserGuide(true);
             guide.CheckFrame(code,path);
             Console.WriteLine($"PASS complete guide HWND {code} at {guide.DeviceDpi} dpi, caption pixels, hit tests, keyboard and window commands");
+            AiController.Test(controller=>controller.CheckFrame(code,Path.ChangeExtension(path,"controller.png")));
+            Console.WriteLine($"PASS complete controller HWND {code}, launch routing, saved settings and caption tests");
         });
     }
 }

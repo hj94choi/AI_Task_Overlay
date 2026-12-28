@@ -15,10 +15,21 @@
     </select>
   </header>
   <main>
-    <div class="row"><span id="lamp"></span><h1 id="state" role="status"></h1></div>
-    <p id="hint"></p>
-    <button id="check" type="button"></button>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+    <nav aria-labelledby="title">
+      <a id="chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT<small></small><span aria-hidden="true">↗</span></a>
+      <a id="gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini<small></small><span aria-hidden="true">↗</span></a>
+      <a id="claude" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude<small></small><span aria-hidden="true">↗</span></a>
+    </nav>
+    <section aria-labelledby="state">
+      <div class="row">
+        <span id="lamp"></span><h2 id="state" role="status"></h2>
+        <button id="check" type="button"></button>
+      </div>
+      <p id="hint"></p>
+    </section>
   </main>
-  <footer>ChatGPT　·　Gemini　·　Claude<p id="privacy"></p></footer>
+  <footer id="privacy"></footer>
 </body>
 </html>

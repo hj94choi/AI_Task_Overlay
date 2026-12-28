@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Codex Buddy",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Show ChatGPT, Gemini and Claude web response status on your local desktop companion.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5+VEJu4oeRWpuKNsIpZBOrOIVP7Wz9YW0xsl2mCLFd/lBjFesXbkP0xUkeCMmcKt4e4/fP6e/QCUfID5F3ePKi//EOfI0nyUxEPno7BCbdUVhZehBY/t7Ffx0CrOnAPIi8aiI2VsTDssrJLYiAwZmUf4lgXuS7+nmwNZkgJtQLwSdH+1DuPjXX4NYwNyNxTtdWb8cwc8Banknis3lVL7Zag/7MCM5syr/wzG1S9aYoeVxKsEbWVpIfnHJmLJCIhvSIE9ibfbAtHCrNsWlgwEhqyBUUlXQLoHk81QjAdLwz02je6PFieXX8ug2ZqaFWZIwxp+J6X0rMMtBHxXrSgLtQIDAQAB",
   "permissions": [

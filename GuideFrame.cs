@@ -8,7 +8,7 @@ using static Codex_Buddy.UiLanguage;
 
 namespace Codex_Buddy;
 
-internal sealed partial class BrowserGuide
+internal abstract partial class GuideFrame : Form
 {
     private enum Glyph { Minimize, Maximize, Restore, Close }
     private const int NcCalcSize=0x83, NcHitTest=0x84, NcMouseMove=0xa0, NcDown=0xa1, NcDouble=0xa3,
@@ -17,7 +17,13 @@ internal sealed partial class BrowserGuide
     private readonly CaptionButton minimize=new(), maximize=new(), dismiss=new();
     private readonly ToolTip tips=new();
     private readonly Panel viewport=new(){AutoScroll=true,TabIndex=0};
-    private readonly Panel content=new();
+    protected readonly Panel content=new();
+    private readonly Font bold;
+    private readonly bool pin;
+    private readonly int bodyHeight;
+    protected static readonly Color Ink=Color.FromArgb(26,36,54);
+    protected static readonly Color Accent=Color.FromArgb(32,77,162);
+    protected static readonly Color Paper=Color.FromArgb(241,245,251);
     private Rectangle[] original=Array.Empty<Rectangle>();
     private bool testing, pressingMax, wasMaximized;
     private int Px(int value)=>ScalePx(value,DeviceDpi);
@@ -39,9 +45,23 @@ internal sealed partial class BrowserGuide
         }
     }
 
-    private void InitializeFrame(bool test)
+    protected GuideFrame(string title,bool test,int height,bool pin)
     {
         testing=test;
+        bodyHeight=height;
+        this.pin=pin;
+        Text="Codex Buddy   ·   "+title;
+        ShowIcon=false;
+        StartPosition=FormStartPosition.Manual;
+        FormBorderStyle=FormBorderStyle.None;
+        AutoScaleMode=AutoScaleMode.None;
+        Font=new Font(T("Malgun Gothic","Segoe UI","Yu Gothic UI"),10f);
+        BackColor=Color.White;
+        ForeColor=Ink;
+        bold=new Font(Font,FontStyle.Bold);
+        TopMost=pin && !test;
+        KeyPreview=true;
+        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Close();};
         DoubleBuffered=true;
         ResizeRedraw=true;
         viewport.Controls.Add(content);
@@ -56,16 +76,41 @@ internal sealed partial class BrowserGuide
         Add(minimize,1,Glyph.Minimize,T("최소화","Minimize","最小化"),()=>WindowState=FormWindowState.Minimized);
         Add(maximize,2,Glyph.Maximize,T("최대화","Maximize","最大化"),ToggleMaximize);
         Add(dismiss,3,Glyph.Close,T("닫기","Close","閉じる"),Close);
-        Disposed+=(_,_)=>tips.Dispose();
+        Disposed+=(_,_)=>{tips.Dispose();bold.Dispose();};
     }
 
-    private void FinishLayout()
+    protected Label Line(string text,int y,int height,bool strong=false)
+    {
+        var label=new Label {Text=text,UseMnemonic=false,Font=strong?bold:Font,
+            Bounds=new Rectangle(22,y,400,height),TextAlign=ContentAlignment.MiddleLeft};
+        content.Controls.Add(label);
+        return label;
+    }
+    protected Button ActionButton(string text,int x,int y,int width,int height,Action action,bool primary=false)
+    {
+        var button=new Button {Text=text,Font=bold,UseMnemonic=false,
+            Bounds=new Rectangle(x,y,width,height),FlatStyle=FlatStyle.Flat,
+            BackColor=primary?Accent:Paper,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand};
+        button.FlatAppearance.BorderSize=0;
+        button.Click+=(_,_)=>action();
+        content.Controls.Add(button);
+        return button;
+    }
+
+    protected void BringBack()
+    {
+        if(WindowState==FormWindowState.Minimized)
+            WindowState=wasMaximized?FormWindowState.Maximized:FormWindowState.Normal;
+        Activate();
+    }
+
+    protected void FinishLayout()
     {
         original=content.Controls.Cast<Control>().Select(c=>c.Bounds).ToArray();
         void Fit()
         {
             var area=Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size=new Size(Math.Min(Px(444),area.Width),Math.Min(Px(526+Header),area.Height));
+            Size=new Size(Math.Min(Px(444),area.Width),Math.Min(Px(bodyHeight+Header),area.Height));
             Location=new Point(Math.Max(area.Left,area.Right-Width-Px(20)),area.Top+(area.Height-Height)/2);
         }
         Fit();
@@ -85,7 +130,7 @@ internal sealed partial class BrowserGuide
         if(WindowState==FormWindowState.Minimized || IsDisposed)return;
         bool zoom=WindowState==FormWindowState.Maximized;
         wasMaximized=zoom;
-        if(!testing && TopMost==zoom)TopMost=!zoom;
+        if(pin && !testing && TopMost==zoom)TopMost=!zoom;
         maximize.Describe(zoom?Glyph.Restore:Glyph.Maximize,
             zoom?T("이전 크기로 복원","Restore","元のサイズに戻す"):T("최대화","Maximize","最大化"),tips);
         dismiss.Bounds=Target(ClientSize.Width,0,DeviceDpi);
@@ -103,7 +148,7 @@ internal sealed partial class BrowserGuide
         var scroll=viewport.AutoScrollPosition;
         viewport.SuspendLayout();
         content.SuspendLayout();
-        int width=viewport.Width, height=Px(526)-edge;
+        int width=viewport.Width, height=Px(bodyHeight)-edge;
         bool narrow=width<Px(444)-2*edge;
         if(narrow || height>viewport.Height)width-=SystemInformation.GetVerticalScrollBarWidthForDpi(DeviceDpi);
         int usable=width;

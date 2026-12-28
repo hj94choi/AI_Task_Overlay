@@ -11,7 +11,7 @@ namespace Codex_Buddy;
 
 // All browser-side actions are user initiated. Only fixed, local settings
 // pages can be opened, using the normal browser, with no profile switches.
-internal sealed partial class BrowserGuide : Form
+internal sealed class BrowserGuide : GuideFrame
 {
     private const string Receipt=@"Local\Codex_Buddy_Extension_Check";
     private readonly EventWaitHandle? receipt;
@@ -20,10 +20,6 @@ internal sealed partial class BrowserGuide : Form
     private readonly Button drag;
     private Point? origin;
     private static string Title=>T("확장 프로그램 설치","Set up extension","拡張機能を設定");
-    private static readonly Color Ink=Color.FromArgb(26,36,54);
-    private static readonly Color Accent=Color.FromArgb(32,77,162);
-    private static readonly Color Paper=Color.FromArgb(241,245,251);
-
     internal static void Signal()
     {
         try
@@ -92,36 +88,8 @@ internal sealed partial class BrowserGuide : Form
             "拡張機能の接続を確認しました。作業終了後に既存のチャットを再読み込みしてください。");
     }
 
-    private BrowserGuide(bool test=false)
+    internal BrowserGuide(bool test=false):base(Title,test,566,true)
     {
-        Text="Codex Buddy   ·   "+Title;
-        ShowIcon=false;
-        StartPosition=FormStartPosition.Manual;
-        FormBorderStyle=FormBorderStyle.None;
-        AutoScaleMode=AutoScaleMode.None;
-        Font=new Font(T("Malgun Gothic","Segoe UI","Yu Gothic UI"),10f);
-        BackColor=Color.White;
-        ForeColor=Ink;
-        InitializeFrame(test);
-        TopMost=!test;
-        var bold=new Font(Font,FontStyle.Bold);
-        Label Line(string text,int y,int height,bool strong=false)
-        {
-            var label=new Label {Text=text,UseMnemonic=false,Font=strong?bold:Font,
-                Bounds=new Rectangle(22,y,400,height),TextAlign=ContentAlignment.MiddleLeft};
-            content.Controls.Add(label);
-            return label;
-        }
-        Button ActionButton(string text,int x,int y,int width,int height,Action action,bool primary=false)
-        {
-            var button=new Button {Text=text,Font=bold,UseMnemonic=false,
-                Bounds=new Rectangle(x,y,width,height),FlatStyle=FlatStyle.Flat,
-                BackColor=primary?Accent:Paper,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand};
-            button.FlatAppearance.BorderSize=0;
-            button.Click+=(_,_)=>action();
-            content.Controls.Add(button);
-            return button;
-        }
         Line(T("1   관리 주소를 복사해 새 탭에 붙여 넣기","1   Copy the address and paste it into a new tab","1   管理 URL をコピーして新しいタブに貼り付ける"),10,34,true);
         ActionButton(T("Chrome 주소 복사","Copy Chrome URL","Chrome の URL をコピー"),22,48,194,40,()=>CopyAddress(false));
         ActionButton(T("Edge 주소 복사","Copy Edge URL","Edge の URL をコピー"),228,48,194,40,()=>CopyAddress(true));
@@ -156,11 +124,14 @@ internal sealed partial class BrowserGuide : Form
             "Already installed? Open the extension and click Check again.",
             "インストール済みの場合は、拡張機能で「再確認」を押してください。"),374,49);
         status=Line(T("PC 준비 완료 · 브라우저 연결 대기 중","Desktop ready · Waiting for the extension",
-            "PC の準備完了 · 拡張機能の接続待ち"),430,82,true);
+            "PC の準備完了 · 拡張機能の接続待ち"),430,68,true);
         status.BackColor=Paper;
         status.ForeColor=Accent;
         status.Padding=new Padding(10,0,10,0);
         status.AccessibleRole=AccessibleRole.StatusBar;
+        ActionButton(AiController.MenuTitle,22,506,400,40,()=>{
+            if(AiController.Open(this))WindowState=FormWindowState.Minimized;
+        });
         FinishLayout();
         if(!test)
         {
@@ -168,10 +139,8 @@ internal sealed partial class BrowserGuide : Form
             timer.Tick+=(_,_)=>CheckSignal();
             timer.Start();
         }
-        KeyPreview=true;
-        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Close();};
         FormClosed+=(_,_)=>{timer.Stop();};
-        Disposed+=(_,_)=>{timer.Dispose();receipt?.Dispose();bold.Dispose();};
+        Disposed+=(_,_)=>{timer.Dispose();receipt?.Dispose();};
     }
 
     internal static void Open()
@@ -179,12 +148,7 @@ internal sealed partial class BrowserGuide : Form
         CheckFiles();
         var form=Application.OpenForms.OfType<BrowserGuide>().FirstOrDefault();
         if(form==null)new BrowserGuide().Show();
-        else
-        {
-            if(form.WindowState==FormWindowState.Minimized)
-                form.WindowState=form.wasMaximized?FormWindowState.Maximized:FormWindowState.Normal;
-            form.Activate();
-        }
+        else form.BringBack();
     }
     internal static int Run()
     {
@@ -202,7 +166,7 @@ internal sealed partial class BrowserGuide : Form
     {
         foreach(var code in new[]{"ko","en","ja"})UiLanguage.Preview(code,()=>{
             using var form=new BrowserGuide(true);
-            if(form.content.Controls.OfType<Button>().Count()!=5 || form.status.Text.Length<6 ||
+            if(form.content.Controls.OfType<Button>().Count()!=6 || form.status.Text.Length<6 ||
                 form.receipt!=null || form.TopMost)throw new InvalidDataException("Extension guide layout");
         });
         if(Page(false)!="chrome://extensions/" || Page(true)!="edge://extensions/")

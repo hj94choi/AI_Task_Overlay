@@ -1,19 +1,33 @@
 :root { color-scheme: light; font: 14px/1.55 system-ui, sans-serif; color: #1e253b; background: #f5f7fb; }
 * { box-sizing: border-box; }
-body { margin: 0; width: 322px; padding: 18px; }
-header, .row { display: flex; align-items: center; gap: 10px; }
-header { justify-content: space-between; margin-bottom: 15px; }
-strong { font-size: 17px; letter-spacing: -.04em; }
-button, select { font: inherit; border: 0; border-radius: 9px; cursor: pointer; }
+body { margin: 0; width: 356px; padding: 14px 16px; }
+header, .row, a { display: flex; align-items: center; gap: 8px; }
+header { justify-content: space-between; margin-bottom: 10px; }
+strong { font-size: 16px; letter-spacing: -.025em; }
+button, select { font: inherit; border: 0; border-radius: 8px; cursor: pointer; }
 select { padding: 4px 7px; color: inherit; background: #e7ecf5; }
-main { padding: 17px; background: white; border-radius: 16px; }
-h1 { font-size: 16px; margin: 0; font-weight: 650; }
-p { margin: 7px 0 0; color: #505d73; overflow-wrap: anywhere; }
-#lamp { width: 10px; height: 10px; background: #8997ad; border-radius: 50%; }
+main { padding: 15px; background: white; border-radius: 16px; }
+h1, h2 { margin: 0; font-weight: 650; }
+h1 { font-size: 18px; }
+h2 { font-size: 14px; }
+p, footer { color: #505d73; font-size: 13px; overflow-wrap: anywhere; }
+p { margin: 4px 0 0; }
+nav { display: grid; gap: 5px; margin: 12px 0 14px; }
+a { padding: 9px 12px; border-radius: 9px; color: inherit; text-decoration: none; font-size: 15px; font-weight: 600; background: #f2f5fa; }
+a:hover { background: #e7ecf5; }
+a[data-recent="true"] { background: #26304d; color: white; }
+a[data-recent="true"]:hover { background: #35456f; }
+@media (forced-colors: none) {
+  a:focus-visible, button:focus-visible { outline: none; text-decoration: underline 2px; text-underline-offset: 3px; }
+}
+a small { margin-left: auto; font-weight: 500; color: #d4def4; }
+a span { font-weight: 400; }
+.row { flex-wrap: wrap; }
+#lamp { width: 9px; height: 9px; background: #8997ad; border-radius: 50%; }
 [data-ok="true"] #lamp { background: #008970; }
 [data-ok="false"] #lamp { background: #d88119; }
-button { margin-top: 15px; width: 100%; padding: 9px; color: #fff; background: #26304d; font-weight: 600; }
-button:hover { background: #35456f; }
+button { margin-left: auto; padding: 5px 9px; background: #e7ecf5; color: #273957; font-size: 13px; font-weight: 600; }
+button:hover { background: #dde5f2; }
 button:disabled { opacity: .62; }
-footer { text-align: center; font-size: 12px; padding: 14px 5px 0; }
-footer p { margin: 3px 0 0; }
+#hint { white-space: pre-line; }
+footer { padding: 10px 5px 0; text-align: center; }

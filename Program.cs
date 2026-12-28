@@ -38,6 +38,7 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         if(args is ["--browser-guide"])return BrowserGuide.Run();
+        if(args is ["--controller"])return AiController.Run();
         try
         {
             if(args.Length>0 && args[0]=="--hit-backstop") return HitTest.Backstop(args);
@@ -128,6 +129,7 @@ internal static class Program
                 AiSignals.Test();
                 AiHooks.Test();
                 UiLanguage.Test();
+                ControllerSettingsTests.Run();
                 BrowserLink.Test();
                 BrowserHostTests.Run();
                 SimpleWeb.Test();
@@ -165,7 +167,7 @@ internal static class Program
                 }
                 return 0;
             case "--window-test": return WindowTest.Run();
-            case "--guide-test" when args.Length==2: return BrowserGuide.VerifyFrame(args[1]);
+            case "--guide-test" when args.Length==2: return GuideFrame.VerifyFrame(args[1]);
             default: return 2;
         }
     }

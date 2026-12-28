@@ -380,6 +380,7 @@ internal sealed class Overlay : Form
             else breakdown.Dispose();
         }
         if(status.Completed+status.Interrupted>0) Item(T("알림 확인","Dismiss alerts","通知を消す"),Acknowledge);
+        Item(AiController.MenuTitle,()=>AiController.Open(this));
         menu.Items.Add(new ToolStripSeparator());
         if(sound.HomeExists)try
         {

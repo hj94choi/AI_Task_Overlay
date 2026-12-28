@@ -63,20 +63,26 @@ internal static class BrowserLink
         return new FileInfo(path).Length==data.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(data);
     }
 
-    // Only these three files differ from the previously bundled 0.6.0.
-    // A different length, user edit, unexpected entry or link is never overwritten.
-    private static bool Stock(string path)
+    // Allow only exact published bytes for this filename. A partial upgrade may
+    // contain a mix of 0.6.0, 0.9.0 and files already identical to the new package.
+    private static bool Stock(string path,string? backup=null)
     {
-        string? expected=Path.GetFileName(path) switch
+        string name=Path.GetFileName(path);
+        string source=backup??path;
+        if(!Assets.Contains(name) || new FileInfo(source).Length>65536)return false;
+        Plain(source);
+        string hash=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
+        return name switch
         {
-            "manifest.json"=>"B1B60DD85592B1BA2447B29B27E682B39E09AD2F8DF6E43FE814299BE499899E",
-            "status.js"=>"6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8",
-            "worker.js"=>"F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849",
-            _=>null
+            "manifest.json"=>hash is "B1B60DD85592B1BA2447B29B27E682B39E09AD2F8DF6E43FE814299BE499899E"
+                                  or "5A2D02CBBE4EFD226D6D5D63D5E805FC0AC29BD5DFFCCF32431FEEF8C4F7F8BD",
+            "status.js"=>hash is "6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8"
+                              or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019",
+            "worker.js"=>hash=="F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849",
+            "status.html"=>hash=="C9CEAB7A288FB1769D9635C12F10D93858C6F9C599B343164557837174BC74FE",
+            "status.css"=>hash=="F7E68DE76CC4EE4710477FD731BCE73E27E5E21F40547928F8275D4758AB32F5",
+            _=>false
         };
-        if(expected==null || new FileInfo(path).Length>65536)return false;
-        Plain(path);
-        return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))==expected;
     }
 
     private static void Stage(string root,string exe)
@@ -114,6 +120,9 @@ internal static class BrowserLink
                     }
                     else File.Move(tmp,path);
                     written.Push((path,data,backup));
+                    // If another writer changed the file after the preflight,
+                    // restore the actual bytes captured by File.Replace.
+                    if(backup!=null && !Stock(path,backup))throw Conflict();
                 }
                 finally { if(File.Exists(tmp))File.Delete(tmp); }
             }
@@ -322,6 +331,47 @@ internal static class BrowserLink
         try {return Registered(key);}catch{return false;}
     }
 
+    private static void TestUpgrade(string dir,string folder)
+    {
+        var current=Package(dir,Exe);
+        string manifest=Path.Combine(folder,"manifest.json");
+        string script=Path.Combine(folder,"status.js");
+        string extra=Path.Combine(folder,"unexpected.txt");
+        // The two previous manifests differ from the current one only in version.
+        // Leave the other files current to exercise recovery after a partial update.
+        byte[] Legacy(string version)=>Encoding.UTF8.GetBytes(
+            Encoding.UTF8.GetString(current[manifest]).Replace("0.10.0",version));
+        void Reject()
+        {
+            var before=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
+                .ToDictionary(path=>path,File.ReadAllBytes);
+            try {Stage(dir,Exe);throw new InvalidDataException("Unsafe extension upgrade");}
+            catch(IOException) {}
+            if(before.Any(f=>!Same(f.Key,f.Value)) ||
+                Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories).Count()!=before.Count)
+                throw new InvalidDataException("Rejected extension upgrade changed files");
+        }
+        File.WriteAllBytes(manifest,Legacy("0.9.1")); // No such published extension.
+        Reject();
+        File.WriteAllBytes(manifest,Legacy("0.9.0"));
+        File.WriteAllBytes(script,Legacy("0.6.0")); // Recognized bytes, wrong name.
+        Reject();
+        File.WriteAllBytes(script,current[script]);
+        File.AppendAllText(script," ");
+        Reject();
+        File.WriteAllBytes(script,current[script]);
+        File.WriteAllText(extra,"user file");
+        Reject();
+        File.Delete(extra);
+        foreach(string version in new[]{"0.6.0","0.9.0"})
+        {
+            File.WriteAllBytes(manifest,Legacy(version));
+            using(var locked=File.Open(manifest,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
+            Stage(dir,Exe);
+            if(current.Any(f=>!Same(f.Key,f.Value)))throw new InvalidDataException("Incomplete extension upgrade");
+        }
+    }
+
     internal static void Test()
     {
         string dir=Path.Combine(Path.GetTempPath(),"BuddyWeb_"+Guid.NewGuid().ToString("N"));
@@ -337,9 +387,10 @@ internal static class BrowserLink
             using var host=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir,Name+".json")));
             if(Origin!="chrome-extension://"+id+"/" ||
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
-                manifest.GetProperty("version").GetString()!="0.9.0" ||
+                manifest.GetProperty("version").GetString()!="0.10.0" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
+            TestUpgrade(dir,folder);
             string marker=Path.Combine(dir,"handoff.txt");
             RequestSwitch(marker,true);
             RequestSwitch(marker,true);
@@ -354,7 +405,7 @@ internal static class BrowserLink
             File.WriteAllText(existing,"user edit");
             try {Stage(dir,Exe);throw new InvalidDataException("Conflict was ignored");}
             catch(IOException) when(File.ReadAllText(existing)=="user edit") {}
-            Console.WriteLine("PASS browser package, fixed origin, limited permissions, repeat setup and foreign file protection");
+            Console.WriteLine("PASS browser package, fixed origin, limited permissions, repeat setup, mixed upgrades and foreign file protection");
         }
         finally { if(Directory.Exists(dir))Directory.Delete(dir,true); }
     }

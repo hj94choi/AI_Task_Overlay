@@ -9,6 +9,7 @@ const browser=path.resolve(__dirname,'../../Browser');
 const manifest=JSON.parse(fs.readFileSync(path.join(browser,'manifest.json')));
 const worker=fs.readFileSync(path.join(browser,'worker.js'),'utf8');
 const popup=fs.readFileSync(path.join(browser,'status.js'),'utf8');
+const html=fs.readFileSync(path.join(browser,'status.html'),'utf8');
 
 function event(){
   let listen;
@@ -43,7 +44,7 @@ function run(){
 }
 
 test('only top-level pages on the three exact HTTPS hosts',()=>{
-  assert.equal(manifest.version,'0.9.0');
+  assert.equal(manifest.version,'0.10.0');
   const id=crypto.createHash('sha256').update(Buffer.from(manifest.key,'base64')).digest('hex')
     .slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
   assert.equal(id,'gdgbjnlanjoaakemigmlkjdilcmnepjj');
@@ -97,28 +98,74 @@ test('a failed setup ping does not retry or interfere with the next task',()=>{
   assert.ok(h.closed);
 });
 
+async function openPopup(language,storage=new Map()){
+  const fields={};
+  const document={documentElement:{},body:{dataset:{}},getElementById:id=>fields[id]};
+  for (const [,id] of html.matchAll(/\bid="([^"]+)"/g)) {
+    fields[id]={id,dataset:{},small:{},addEventListener(name,fn){this[name]=fn;},
+      focus(){document.activeElement=this;},
+      querySelector(tag){assert.equal(tag,'small');return this.small;}};
+  }
+  const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
+  const messages=[];
+  const chrome={runtime:{sendMessage(msg){
+    messages.push(structuredClone(msg));
+    return {ok:messages.length>1,active:12};
+  }}};
+  vm.runInNewContext(popup,{document,chrome,navigator:{language},localStorage,setTimeout(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  return {fields,document,messages};
+}
+
 test('popup shows setup path or unitless count and manual refresh advice in each language',async()=>{
-  for (const [language,menu,refresh] of [
-    ['ko','AI 연결 → 웹 브라우저 → 확장 프로그램 설치…','새로고침'],
-    ['en','AI connections → Web browser → Set up extension…','refresh'],
-    ['ja','AI 連携 → ウェブブラウザー → 拡張機能を設定…','再読み込み']
+  for (const [language,menu,refresh,title,recent] of [
+    ['ko','AI 연결 → 웹 브라우저 → 확장 프로그램 설치…','새로고침','AI 컨트롤러','최근 선택'],
+    ['en','AI connections → Web browser → Set up extension…','refresh','AI controller','Last selected'],
+    ['ja','AI 連携 → ウェブブラウザー → 拡張機能を設定…','再読み込み','AI コントローラー','前回の選択']
   ]) {
-    const fields={language:eventField(),check:eventField(),hint:{style:{}},state:{},privacy:{}};
-    function eventField(){return {addEventListener(name,fn){this[name]=fn;}};}
-    const document={documentElement:{},body:{dataset:{}},getElementById:id=>fields[id]};
-    let checks=0;
-    const chrome={runtime:{sendMessage(msg){
-      assert.deepEqual(structuredClone(msg),{kind:'ping'});
-      return {ok:++checks>1,active:12};
-    }}};
-    vm.runInNewContext(popup,{document,chrome,navigator:{language},localStorage:{getItem:()=>null},setTimeout(){}});
-    await new Promise(resolve=>setImmediate(resolve));
+    const {fields,messages}=await openPopup(language);
+    assert.equal(fields.title.textContent,title);
+    assert.ok(fields.intro.textContent);
+    fields.gemini.click();
+    assert.equal(fields.gemini.small.textContent,recent);
     assert.ok(fields.hint.textContent.includes(menu));
     await fields.check.click();
-    assert.equal(checks,2);
+    assert.deepEqual(messages,[{kind:'ping'},{kind:'ping'}]);
     assert.match(fields.hint.textContent,/12\n/);
     assert.ok(fields.hint.textContent.includes(refresh));
   }
+});
+
+test('controller has three fixed new-tab links, no forms or credential fields',()=>{
+  assert.equal(manifest.action.default_popup,'status.html');
+  const links=Array.from(html.matchAll(/<a\s+([^>]+)>/g),([,attrs])=>
+    Object.fromEntries(Array.from(attrs.matchAll(/(\w+)="([^"]+)"/g),([,name,value])=>[name,value])));
+  assert.deepEqual(links,[
+    ['chatgpt','https://chatgpt.com/'],['gemini','https://gemini.google.com/app'],['claude','https://claude.ai/new']
+  ].map(([id,href])=>({id,href,target:'_blank',rel:'noopener noreferrer'})));
+  assert.doesNotMatch(html,/<(?:form|input|iframe|textarea|base)\b/i);
+});
+
+test('last service and language stay local, focus only the selected link even if the host is offline',async()=>{
+  const storage=new Map([['service','https://other.example/']]);
+  let view=await openPopup('en',storage);
+  assert.equal(view.document.activeElement,undefined);
+  view.fields.language.value='ja';
+  view.fields.language.change();
+  for (const id of ['chatgpt','gemini','claude']) {
+    view.fields[id].click();
+    assert.deepEqual(view.messages,[{kind:'ping'}]);
+    assert.deepEqual(Object.fromEntries(storage),{service:id,language:'ja'});
+    view=await openPopup('en',storage);
+    assert.equal(view.document.activeElement,view.fields[id]);
+    assert.equal(view.document.documentElement.lang,'ja');
+    for (const name of ['chatgpt','gemini','claude']) {
+      assert.equal(view.fields[name].dataset.recent,String(id===name));
+      assert.equal(view.fields[name].small.textContent,id===name?'前回の選択':'');
+      assert.equal(view.fields[name].href,undefined); // JS must not rewrite the static destinations.
+    }
+  }
+  assert.equal((await openPopup('ko')).document.activeElement,undefined);
 });
 
 test('separate tasks, deduplication, completion, cancel, closed tab, ordered acknowledgements',()=>{
