@@ -82,7 +82,12 @@ chrome.runtime.onConnect.addListener(page => {
   });
 });
 
-// Only the packaged popup may request a connection test.
+// Confirm setup once without inspecting, reloading or injecting into open tabs.
+chrome.runtime.onInstalled.addListener(({reason}) => {
+  if (reason === 'install' || reason === 'update') send({kind: 'ping'}, () => {});
+});
+
+// Only the packaged popup may request a manual connection test.
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('status.html')
       || message?.kind !== 'ping') return false;

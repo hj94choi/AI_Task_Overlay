@@ -40,18 +40,23 @@ const wchar_t* const ConfirmInstall=InstallerText(
 const wchar_t* const InstallDetails=InstallerText(
     L"Setup works offline without administrator privileges. It adds a startup shortcut so the connection helper runs when you sign in.\n\n"
     L"Codex connects automatically. Right-click the status label to connect other AI tools or change the language.\n\n"
-    L"Optional browser integration uses Windows accessibility APIs to detect the Stop button for ChatGPT, Gemini and Claude in the selected Chrome or Edge tab. "
-    L"Leave unchecked to keep your settings. To track background tabs without an extension, use “Open web AI” in the status menu. Sign in separately in that window.",
+    L"The extension tracks responses in ChatGPT, Gemini and Claude using your existing browser sign-in. "
+    L"Selecting the option below prepares the extension folder and registers a local helper for this account. "
+    L"Follow the guide to load and allow the extension in Chrome or Edge. Leave unchecked to keep your current settings.",
     L"관리자 권한이나 인터넷 연결은 필요하지 않습니다. 로그인할 때 연결 도우미가 실행되도록 시작프로그램에 바로 가기를 추가합니다.\n\n"
     L"Codex는 자동으로 감지합니다. 설치 후 상태 표시를 우클릭하면 다른 AI를 연결하거나 언어를 바꿀 수 있습니다.\n\n"
-    L"웹 브라우저 연동을 선택하면 Windows 접근성 API로 Chrome 또는 Edge에서 선택한 탭의 ChatGPT, Gemini, Claude 중지 버튼을 감지합니다. "
-    L"선택하지 않으면 기존 설정을 유지합니다. 확장 없이 백그라운드 탭도 감지하려면 상태 표시 메뉴의 ‘웹 AI 열기’를 사용하세요. 전용 창에는 따로 로그인해야 합니다.",
+    L"확장 프로그램은 브라우저의 기존 로그인 상태를 유지하면서 ChatGPT, Gemini, Claude의 응답 상태를 감지합니다. "
+    L"아래 항목을 선택하면 확장 폴더를 준비하고 현재 계정에 연결 도우미를 등록합니다. "
+    L"설치 후 안내에 따라 Chrome이나 Edge에서 직접 확장 프로그램을 불러오고 권한을 허용해 주세요. 선택하지 않으면 기존 설정을 유지합니다.",
     L"管理者権限やインターネット接続は不要です。サインイン時に連携ヘルパーを起動するため、スタートアップにショートカットを追加します。\n\n"
     L"Codex は自動で検出されます。ステータス表示を右クリックすると、他の AI との連携や言語の変更ができます。\n\n"
-    L"ウェブブラウザー連携を有効にすると、Windows のアクセシビリティ API を使って、Chrome または Edge で選択中のタブにある ChatGPT、Gemini、Claude の停止ボタンを検出します。"
-    L"オフなら現在の設定を維持します。拡張機能なしでバックグラウンドのタブも検出するには、ステータスメニューの「ウェブ AI を開く」を使います。専用ウィンドウでのログインが必要です。");
+    L"拡張機能はブラウザーのログイン状態を維持したまま、ChatGPT、Gemini、Claude の応答状況を検出します。"
+    L"下の項目を選ぶと、拡張機能のフォルダーを準備し、現在のユーザーに連携ヘルパーを登録します。"
+    L"インストール後の案内に従って Chrome または Edge で拡張機能を読み込み、権限を許可してください。選択しない場合は現在の設定を維持します。");
 const wchar_t* const BrowserOption=InstallerText(
-    L"Enable web browser integration",L"웹 브라우저 연동",L"ウェブブラウザー連携");
+    L"Browser integration (Chrome or Edge extension)",
+    L"웹 브라우저 연동 (Chrome · Edge 확장 프로그램)",
+    L"ウェブブラウザー連携（Chrome・Edge 拡張機能）");
 const wchar_t* const InstallComplete=InstallerText(
     L"Codex Buddy is installed. Show the character now?\n\n"
     L"To change the display language, right-click the status label and select “언어 / Language / 言語”. You can also connect other AI tools or import settings from this menu.\n\n"
@@ -62,13 +67,24 @@ const wchar_t* const InstallComplete=InstallerText(
     L"インストールが完了しました。今すぐキャラクターを表示しますか？\n\n"
     L"表示言語を変更するには、ステータス表示を右クリックし、「언어 / Language / 言語」を選択します。同じメニューから他の AI との連携や設定の読み込みもできます。\n\n"
     L"Codex デスクトップアプリを開くと自動で連携します。");
+const wchar_t* const BrowserPrepared=InstallerText(
+    L"Codex Buddy is installed. The extension folder is ready.\n\n"
+    L"After this prompt, follow the guide to load and allow the extension in Chrome or Edge.\n\nShow the character now?",
+    L"설치를 완료하고 확장 프로그램 폴더를 준비했습니다.\n\n"
+    L"이 창을 닫은 뒤 안내에 따라 Chrome이나 Edge에서 확장 프로그램을 불러오고 권한을 허용해 주세요.\n\n지금 캐릭터를 열까요?",
+    L"インストールが完了し、拡張機能のフォルダーを準備しました。\n\n"
+    L"この画面の後に表示される案内に従って、Chrome または Edge で拡張機能を読み込み、権限を許可してください。\n\n今すぐキャラクターを表示しますか？");
 const wchar_t* const BrowserWarning=InstallerText(
-    L"Codex Buddy is installed, but setup could not confirm browser integration.\n\n"
+    L"Codex Buddy is installed, but setup could not confirm that the extension is ready to load.\n\n"
     L"To try again, right-click the status label and select “AI connections → Web browser”.\n\nShow the character now?",
-    L"설치는 완료했지만 웹 브라우저 연동이 켜졌는지 확인하지 못했습니다.\n\n"
+    L"설치는 완료했지만 확장 프로그램을 불러올 준비가 되었는지 확인하지 못했습니다.\n\n"
     L"상태 표시를 우클릭하고 ‘AI 연결 → 웹 브라우저’에서 다시 시도하세요.\n\n지금 캐릭터를 열까요?",
-    L"インストールは完了しましたが、ウェブブラウザー連携が有効になったことを確認できませんでした。\n\n"
+    L"インストールは完了しましたが、拡張機能を読み込む準備ができたか確認できませんでした。\n\n"
     L"ステータス表示を右クリックし、「AI 連携 → ウェブブラウザー」から再度お試しください。\n\n今すぐキャラクターを表示しますか？");
+const wchar_t* const GuideError=InstallerText(
+    L"Setup could not open the extension guide. Right-click the status label and select “AI connections → Web browser” to open it.",
+    L"확장 프로그램 설치 안내를 열지 못했습니다. 상태 표시를 우클릭하고 ‘AI 연결 → 웹 브라우저’에서 안내를 열어 주세요.",
+    L"拡張機能の設定ガイドを開けませんでした。ステータス表示を右クリックし、「AI 連携 → ウェブブラウザー」から開いてください。");
 const wchar_t* const Conflict=InstallerText(
     L"A file or folder with the same name differs from this installation. Setup left it unchanged.\nCheck the existing version and its startup shortcut.",
     L"같은 이름의 파일이나 폴더가 설치본과 달라 기존 항목을 그대로 두었습니다.\n기존 버전과 시작프로그램 바로 가기를 확인해 주세요.",
@@ -249,20 +265,30 @@ bool Matches(const wstring& name,const wstring& exe,const wstring& work) {
         SUCCEEDED(link->GetWorkingDirectory(buf.data(),cap)) && !_wcsicmp(buf.data(),work.c_str()) &&
         SUCCEEDED(link->GetArguments(buf.data(),cap)) && !buf[0];
 }
-enum class Action { StartHelper, ShowPet, EnableWeb };
+enum class Action { StartHelper, ShowPet, PrepareBrowser, ShowGuide };
 wstring CommandLine(const wstring& exe,Action action) {
     wstring args=L"\""+exe+L"\"";
-    if(action==Action::EnableWeb) args+=L" --web-enable";
+    if(action==Action::PrepareBrowser) args+=L" --browser-enable";
+    if(action==Action::ShowGuide) args+=L" --browser-guide";
     return args;
 }
+constexpr WORD ShowMode(Action action) noexcept {
+    return action==Action::ShowGuide ? SW_SHOWNORMAL : action==Action::ShowPet ? SW_SHOWNOACTIVATE : SW_HIDE;
+}
+constexpr DWORD LaunchWait(Action action) noexcept {
+    return action==Action::PrepareBrowser ? 15000U : action==Action::ShowGuide ? 0U : 400U;
+}
 constexpr bool LaunchSucceeded(Action action,DWORD wait,DWORD exitCode) noexcept {
-    if(wait==WAIT_TIMEOUT) return action!=Action::EnableWeb;
+    if(wait==WAIT_TIMEOUT) return action!=Action::PrepareBrowser;
     return wait==WAIT_OBJECT_0 && exitCode==0;
 }
-static_assert(LaunchSucceeded(Action::EnableWeb,WAIT_OBJECT_0,0));
-static_assert(!LaunchSucceeded(Action::EnableWeb,WAIT_OBJECT_0,1));
-static_assert(!LaunchSucceeded(Action::EnableWeb,WAIT_TIMEOUT,0));
-static_assert(!LaunchSucceeded(Action::EnableWeb,WAIT_FAILED,0));
+static_assert(LaunchSucceeded(Action::PrepareBrowser,WAIT_OBJECT_0,0));
+static_assert(!LaunchSucceeded(Action::PrepareBrowser,WAIT_OBJECT_0,1));
+static_assert(!LaunchSucceeded(Action::PrepareBrowser,WAIT_TIMEOUT,0));
+static_assert(!LaunchSucceeded(Action::PrepareBrowser,WAIT_FAILED,0));
+static_assert(ShowMode(Action::ShowGuide)==SW_SHOWNORMAL && LaunchWait(Action::ShowGuide)==0);
+static_assert(LaunchSucceeded(Action::ShowGuide,WAIT_TIMEOUT,1));
+static_assert(!LaunchSucceeded(Action::ShowGuide,WAIT_OBJECT_0,1));
 static_assert(LaunchSucceeded(Action::StartHelper,WAIT_TIMEOUT,1));
 static_assert(LaunchSucceeded(Action::ShowPet,WAIT_TIMEOUT,1));
 
@@ -270,14 +296,14 @@ bool Launch(const wstring& exe,const wstring& dir,Action action) {
     STARTUPINFOW startup{};
     startup.cb=sizeof(startup);
     startup.dwFlags=STARTF_USESHOWWINDOW;
-    startup.wShowWindow=action==Action::ShowPet ? SW_SHOWNOACTIVATE : SW_HIDE;
+    startup.wShowWindow=ShowMode(action);
     PROCESS_INFORMATION info{};
     auto args=CommandLine(exe,action);
     if(!CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,0,nullptr,
         dir.c_str(),&startup,&info)) return false;
     CloseHandle(info.hThread);
     File process{info.hProcess};
-    const DWORD wait=WaitForSingleObject(process.h,action==Action::EnableWeb ? 15000 : 400);
+    const DWORD wait=WaitForSingleObject(process.h,LaunchWait(action));
     DWORD exitCode=1;
     if(wait==WAIT_OBJECT_0 && !GetExitCodeProcess(process.h,&exitCode)) return false;
     return LaunchSucceeded(action,wait,exitCode);
@@ -333,40 +359,71 @@ struct Install {
         madeShortcut=true;
         Require(Matches(shortcut,helper,app),LinkError);
     }
-    template<class Runner>
-    bool Finish(bool web,Runner run) {
+    template<class Runner,class Prompt,class Warning>
+    void Finish(bool web,Runner run,Prompt ask,Warning warn) {
         Require(run(helper,app,Action::StartHelper),StartError);
         // Optional configuration cannot roll back a successful installation.
         keep=true;
-        if(!web) return true;
-        try { return run(pet,app,Action::EnableWeb); }
-        catch(...) { return false; }
+        auto optional=[&](Action action) {
+            try { return run(pet,app,action); }
+            catch(...) { return false; }
+        };
+        const bool ready=web && optional(Action::PrepareBrowser);
+        const bool show=ask(!web ? InstallComplete : ready ? BrowserPrepared : BrowserWarning,web && !ready);
+        if(show && !optional(Action::ShowPet)) warn(ShowError);
+        // The guide owns its own window. Start once after the final prompt,
+        // even if the user chose not to show the character.
+        if(ready && !optional(Action::ShowGuide)) warn(GuideError);
     }
 };
 
 void CheckOptions(Install& setup) {
-    Require(CommandLine(setup.pet,Action::EnableWeb)==L"\""+setup.pet+L"\" --web-enable" &&
+    Require(CommandLine(setup.pet,Action::PrepareBrowser)==L"\""+setup.pet+L"\" --browser-enable" &&
+        CommandLine(setup.pet,Action::ShowGuide)==L"\""+setup.pet+L"\" --browser-guide" &&
+        CommandLine(setup.helper,Action::StartHelper)==L"\""+setup.helper+L"\"" &&
         CommandLine(setup.pet,Action::ShowPet)==L"\""+setup.pet+L"\"",FileError);
     // Only the second, non-owning transaction is exercised. Never run the real app.
-    auto simulate=[&](bool web,bool success) {
-        int calls=0;
+    auto simulate=[&](bool web,bool prepared,bool show,bool shown,bool guideStarted) {
         setup.keep=false;
+        int prompts=0,showErrors=0,guideErrors=0;
         bool valid=true;
-        const bool result=setup.Finish(web,[&](const wstring& exe,const wstring& dir,Action action) {
-            ++calls;
-            valid=valid && dir==setup.app;
-            if(calls==1) {
-                valid=valid && !setup.keep && exe==setup.helper && action==Action::StartHelper;
-                return true;
+        std::vector<Action> actual,expected{Action::StartHelper};
+        if(web) expected.push_back(Action::PrepareBrowser);
+        if(show) expected.push_back(Action::ShowPet);
+        if(web && prepared) expected.push_back(Action::ShowGuide);
+        setup.Finish(web,[&](const wstring& exe,const wstring& dir,Action action) {
+            actual.push_back(action);
+            const bool helper=action==Action::StartHelper;
+            valid=valid && dir==setup.app && exe==(helper ? setup.helper : setup.pet) &&
+                setup.keep!=helper && prompts==((helper || action==Action::PrepareBrowser) ? 0 : 1);
+            switch(action) {
+                case Action::StartHelper:return true;
+                case Action::PrepareBrowser:return prepared;
+                case Action::ShowPet:return shown;
+                case Action::ShowGuide:return guideStarted;
             }
-            valid=valid && setup.keep && exe==setup.pet && action==Action::EnableWeb;
-            return success;
+            return false;
+        },[&](const wchar_t* message,bool warning) {
+            ++prompts;
+            valid=valid && message==(!web ? InstallComplete : prepared ? BrowserPrepared : BrowserWarning)
+                && warning==(web && !prepared);
+            return show;
+        },[&](const wchar_t* message) {
+            if(message==ShowError) ++showErrors;
+            else if(message==GuideError) ++guideErrors;
+            else valid=false;
         });
-        Require(valid && calls==(web?2:1) && setup.keep && result==(!web || success),FileError);
+        Require(valid && setup.keep && prompts==1 && actual==expected &&
+            showErrors==(show && !shown ? 1 : 0) &&
+            guideErrors==(web && prepared && !guideStarted ? 1 : 0),FileError);
     };
-    simulate(false,false);
-    simulate(true,true);
-    simulate(true,false);
+    for(bool show : {false,true}) {
+        simulate(false,false,show,true,true);
+        simulate(true,true,show,true,true);
+        simulate(true,false,show,true,true);
+    }
+    simulate(true,true,true,false,true);
+    simulate(true,true,true,true,false);
 }
 
 int SelfTest() {
@@ -409,10 +466,12 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
         else {
             Install setup(ReadKnownDirectory(FOLDERID_LocalAppData),ReadKnownDirectory(FOLDERID_Startup));
             setup.Prepare();
-            const bool success=setup.Finish(choice==Choice::InstallWithWeb,Launch);
-            if(MessageBoxW(nullptr,success ? InstallComplete : BrowserWarning,Title,
-                MB_YESNO|(success ? MB_ICONINFORMATION : MB_ICONWARNING))==IDYES)
-                Require(Launch(setup.pet,setup.app,Action::ShowPet),ShowError);
+            setup.Finish(choice==Choice::InstallWithWeb,Launch,[](const wchar_t* message,bool warning) {
+                return MessageBoxW(nullptr,message,Title,
+                    MB_YESNO|(warning ? MB_ICONWARNING : MB_ICONINFORMATION))==IDYES;
+            },[](const wchar_t* message) {
+                MessageBoxW(nullptr,message,Title,MB_OK|MB_ICONWARNING);
+            });
             result=0;
         }
     } catch(const wchar_t* message) {

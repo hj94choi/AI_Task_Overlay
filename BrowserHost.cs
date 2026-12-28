@@ -42,7 +42,7 @@ internal static class BrowserHost
             ulong.TryParse(args[1].AsSpan(parent.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _));
     }
 
-    private static bool ExtensionActive()=>BrowserLink.IsEnabled() && !SimpleWeb.Enabled;
+    private static bool ExtensionActive()=>BrowserLink.IsEnabled() && (!SimpleWeb.Enabled || BrowserLink.Pending);
     public static int Run(string[] args)
     {
         if (!Accepts(args)) return 2;
@@ -65,7 +65,7 @@ internal static class BrowserHost
                     if((ok!=(kind=="start")) && live.Remove(signal.Key,out var marker))marker.Dispose();
                     return ok;
                 }
-                try {return Exchange(reader, writer, ExtensionActive, Send);}
+                try {return Exchange(reader, writer, ExtensionActive, Send, BrowserLink.Confirm);}
                 finally {foreach(var marker in live.Values)marker.Dispose();}
             });
             // An idle port may be blocked indefinitely on a read. Once unregistered,
@@ -78,7 +78,7 @@ internal static class BrowserHost
     }
 
     internal static int Exchange(Stream input, Stream output, Func<bool> enabled,
-        Func<string,string,string,bool> send)
+        Func<string,string,string,bool> send, Func<bool>? confirm=null)
     {
         var running = new HashSet<(string Provider, string Id)>();
         Span<byte> header = stackalloc byte[4];
@@ -102,7 +102,7 @@ internal static class BrowserHost
                     Reply(output, false);
                     return 0;
                 }
-                Reply(output, Handle(payload[..length], running, send));
+                Reply(output, Handle(payload[..length], running, send, confirm));
             }
         }
         finally
@@ -128,7 +128,7 @@ internal static class BrowserHost
     }
 
     private static bool Handle(ReadOnlySpan<byte> frame, HashSet<(string,string)> running,
-        Func<string,string,string,bool> send)
+        Func<string,string,string,bool> send, Func<bool>? confirm)
     {
         string? kind = null, provider = null, id = null;
         try
@@ -154,7 +154,7 @@ internal static class BrowserHost
             return false;
         }
 
-        if (kind == "ping") return provider == null && id == null;
+        if (kind == "ping") return provider == null && id == null && (confirm?.Invoke() ?? true);
         if (kind is not ("start" or "done" or "stop") ||
             provider is not ("chatgpt-web" or "gemini-web" or "claude-web") ||
             id is not { Length: 32 }) return false;
@@ -164,6 +164,7 @@ internal static class BrowserHost
         bool start = kind == "start";
         if (running.Contains(key) == start) return true; // Duplicate start or orphan terminal.
         if (start && running.Count >= 512) return false;
+        if (start && confirm!=null && !confirm()) return false;
         if (!send(provider, kind, id)) return false; // Keep state retryable on delivery failure.
         if (start) running.Add(key);
         else running.Remove(key);

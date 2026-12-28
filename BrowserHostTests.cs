@@ -107,6 +107,13 @@ internal static class BrowserHostTests
         deliver = _ => { enabled = false; return true; };
         Exchange(Frames(start, done, ping), 0, true, false);
         Check(sent.Count == 1 && sent[0].Kind == "start", "event forwarded after unlink");
+        int confirmations=0;
+        const string invalidPing="""{"kind":"ping","id":"not allowed"}""";
+        using var probe=new Fragments(Frames("{}",invalidPing,done,ping,start,start,done));
+        using var result=new Output();
+        Check(BrowserHost.Exchange(probe,result,()=>true,(_,_,_)=>true,()=>{confirmations++;return true;})==0 &&
+            confirmations==2, "only a valid ping or first start can switch detection modes");
+        Console.WriteLine("PASS extension handoff rejects malformed, duplicate and orphan events");
         Console.WriteLine("PASS native messaging origin, framing, strict metadata, duplicate tabs, retries, EOF and unlink");
     }
 }

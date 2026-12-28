@@ -8,6 +8,7 @@ const crypto=require('node:crypto');
 const browser=path.resolve(__dirname,'../../Browser');
 const manifest=JSON.parse(fs.readFileSync(path.join(browser,'manifest.json')));
 const worker=fs.readFileSync(path.join(browser,'worker.js'),'utf8');
+const popup=fs.readFileSync(path.join(browser,'status.js'),'utf8');
 
 function event(){
   let listen;
@@ -16,7 +17,7 @@ function event(){
 function run(){
   const hosts=[];
   const onMessage=event(),onConnect=event();
-  const runtime={id:'test',onConnect,onMessage,getURL:name=>'chrome-extension://test/'+name,
+  const runtime={id:'test',onConnect,onMessage,onInstalled:event(),getURL:name=>'chrome-extension://test/'+name,
     connectNative(name){
       assert.equal(name,'com.codex_buddy.web');
       const host={onMessage:event(),onDisconnect:event(),sent:[],
@@ -42,8 +43,14 @@ function run(){
 }
 
 test('only top-level pages on the three exact HTTPS hosts',()=>{
+  assert.equal(manifest.version,'0.9.0');
+  const id=crypto.createHash('sha256').update(Buffer.from(manifest.key,'base64')).digest('hex')
+    .slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
+  assert.equal(id,'gdgbjnlanjoaakemigmlkjdilcmnepjj');
   assert.deepEqual(manifest.permissions,['nativeMessaging']);
   assert.equal(manifest.host_permissions,undefined);
+  assert.equal(manifest.optional_permissions,undefined);
+  assert.equal(manifest.optional_host_permissions,undefined);
   assert.equal(manifest.content_scripts.length,1);
   const sites=manifest.content_scripts[0];
   assert.equal(sites.all_frames,false);
@@ -56,6 +63,62 @@ test('only top-level pages on the three exact HTTPS hosts',()=>{
   invalid.onMessage.emit({kind:'start',extra:'example'});
   assert.ok(invalid.closed);
   assert.equal(hosts.length,0);
+});
+
+test('only extension install and update send one automatic ping with no tab metadata',()=>{
+  const {hosts,runtime}=run();
+  for (const reason of ['chrome_update','shared_module_update','other',undefined]) {
+    runtime.onInstalled.emit({reason});
+  }
+  assert.equal(hosts.length,0);
+  for (const reason of ['install','update']) {
+    const count=hosts.length;
+    runtime.onInstalled.emit({reason,previousVersion:'0.6.0'});
+    assert.equal(hosts.length,count+1);
+    const h=hosts[count];
+    assert.deepEqual(h.sent,[{kind:'ping'}]);
+    h.onMessage.emit({ok:true});
+    assert.ok(h.closed);
+  }
+});
+
+test('a failed setup ping does not retry or interfere with the next task',()=>{
+  const {hosts,start,runtime}=run();
+  runtime.onInstalled.emit({reason:'install'});
+  hosts[0].onDisconnect.emit();
+  assert.equal(hosts.length,1);
+  const page=start('claude.ai');
+  assert.equal(hosts.length,2);
+  const h=hosts[1];
+  h.onMessage.emit({ok:true});
+  page.onMessage.emit({kind:'done'});
+  h.onMessage.emit({ok:true});
+  assert.deepEqual(h.sent.map(m=>m.kind),['start','done']);
+  assert.ok(h.closed);
+});
+
+test('popup shows setup path or unitless count and manual refresh advice in each language',async()=>{
+  for (const [language,menu,refresh] of [
+    ['ko','AI 연결 → 웹 브라우저 → 확장 프로그램 설치…','새로고침'],
+    ['en','AI connections → Web browser → Set up extension…','refresh'],
+    ['ja','AI 連携 → ウェブブラウザー → 拡張機能を設定…','再読み込み']
+  ]) {
+    const fields={language:eventField(),check:eventField(),hint:{style:{}},state:{},privacy:{}};
+    function eventField(){return {addEventListener(name,fn){this[name]=fn;}};}
+    const document={documentElement:{},body:{dataset:{}},getElementById:id=>fields[id]};
+    let checks=0;
+    const chrome={runtime:{sendMessage(msg){
+      assert.deepEqual(structuredClone(msg),{kind:'ping'});
+      return {ok:++checks>1,active:12};
+    }}};
+    vm.runInNewContext(popup,{document,chrome,navigator:{language},localStorage:{getItem:()=>null},setTimeout(){}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(fields.hint.textContent.includes(menu));
+    await fields.check.click();
+    assert.equal(checks,2);
+    assert.match(fields.hint.textContent,/12\n/);
+    assert.ok(fields.hint.textContent.includes(refresh));
+  }
 });
 
 test('separate tasks, deduplication, completion, cancel, closed tab, ordered acknowledgements',()=>{

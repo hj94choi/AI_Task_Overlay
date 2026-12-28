@@ -63,6 +63,22 @@ internal static class BrowserLink
         return new FileInfo(path).Length==data.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(data);
     }
 
+    // Only these three files differ from the previously bundled 0.6.0.
+    // A different length, user edit, unexpected entry or link is never overwritten.
+    private static bool Stock(string path)
+    {
+        string? expected=Path.GetFileName(path) switch
+        {
+            "manifest.json"=>"B1B60DD85592B1BA2447B29B27E682B39E09AD2F8DF6E43FE814299BE499899E",
+            "status.js"=>"6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8",
+            "worker.js"=>"F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849",
+            _=>null
+        };
+        if(expected==null || new FileInfo(path).Length>65536)return false;
+        Plain(path);
+        return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))==expected;
+    }
+
     private static void Stage(string root,string exe)
     {
         var package=Package(root,exe);
@@ -71,23 +87,108 @@ internal static class BrowserLink
         Plain(root);
         Directory.CreateDirectory(folder);
         Plain(folder);
-        // Never load unknown files or overwrite a user's modified unpacked copy.
         foreach(string entry in Directory.EnumerateFileSystemEntries(folder))
-            if(!package.ContainsKey(entry))throw Conflict();
-        foreach(var (path,data) in package)
-            if(File.Exists(path) && !Same(path,data))throw Conflict();
+            if(!package.ContainsKey(entry) || !File.Exists(entry))throw Conflict();
+        var changes=new List<(string path,byte[] data,bool replace)>();
         foreach(var (path,data) in package)
         {
             if(Same(path,data))continue;
-            string tmp=Path.Combine(root,Guid.NewGuid().ToString("N")+".tmp");
-            try
+            bool replace=File.Exists(path);
+            if(Directory.Exists(path) || (replace && !Stock(path)))throw Conflict();
+            changes.Add((path,data,replace));
+        }
+        var written=new Stack<(string path,byte[] data,string? backup)>();
+        try
+        {
+            foreach(var (path,data,replace) in changes)
             {
-                using(var file=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(data);
-                File.Move(tmp,path);
+                string tmp=Path.Combine(root,Guid.NewGuid().ToString("N")+".tmp");
+                string? backup=replace?tmp+".bak":null;
+                try
+                {
+                    using(var file=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(data);
+                    if(replace)
+                    {
+                        if(!Stock(path))throw Conflict();
+                        File.Replace(tmp,path,backup);
+                    }
+                    else File.Move(tmp,path);
+                    written.Push((path,data,backup));
+                }
+                finally { if(File.Exists(tmp))File.Delete(tmp); }
             }
-            finally { if(File.Exists(tmp))File.Delete(tmp); }
+            if(package.Any(f=>!Same(f.Key,f.Value)))throw Conflict();
+        }
+        catch
+        {
+            foreach(var (path,data,backup) in written)
+            {
+                if(!Same(path,data))continue;
+                if(backup==null)File.Delete(path);
+                else File.Replace(backup,path,null);
+            }
+            throw;
+        }
+        foreach(var entry in written)if(entry.backup!=null)File.Delete(entry.backup);
+    }
+
+    // An existing accessibility watcher stays available until a verified
+    // extension sends its first valid native message. Do not count both.
+    private static string SwitchFile=>Path.Combine(Root,"extension-pending.txt");
+    private static readonly byte[] Request="Codex Buddy extension v1"u8.ToArray();
+    internal static bool Pending
+    {
+        get { try {return Same(SwitchFile,Request);}catch{return false;} }
+    }
+    private static void RequestSwitch(string path,bool on)
+    {
+        if(File.Exists(path) && !Same(path,Request))throw Conflict();
+        if(!on)
+        {
+            if(File.Exists(path))File.Delete(path);
+        }
+        else if(!File.Exists(path))
+        {
+            using var file=File.Open(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+            file.Write(Request);
         }
     }
+    private static void Exclusive(Action action)
+    {
+        using var gate=new System.Threading.Mutex(false,@"Local\Codex_Buddy_BrowserSetup");
+        try {if(!gate.WaitOne(4500))throw Conflict();}
+        catch(System.Threading.AbandonedMutexException){}
+        try {action();}
+        finally {gate.ReleaseMutex();}
+    }
+    internal static void SelectSimple(bool on)
+    {
+        Exclusive(()=>{
+            if(Pending)RequestSwitch(SwitchFile,false);
+            SimpleWeb.Set(on);
+        });
+    }
+    internal static bool Confirm()
+    {
+        try
+        {
+            Exclusive(()=>{
+                if(!IsEnabled())throw Conflict();
+                if(SimpleWeb.Enabled)
+                {
+                    if(!Pending)throw Conflict();
+                    SimpleWeb.Set(false);
+                }
+                if(Pending)RequestSwitch(SwitchFile,false);
+            });
+            BrowserGuide.Signal();
+            return true;
+        }
+        catch{return false;}
+    }
+    internal static string ExtensionFolder=>Folder;
+    internal static bool Prepared()=>IsEnabled() && Package(Root,Exe).All(f=>Same(f.Key,f.Value)) &&
+        Directory.EnumerateFileSystemEntries(Folder).Count()==Assets.Length;
 
     // Return false only for a missing key. Foreign or ambiguous values are a conflict.
     private static bool Registered(string path)
@@ -121,10 +222,7 @@ internal static class BrowserLink
     {
         if(!string.Equals(Path.GetFileName(Exe),"Codex_Buddy.exe",StringComparison.OrdinalIgnoreCase))
             throw Conflict();
-        using var gate=new System.Threading.Mutex(false,@"Local\Codex_Buddy_BrowserSetup");
-        try { if(!gate.WaitOne(2000))throw Conflict(); }
-        catch(System.Threading.AbandonedMutexException) {}
-        try
+        Exclusive(()=>
         {
             var change=Keys.Where(key=>Registered(key)!=enable).ToArray();
             if(enable)
@@ -142,6 +240,7 @@ internal static class BrowserLink
                     changed.Push(key);
                 }
                 if(enable?!IsEnabled():Keys.Any(Registered))throw Conflict();
+                if(enable || Pending)RequestSwitch(SwitchFile,enable && SimpleWeb.Enabled);
             }
             catch
             {
@@ -149,8 +248,7 @@ internal static class BrowserLink
                     if(Registered(key)==enable)SetRegistration(key,!enable);
                 throw;
             }
-        }
-        finally {gate.ReleaseMutex();}
+        });
     }
 
     internal static int Command(string command)
@@ -159,8 +257,8 @@ internal static class BrowserLink
         {
             if(command!="--browser-check")Configure(command=="--browser-enable");
             bool enabled=IsEnabled();
-            if(enabled && !Package(Root,Exe).All(f=>Same(f.Key,f.Value)))throw Conflict();
-            Console.WriteLine(enabled?"ready "+Folder:"disabled");
+            if(enabled && !Prepared())throw Conflict();
+            Console.WriteLine(enabled?"prepared "+Folder+" pending="+Pending:"disabled");
             return enabled==(command!="--browser-disable")?0:1;
         }
         catch(Exception ex){Console.Error.WriteLine(ex.Message);return 2;}
@@ -181,41 +279,33 @@ internal static class BrowserLink
             }));
             web.DropDownItems.Add(item);
         }
+        Item(T("확장 프로그램 설치…","Set up extension…","拡張機能を設定…"),()=>{
+            Configure(true);
+            BrowserGuide.Open();
+        });
+        bool active=IsEnabled();
         bool simple=SimpleWeb.Enabled;
+        if(active)
+        {
+            web.DropDownItems.Add(new ToolStripMenuItem(Pending ?
+                T("확장 연결 대기 · 간편 연동 중","Awaiting extension · Simple detection on","接続待ち · かんたん連携中"):
+                simple ? T("확장 일시 중지","Extension paused","拡張機能は一時停止中"):
+                T("PC 연결 준비됨","Desktop host ready","PC の準備完了")){Enabled=false});
+            Item(T("확장 폴더 열기","Open extension folder","拡張機能フォルダーを開く"),
+                ()=>Process.Start(new ProcessStartInfo(Folder){UseShellExecute=true}));
+        }
+        web.DropDownItems.Add(new ToolStripSeparator());
         Item(simple ? T("간편 연동 끄기","Turn off simple detection","かんたん連携をオフにする") :
             T("간편 연동 켜기…","Enable simple detection…","かんたん連携をオンにする…"),()=>{
             if(!simple && MessageBox.Show(owner,T(
                 "확장 설치 없이 Chrome과 Edge 각 창의 선택된 탭에서 ChatGPT, Gemini, Claude를 감지할까요?\n\nWindows 접근성 기능으로 페이지 주소와 응답 중지 버튼을 확인합니다. 주소와 대화는 저장하지 않습니다. 켜져 있는 동안 확장 연결은 일시 중지됩니다.",
-                "Detect ChatGPT, Gemini and Claude in the selected tab of each Chrome and Edge window?\n\nWindows accessibility checks the page address and stop button. No addresses or chats are saved. This pauses the optional extension.",
+                "Detect ChatGPT, Gemini and Claude in the selected tab of each Chrome and Edge window?\n\nWindows accessibility checks the page address and stop button. No addresses or chats are saved. This pauses the extension.",
                 "Chrome と Edge の各ウィンドウで選択中のタブから ChatGPT、Gemini、Claude を検出しますか？\n\nWindows のアクセシビリティ機能でアドレスと停止ボタンを確認します。アドレスと会話は保存しません。拡張機能の連携は一時停止します。"),
                 Label,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-            SimpleWeb.Set(!simple);
+            SelectSimple(!simple);
             disconnected();
         });
-        if(simple)
-        {
-            if(!SimpleWeb.Running)Item(T("다시 연결","Reconnect","再接続"),()=>SimpleWeb.Set(true));
-            web.DropDownItems.Add(new ToolStripMenuItem(T("끄면 확장 연동 가능","Turn off to use the extension","オフにすると拡張機能を使用できます")){Enabled=false});
-            return;
-        }
-        web.DropDownItems.Add(new ToolStripSeparator());
-        bool active=IsEnabled();
-        Item(active?T("확장 폴더 및 설치 안내…","Extension folder and setup…","拡張機能フォルダーと設定…"):
-            T("Chrome · Edge 연결…","Connect Chrome and Edge…","Chrome・Edge に接続…"),()=>{
-            if(!active && MessageBox.Show(owner,T(
-                "Chrome과 Edge의 로컬 연결을 이 Windows 사용자 계정에 등록할까요?\n\n확장을 직접 로드하면 ChatGPT, Gemini, Claude 웹사이트의 중지 버튼으로 응답 상태를 추정합니다. 대화 내용은 저장하지 않습니다.",
-                "Register the local Chrome and Edge connection for this Windows user?\n\nAfter you load the extension, it estimates response status from stop buttons on ChatGPT, Gemini and Claude. It does not store chat content.",
-                "この Windows ユーザーに Chrome と Edge のローカル接続を登録しますか？\n\n拡張機能を読み込むと、ChatGPT、Gemini、Claude の停止ボタンから応答状態を推定します。会話内容は保存しません。"),
-                Label,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-            Configure(true);
-            string help=T(
-                "브라우저의 확장 관리 페이지에서 개발자 모드를 켜고 ‘압축해제된 확장 프로그램을 로드합니다’를 선택하세요. 아래 폴더를 선택하고 채팅 탭을 새로고침하세요.",
-                "Enable Developer mode on your extensions page, choose Load unpacked, select this folder, then refresh open chat tabs.",
-                "拡張機能の管理画面でデベロッパーモードを有効にします。「パッケージ化されていない拡張機能を読み込む」で以下のフォルダーを選び、チャットを再読み込みしてください。");
-            MessageBox.Show(owner,help+"\n\nchrome://extensions/   ·   edge://extensions/\n\n"+Folder,
-                Label,MessageBoxButtons.OK,MessageBoxIcon.Information);
-            Process.Start(new ProcessStartInfo(Folder){UseShellExecute=true});
-        });
+        if(simple && !SimpleWeb.Running)Item(T("다시 연결","Reconnect","再接続"),()=>SimpleWeb.Set(true));
         if(active || Keys.Any(HasEntry))Item(T("로컬 연결 해제…","Disconnect local host…","ローカル接続を解除…"),()=>{
             if(MessageBox.Show(owner,T(
                 "Chrome과 Edge 연결을 해제할까요? 브라우저에서 확장 프로그램도 직접 삭제해 주세요.",
@@ -247,9 +337,19 @@ internal static class BrowserLink
             using var host=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir,Name+".json")));
             if(Origin!="chrome-extension://"+id+"/" ||
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
-                manifest.GetProperty("version").GetString()!="0.6.0" ||
+                manifest.GetProperty("version").GetString()!="0.9.0" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
+            string marker=Path.Combine(dir,"handoff.txt");
+            RequestSwitch(marker,true);
+            RequestSwitch(marker,true);
+            if(!Same(marker,Request))throw new InvalidDataException("pending switch");
+            RequestSwitch(marker,false);
+            if(File.Exists(marker))throw new InvalidDataException("unexpected switch");
+            File.WriteAllText(marker,"unknown");
+            try {RequestSwitch(marker,true);throw new InvalidDataException("unknown marker");}
+            catch(IOException) when(File.ReadAllText(marker)=="unknown"){}
+            BrowserGuide.Test();
             string existing=Path.Combine(folder,"worker.js");
             File.WriteAllText(existing,"user edit");
             try {Stage(dir,Exe);throw new InvalidDataException("Conflict was ignored");}

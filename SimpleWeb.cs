@@ -94,7 +94,7 @@ internal static class SimpleWeb
     {
         try
         {
-            if(cmd!="--web-check")Set(cmd=="--web-enable");
+            if(cmd!="--web-check")BrowserLink.SelectSimple(cmd=="--web-enable");
             bool enabled=Enabled,running=Running;
             Console.WriteLine($"selected={enabled} running={running}");
             return (cmd=="--web-disable" ? !enabled && !running : enabled && running)?0:1;

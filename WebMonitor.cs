@@ -57,7 +57,7 @@ internal sealed class WebMonitor(Func<AiSignal,bool> send) : IDisposable
         if(!IsWindowVisible(hwnd))return false;
         var cls=new StringBuilder(64);
         if(GetClassName(hwnd,cls,cls.Capacity)==0 || cls.ToString()!="Chrome_WidgetWin_1")return false;
-        if(GetWindowThreadProcessId(hwnd,out uint pid)==0 || pid==0 || DedicatedBrowser.Owns((int)pid))return false;
+        if(GetWindowThreadProcessId(hwnd,out uint pid)==0 || pid==0)return false;
         try
         {
             using var app=Process.GetProcessById((int)pid);

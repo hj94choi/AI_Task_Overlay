@@ -430,7 +430,6 @@ internal sealed class Overlay : Form
         Item(T("오른쪽 아래로 이동","Move to bottom right","右下に移動"),()=>{Place(null,null);Save();});
         Item(Visible?T("숨기기","Hide","非表示"):T("다시 표시","Show","再表示"),()=>{if(Visible) Hide();else Restore();});
         menu.Items.Add(new ToolStripSeparator());
-        DedicatedBrowser.AddMenu(menu,this);
         var providers=new ToolStripMenuItem(T("AI 연결","AI connections","AI 連携"));
         AiHooks.Populate(providers,this);
         BrowserLink.Populate(providers,this,()=>{ if(sources.ClearWeb() is { } snapshot) Observe(snapshot); });
