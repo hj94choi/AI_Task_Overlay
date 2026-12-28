@@ -1,6 +1,6 @@
 # 웹 채팅 연결 · Web setup · ウェブチャットの設定
 
-**Codex Buddy 0.10.0** · **Extension 0.10.0** · Windows x64 · [한국어](#한국어) · [English](#english) · [日本語](#日本語)
+**Codex Buddy 0.10.1** · **Extension 0.10.1** · Windows x64 · [한국어](#한국어) · [English](#english) · [日本語](#日本語)
 
 ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
@@ -16,7 +16,14 @@ ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
 마지막으로 선택한 사이트의 버튼이 강조됩니다. 사이트 선택, 사이트별 브라우저, 함께 열 목록은 이 PC의 `controller.json`에 자동 저장됩니다. Buddy는 계정이나 구독 상태를 조회하거나 각 서비스의 API를 호출하지 않습니다. `.buddy` 파일에는 컨트롤러 설정이나 로그인 정보가 포함되지 않습니다.
 
-**확장 팝업**에서도 세 사이트를 열 수 있습니다. 이때는 팝업을 연 브라우저 프로필을 사용합니다. 마지막 사이트와 언어는 해당 프로필에 따로 저장됩니다.
+**확장 팝업**에서도 세 사이트를 열 수 있습니다. 이때는 팝업을 연 브라우저 프로필을 사용합니다.
+
+### 언어와 테마 바꾸기
+
+**AI 컨트롤러**와 **확장 팝업**에 각각 언어와 테마 선택란이 있습니다. 한국어, English, 日本語 중 어느 언어에서든 **시스템**, **다크**, **화이트**를 선택할 수 있습니다. 기본값인 **시스템**은 밝은 모드와 어두운 모드 전환을 따라갑니다. **다크**와 **화이트**는 선택한 테마를 유지합니다.
+
+- **앱**에서 고른 언어는 캐릭터 상태 표시와 메뉴, AI 컨트롤러, 확장 설치 안내 창에 적용됩니다. 테마는 컨트롤러와 안내 창에 적용됩니다. 언어는 `language.txt`, 테마는 `appearance.txt`에 저장되며 `controller.json`의 사이트 설정을 바꿔도 유지됩니다.
+- **팝업**에서 고른 언어와 테마, 마지막 사이트는 현재 브라우저 프로필에 저장됩니다. 앱과 다른 프로필의 선택은 그대로 유지됩니다. 앱과 팝업의 언어·테마는 `.buddy` 파일로 옮기지 않습니다.
 
 ### 백그라운드 응답 감지 연결하기
 
@@ -34,11 +41,10 @@ ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
 ### 업데이트와 연결 확인
 
-- **확장 0.6.0 또는 0.9.0**을 사용 중이면 앱 0.10.0에서 **확장 프로그램 설치…**를 다시 엽니다. 원본 그대로인 확장은 같은 폴더에서 0.10.0으로 갱신됩니다. 수정한 파일이나 모르는 파일이 있으면 덮어쓰지 않습니다. 갱신이 멈추면 기존 폴더를 백업하고 충돌 원인을 확인하세요.
-- 응답이 끝나고 초안을 저장한 뒤 확장 관리 화면에서 Codex Buddy의 **새로고침** 버튼을 한 번 누르거나 브라우저를 다시 시작하세요. 버전이 0.10.0인지 확인하고 확장 팝업에서 **다시 확인**을 누릅니다. 이전부터 열려 있던 채팅 탭도 새로고침합니다.
+- **확장 0.6.0, 0.9.0 또는 0.10.0**을 사용 중이면 앱 0.10.1에서 **확장 프로그램 설치…**를 다시 엽니다. 원본 그대로인 확장은 같은 폴더에서 0.10.1로 갱신됩니다. 수정한 파일이나 모르는 파일이 있으면 덮어쓰지 않습니다. 갱신이 멈추면 기존 폴더를 백업하고 충돌 원인을 확인하세요.
+- 응답이 끝나고 초안을 저장한 뒤 확장 관리 화면에서 Codex Buddy의 **새로고침** 버튼을 한 번 누르거나 브라우저를 다시 시작하세요. 버전이 0.10.1인지 확인하고 확장 팝업에서 **다시 확인**을 누릅니다. 이전부터 열려 있던 채팅 탭도 새로고침합니다.
 - 안내 창의 **PC 준비 완료 · 브라우저 연결 대기 중**은 앱 쪽 준비를 뜻합니다. 안내 창에 **확장 연결 확인됨**이 뜨면 확장과 앱이 통신한 것입니다. 설치·업데이트 직후 자동으로 연결을 확인합니다. **앱 연결 필요**가 표시되면 설치 안내를 다시 열고 해당 브라우저의 확장 팝업에서 **다시 확인**을 누르세요. 두 브라우저를 모두 쓸 때는 각각 확인하세요.
 - 연결됐지만 작업이 표시되지 않으면 해당 사이트에서 확장 실행이 허용됐는지 확인하세요. 절전 상태의 탭이나 사이트 변경으로 감지가 늦거나 누락될 수 있습니다. 회사나 학교에서 개발자 모드나 로컬 연결을 제한하는 경우에는 조직 정책을 따르세요.
-- 앱 언어는 상태 표시 우클릭 → **언어 / Language / 言語**에서, 확장 언어는 팝업에서 따로 바꿀 수 있습니다.
 
 ### 간편 연동과 해제
 
@@ -66,7 +72,14 @@ You can open sites without the extension. To follow replies in background tabs, 
 
 The button for the last site you selected is highlighted. Buddy automatically saves that choice, the browser for each site and the group selection in `controller.json` on this PC. Buddy does not check your account or subscription or call the services’ APIs. The `.buddy` file excludes controller settings and sign-in data.
 
-You can also open any of the three sites from the **extension popup**. It uses the browser profile that opened the popup. That profile remembers the last site and the extension language independently of the desktop app.
+You can also open any of the three sites from the **extension popup**. It uses the browser profile that opened the popup.
+
+### Choose a language and theme
+
+The **AI controller** and **extension popup** each have their own language and theme selectors. Korean, English and Japanese each support **System**, **Dark** and **White**. The default, **System**, follows changes between light and dark mode. Choose **Dark** or **White** to keep a fixed theme.
+
+- The **desktop app** shares its language across the status panel, menus, controller and setup guide. The theme applies to the controller and guide. The app saves the language in `language.txt` and the theme in `appearance.txt`. Changing site choices in `controller.json` leaves both intact.
+- The **popup** remembers its language, theme and last site in the current browser profile. Changes leave the app and other profiles untouched. The `.buddy` file excludes language and theme choices for both the app and popup.
 
 ### Connect the extension for background replies
 
@@ -84,11 +97,10 @@ Drag the guide’s title bar or resize it from the edges to put it beside your b
 
 ### Update or check the connection
 
-- If you use **extension 0.6.0 or 0.9.0**, open **Set up extension…** in Buddy 0.10.0. Buddy updates an unmodified extension in place to 0.10.0. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
-- Wait for replies to finish and save your drafts. Click **Reload** once on the Codex Buddy card on the extensions page or restart your browser. Check that the version reads 0.10.0, select **Check again** in the popup and refresh existing chat tabs.
+- If you use **extension 0.6.0, 0.9.0 or 0.10.0**, open **Set up extension…** in Buddy 0.10.1. Buddy updates an unmodified extension in place to 0.10.1. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
+- Wait for replies to finish and save your drafts. Click **Reload** once on the Codex Buddy card on the extensions page or restart your browser. Check that the version reads 0.10.1, select **Check again** in the popup and refresh existing chat tabs.
 - In the guide, **Desktop ready · Waiting for the extension** means the app is ready. **Extension connected** confirms that an extension reached the app. The extension checks automatically on installation or update. If it says **Connect the desktop app**, reopen the setup guide and click **Check again** in the extension popup. Check each browser separately.
 - If replies don’t appear, check the extension’s site access. Sleeping tabs and site changes can delay or prevent detection. Follow your organization’s policies if Developer mode or local connections are restricted.
-- Right-click the status panel to choose **언어 / Language / 言語 → English**. The extension popup has a separate language selector.
 
 ### Simple detection and removal
 
@@ -116,7 +128,14 @@ The browser may ask for permission to read and change data on the three sites. T
 
 最後に選んだサイトのボタンが強調表示されます。選んだサイト、サイトごとのブラウザー、まとめて開くサイトは、この PC の `controller.json` に自動保存されます。Buddy はアカウントや契約状況の照会、各サービスの API 呼び出しを行いません。`.buddy` ファイルにはコントローラーの設定やログイン情報は含まれません。
 
-**拡張機能のポップアップ**からも 3 つのサイトを開けます。その場合はポップアップを開いたブラウザーのプロファイルを使います。最後に選んだサイトと拡張機能の言語は、そのプロファイルに個別に保存されます。
+**拡張機能のポップアップ**からも 3 つのサイトを開けます。その場合はポップアップを開いたブラウザーのプロファイルを使います。
+
+### 言語とテーマを選ぶ
+
+**AI コントローラー**と**拡張機能のポップアップ**には、それぞれ言語とテーマの選択欄があります。韓国語、英語、日本語のどの言語でも **システム**、**ダーク**、**ホワイト** を選べます。既定の **システム** はライトモードとダークモードの切り替えに応じて変わります。テーマを固定するには **ダーク** または **ホワイト** を選びます。
+
+- **アプリ**の言語はステータス表示、メニュー、コントローラー、設定ガイドで共通です。テーマはコントローラーと設定ガイドに適用されます。言語は `language.txt`、テーマは `appearance.txt` に保存され、`controller.json` のサイト設定を変更しても維持されます。
+- **ポップアップ**の言語、テーマ、最後に選んだサイトは現在のブラウザーのプロファイルに保存されます。アプリやほかのプロファイルの設定は変わりません。アプリとポップアップの言語やテーマは `.buddy` ファイルに含まれません。
 
 ### バックグラウンドの応答を検出する
 
@@ -134,11 +153,10 @@ The browser may ask for permission to read and change data on the three sites. T
 
 ### 更新と接続確認
 
-- **拡張機能 0.6.0 または 0.9.0** を使っている場合は、アプリ 0.10.0 で **拡張機能を設定…** をもう一度開きます。変更されていない拡張機能は同じフォルダーで 0.10.0 に更新されます。変更されたファイルや不明なファイルは上書きされません。更新が止まった場合はフォルダーをバックアップして内容を確認してください。
-- 応答が終わり下書きを保存したら、拡張機能の管理画面で Codex Buddy の **再読み込み** を一度押すか、ブラウザーを再起動します。バージョンが 0.10.0 であることを確認し、ポップアップで **再確認** を押して、以前から開いていたチャットも再読み込みしてください。
+- **拡張機能 0.6.0、0.9.0、0.10.0 のいずれか** を使っている場合は、アプリ 0.10.1 で **拡張機能を設定…** をもう一度開きます。変更されていない拡張機能は同じフォルダーで 0.10.1 に更新されます。変更されたファイルや不明なファイルは上書きされません。更新が止まった場合はフォルダーをバックアップして内容を確認してください。
+- 応答が終わり下書きを保存したら、拡張機能の管理画面で Codex Buddy の **再読み込み** を一度押すか、ブラウザーを再起動します。バージョンが 0.10.1 であることを確認し、ポップアップで **再確認** を押して、以前から開いていたチャットも再読み込みしてください。
 - ガイドの **PC の準備完了 · 拡張機能の接続待ち** はアプリ側の準備ができたことを示します。**拡張機能の接続を確認しました** と表示されると、拡張機能とアプリの通信が確認できています。インストールや更新の直後に自動で接続を確認します。**アプリへの接続が必要です** と表示されたら、設定ガイドを開き直し、拡張機能のポップアップで **再確認** を押します。ブラウザーごとに確認してください。
 - 接続後も応答状況が表示されない場合は、対象サイトへのアクセスが許可されているか確認してください。タブのスリープやサイトの変更により、検出が遅れたり通知が届かなかったりすることがあります。開発者モードやローカル接続が制限されている場合は、組織のポリシーに従ってください。
-- アプリの言語はステータスを右クリックして **언어 / Language / 言語 → 日本語** から、拡張機能の言語はポップアップから変更できます。
 
 ### かんたん連携と解除
 
@@ -159,6 +177,8 @@ The browser may ask for permission to read and change data on the three sites. T
 | 항목 · Item · 項目 | 값 · Value · 値 |
 | --- | --- |
 | 컨트롤러 설정 · Controller settings · コントローラー設定 | `%LOCALAPPDATA%\Codex_Buddy\controller.json` |
+| 앱 언어 · App language · アプリの言語 | `%LOCALAPPDATA%\Codex_Buddy\language.txt` |
+| 앱 테마 · App theme · アプリのテーマ | `%LOCALAPPDATA%\Codex_Buddy\appearance.txt` |
 | 확장 폴더 · Extension folder · 拡張機能フォルダー | `%LOCALAPPDATA%\Codex_Buddy\Browser\Extension` |
 | 이전 데이터 · Legacy data · 旧版のデータ | `%LOCALAPPDATA%\Codex_Buddy\WebProfiles` |
 | 확장 ID · Extension ID · 拡張機能 ID | `gdgbjnlanjoaakemigmlkjdilcmnepjj` |

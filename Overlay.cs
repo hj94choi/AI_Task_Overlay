@@ -27,6 +27,7 @@ internal sealed class Overlay : Form
     internal Rectangle CharacterBounds=>new(Location+(Size)layout.Character.Location,layout.Character.Size);
     internal Point BadgePoint=>layout.HandlePoint;
     private readonly string config;
+    private string displayedLanguage=UiLanguage.Code;
     private readonly TaskSound sound;
     private CharacterSounds cues;
     private readonly ITransferDialogs transfers;
@@ -124,7 +125,10 @@ internal sealed class Overlay : Form
         externalOnly=external;
         independent=!testing && !Directory.Exists(path);
         closeAfter=Environment.TickCount64+30000;
-        sourceClock.Tick+=(_,_)=>CheckSources();
+        sourceClock.Tick+=(_,_)=>{
+            RefreshLanguage();
+            if(!test)CheckSources();
+        };
         transfers=transferDialogs??new TransferDialogs(this);
         dismissal=new MenuDismissal(menu,testing);
         config=Path.Combine(test?path:ProfileTransfer.Root,"preferences.json");
@@ -147,9 +151,9 @@ internal sealed class Overlay : Form
         LocationChanged+=(_,_)=>AlignArtwork();
         SizeChanged+=(_,_)=>AlignArtwork();
         Shown+=(_,_)=>{
+            sourceClock.Start();
             if(!test)
             {
-                sourceClock.Start();
                 Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
                 tray=new NotifyIcon {Icon=Icon,ContextMenuStrip=menu,Text=Text,Visible=true};
                 tray.MouseClick+=(_,e)=> {if(e.Button==MouseButtons.Left) Restore();};
@@ -272,8 +276,16 @@ internal sealed class Overlay : Form
         RefreshStatus();
     }
     public void Acknowledge() {partialJump=false;sources.Acknowledge();status.Acknowledge();RefreshStatus();}
+    private void RefreshLanguage()
+    {
+        UiLanguage.RefreshFromDisk(Path.GetDirectoryName(config)!);
+        // Another window in this process may already have refreshed the shared code.
+        if(displayedLanguage!=UiLanguage.Code)RefreshStatus(restart:false);
+    }
+
     private void RefreshStatus(bool restart=true)
     {
+        displayedLanguage=UiLanguage.Code;
         Face next=sources.Describe(status.Display);
         if(restart && next!=Current) animation.Restart();
         Current=next;
@@ -358,6 +370,8 @@ internal sealed class Overlay : Form
     }
     private void BuildMenu(object? sender, CancelEventArgs e)
     {
+        // A menu can open between ticks. Keep its labels and check marks consistent.
+        RefreshLanguage();
         while(menu.Items.Count>0)
         {
             var first=menu.Items[0];

@@ -44,7 +44,7 @@ function run(){
 }
 
 test('only top-level pages on the three exact HTTPS hosts',()=>{
-  assert.equal(manifest.version,'0.10.0');
+  assert.equal(manifest.version,'0.10.1');
   const id=crypto.createHash('sha256').update(Buffer.from(manifest.key,'base64')).digest('hex')
     .slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
   assert.equal(id,'gdgbjnlanjoaakemigmlkjdilcmnepjj');
@@ -98,24 +98,85 @@ test('a failed setup ping does not retry or interfere with the next task',()=>{
   assert.ok(h.closed);
 });
 
-async function openPopup(language,storage=new Map()){
+async function openPopup(language,storage=new Map(),dark=false){
   const fields={};
-  const document={documentElement:{},body:{dataset:{}},getElementById:id=>fields[id]};
+  const document={documentElement:{dataset:{}},body:{dataset:{}},getElementById:id=>fields[id]};
   for (const [,id] of html.matchAll(/\bid="([^"]+)"/g)) {
     fields[id]={id,dataset:{},small:{},addEventListener(name,fn){this[name]=fn;},
+      setAttribute(key,value){this[key]=value;},
       focus(){document.activeElement=this;},
       querySelector(tag){assert.equal(tag,'small');return this.small;}};
   }
+  const options=html.match(/<select id="theme"[^>]*>([\s\S]*?)<\/select>/)[1];
+  fields.theme.options=Array.from(options.matchAll(/<option value="([^"]+)"/g),([,value])=>({value}));
+  const scheme={matches:dark,addEventListener(name,fn){assert.equal(name,'change');this.change=fn;}};
+  const matchMedia=query=>{assert.equal(query,'(prefers-color-scheme: dark)');return scheme;};
   const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
   const messages=[];
   const chrome={runtime:{sendMessage(msg){
     messages.push(structuredClone(msg));
     return {ok:messages.length>1,active:12};
   }}};
-  vm.runInNewContext(popup,{document,chrome,navigator:{language},localStorage,setTimeout(){}});
+  vm.runInNewContext(popup,{document,chrome,navigator:{language},localStorage,matchMedia,setTimeout(){}});
   await new Promise(resolve=>setImmediate(resolve));
-  return {fields,document,messages};
+  return {fields,document,messages,system(dark){scheme.matches=dark;scheme.change();}};
 }
+
+test('system follows live changes while explicit pop-up themes persist per profile',async()=>{
+  const storage=new Map([['language','ko'],['service','gemini']]);
+  const {fields,document,messages,system}=await openPopup('en',storage,true);
+  const applied=()=>document.documentElement.dataset.theme;
+  const select=value=>{fields.theme.value=value;fields.theme.change();};
+  assert.deepEqual(fields.theme.options.map(option=>option.value),['system','dark','white']);
+  assert.equal(fields.theme.value,'system');
+  assert.equal(applied(),'dark');
+  system(false);
+  assert.equal(applied(),'white');
+  assert.equal(storage.has('theme'),false);
+  for(const value of ['dark','white']){
+    select(value);
+    assert.equal(applied(),value);
+    system(true);
+    assert.equal(applied(),value);
+    system(false);
+    assert.equal(applied(),value);
+    const reopened=await openPopup('en',storage,value==='white');
+    assert.equal(reopened.fields.theme.value,value);
+    assert.equal(reopened.document.documentElement.dataset.theme,value);
+    assert.equal(reopened.document.activeElement,reopened.fields.gemini);
+    assert.deepEqual(Object.fromEntries(storage),{language:'ko',service:'gemini',theme:value});
+  }
+  select('system');
+  assert.equal(storage.get('theme'),'system');
+  assert.equal(applied(),'white');
+  system(true);
+  assert.equal(applied(),'dark');
+  assert.deepEqual(messages,[{kind:'ping'}]);
+  const invalid=await openPopup('ja',new Map([['theme','constructor']]));
+  assert.equal(invalid.fields.theme.value,'system');
+  assert.equal(invalid.document.documentElement.dataset.theme,'white');
+});
+
+test('theme names and accessible label update immediately without changing active service or theme',async()=>{
+  const storage=new Map([['service','claude'],['theme','dark']]);
+  const {fields,document,messages}=await openPopup('en',storage);
+  for(const [language,label,...modes] of [
+    ['ko','테마','시스템','다크','화이트'],
+    ['ja','テーマ','システム','ダーク','ホワイト'],
+    ['en','Theme','System','Dark','White']
+  ]){
+    fields.language.value=language;
+    fields.language.change();
+    assert.equal(fields.theme['aria-label'],label);
+    assert.equal(fields.theme.title,label);
+    assert.deepEqual(fields.theme.options.map(option=>option.textContent),modes);
+    assert.equal(fields.theme.value,'dark');
+    assert.equal(document.documentElement.dataset.theme,'dark');
+    assert.equal(fields.claude.dataset.recent,'true');
+    assert.deepEqual(Object.fromEntries(storage),{language,service:'claude',theme:'dark'});
+  }
+  assert.deepEqual(messages,[{kind:'ping'}]);
+});
 
 test('popup shows setup path or unitless count and manual refresh advice in each language',async()=>{
   for (const [language,menu,refresh,title,recent] of [

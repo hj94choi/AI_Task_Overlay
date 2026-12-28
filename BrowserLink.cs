@@ -64,7 +64,7 @@ internal static class BrowserLink
     }
 
     // Allow only exact published bytes for this filename. A partial upgrade may
-    // contain a mix of 0.6.0, 0.9.0 and files already identical to the new package.
+    // contain a mix of 0.6.0, 0.9.0, 0.10.0 and files identical to the new package.
     private static bool Stock(string path,string? backup=null)
     {
         string name=Path.GetFileName(path);
@@ -75,12 +75,16 @@ internal static class BrowserLink
         return name switch
         {
             "manifest.json"=>hash is "B1B60DD85592B1BA2447B29B27E682B39E09AD2F8DF6E43FE814299BE499899E"
-                                  or "5A2D02CBBE4EFD226D6D5D63D5E805FC0AC29BD5DFFCCF32431FEEF8C4F7F8BD",
+                                  or "5A2D02CBBE4EFD226D6D5D63D5E805FC0AC29BD5DFFCCF32431FEEF8C4F7F8BD"
+                                  or "3464030265F2F73BDAD079CA5165AFC2BCB2B8B467080BC1E9A1CE23C6492041",
             "status.js"=>hash is "6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8"
-                              or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019",
+                              or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019"
+                              or "99548AA54C23581F59637B600CB338DF80A0003A61071862BBA0639D67294B06",
             "worker.js"=>hash=="F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849",
-            "status.html"=>hash=="C9CEAB7A288FB1769D9635C12F10D93858C6F9C599B343164557837174BC74FE",
-            "status.css"=>hash=="F7E68DE76CC4EE4710477FD731BCE73E27E5E21F40547928F8275D4758AB32F5",
+            "status.html"=>hash is "C9CEAB7A288FB1769D9635C12F10D93858C6F9C599B343164557837174BC74FE"
+                                or "E19F3364DF214AEDD1E7284134CF575CE619929660FDCC3881FF0DBF9453E284",
+            "status.css"=>hash is "F7E68DE76CC4EE4710477FD731BCE73E27E5E21F40547928F8275D4758AB32F5"
+                               or "3CF4F965BE140901AACE2743D16085E2DA1CC4EF0D120B7EEF3E563233D9735D",
             _=>false
         };
     }
@@ -337,10 +341,10 @@ internal static class BrowserLink
         string manifest=Path.Combine(folder,"manifest.json");
         string script=Path.Combine(folder,"status.js");
         string extra=Path.Combine(folder,"unexpected.txt");
-        // The two previous manifests differ from the current one only in version.
+        // The previous manifests differ from the current one only in version.
         // Leave the other files current to exercise recovery after a partial update.
         byte[] Legacy(string version)=>Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(current[manifest]).Replace("0.10.0",version));
+            Encoding.UTF8.GetString(current[manifest]).Replace("0.10.1",version));
         void Reject()
         {
             var before=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
@@ -363,7 +367,7 @@ internal static class BrowserLink
         File.WriteAllText(extra,"user file");
         Reject();
         File.Delete(extra);
-        foreach(string version in new[]{"0.6.0","0.9.0"})
+        foreach(string version in new[]{"0.6.0","0.9.0","0.10.0"})
         {
             File.WriteAllBytes(manifest,Legacy(version));
             using(var locked=File.Open(manifest,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
@@ -387,7 +391,7 @@ internal static class BrowserLink
             using var host=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir,Name+".json")));
             if(Origin!="chrome-extension://"+id+"/" ||
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
-                manifest.GetProperty("version").GetString()!="0.10.0" ||
+                manifest.GetProperty("version").GetString()!="0.10.1" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
             TestUpgrade(dir,folder);

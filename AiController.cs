@@ -19,65 +19,96 @@ internal sealed partial class AiController : GuideFrame
     private static readonly AiSite[] Sites=Enum.GetValues<AiSite>();
     private readonly ControllerSettings settings;
     private readonly Action<AiSite,SiteBrowser> launch;
-    private readonly Dictionary<AiSite,ComboBox> browsers=new();
-    private readonly Dictionary<AiSite,CheckBox> included=new();
+    private readonly Dictionary<AiSite,BrowserChoice> browsers=new();
+    private readonly Dictionary<AiSite,SiteCheck> included=new();
     private readonly Dictionary<AiSite,Button> actions=new();
     private readonly Button openGroup;
     private readonly Label status;
+    private readonly PreferenceRow theme=new(8),language=new(48);
+    private static readonly string[] Languages={"ko","en","ja"};
     private bool refreshing;
+    private static string OpenText=>T("로그인 / 열기","Sign in / Open","ログイン / 開く");
 
-    private AiController(ControllerSettings settings,Action<AiSite,SiteBrowser> launch,bool test)
-        :base(Title,test,488,false)
+    private AiController(ControllerSettings settings,Action<AiSite,SiteBrowser> launch,bool test,PanelAppearance? preview=null)
+        :base(()=>Title,test,580,false,preview)
     {
         this.settings=settings;
         this.launch=launch;
-        Line(T("구독 계정으로 사용하기","Use your subscription","契約中のアカウントを使う"),8,34,true);
-        Line(T("평소 쓰는 브라우저를 선택하고 공식 사이트에서 로그인하세요. 이미 로그인했다면 바로 사용할 수 있습니다.",
+        content.Controls.Add(theme);
+        content.Controls.Add(language);
+        theme.SelectedOption+=i=>ChangePreference(appearance.Select((PanelTheme)i));
+        language.SelectedOption+=i=>ChangePreference(appearance.Root!=null &&
+            UiLanguage.TrySelect(appearance.Root,Languages[i]));
+        Line(()=>T("구독 계정으로 사용하기","Use your subscription","契約中のアカウントを使う"),100,34,true);
+        Line(()=>T("평소 쓰는 브라우저를 선택하고 공식 사이트에서 로그인하세요. 이미 로그인했다면 바로 사용할 수 있습니다.",
             "Choose your usual browser and sign in on the official site. If signed in, you can start right away.",
-            "いつものブラウザーを選び、公式サイトでログインしてください。ログイン済みならそのまま使えます。"),44,52).ForeColor=Color.DimGray;
-        string open=T("로그인 / 열기","Sign in / Open","ログイン / 開く");
-        string browserName=T("브라우저","Browser","ブラウザー");
-        int y=106;
+            "いつものブラウザーを選び、公式サイトでログインしてください。ログイン済みならそのまま使えます。"),136,52,muted:true);
+        int y=198;
         foreach(var site in Sites)
         {
-            Line(site.ToString(),y,23,true).Width=148;
-            var host=Line(new Uri(ControllerSettings.Url(site)).Host,y+23,24);
+            Line(()=>site.ToString(),y,23,true).Width=148;
+            var host=Line(()=>new Uri(ControllerSettings.Url(site)).Host,y+23,24,muted:true);
             host.Width=148;
-            host.ForeColor=Color.DimGray;
-            var choice=new ComboBox {
-                Bounds=new Rectangle(176,y+10,110,32),DropDownStyle=ComboBoxStyle.DropDownList,
-                FlatStyle=FlatStyle.Flat,BackColor=Paper,ForeColor=Ink,AccessibleName=site+" "+browserName
-            };
-            choice.Items.AddRange(new object[]{T("기본 브라우저","Default","既定"),"Chrome","Edge"});
+            var choice=new BrowserChoice {Bounds=new Rectangle(172,y+7,115,32)};
+            choice.Items.AddRange(new object[]{"","Chrome","Edge"});
             browsers.Add(site,choice);
             content.Controls.Add(choice);
-            var button=ActionButton(open,296,y+3,126,40,()=>OpenOne(site));
-            button.AccessibleName=site+" "+open;
+            var button=ActionButton(()=>OpenText,296,y+3,126,40,()=>OpenOne(site));
             actions.Add(site,button);
             y+=62;
         }
-        Line(T("함께 열 사이트","Open together","まとめて開くサイト"),300,30,true);
+        Line(()=>T("함께 열 사이트","Open together","まとめて開くサイト"),392,30,true);
         int x=22;
         foreach(var site in Sites)
         {
-            var item=new CheckBox {Text=site.ToString(),Bounds=new Rectangle(x,333,128,32),Cursor=Cursors.Hand};
+            var item=new SiteCheck {Text=site.ToString(),Bounds=new Rectangle(x,425,128,32)};
             content.Controls.Add(item);
             included.Add(site,item);
             x+=136;
         }
-        openGroup=ActionButton(T("선택한 사이트 모두 열기","Open selected sites","選択したサイトを開く"),22,378,400,42,OpenGroup);
-        status=Line(T("설정은 자동 저장되고 로그인은 브라우저가 관리합니다.",
+        openGroup=ActionButton(()=>T("선택한 사이트 모두 열기","Open selected sites","選択したサイトを開く"),22,470,400,42,OpenGroup);
+        status=Line(()=>T("설정은 자동 저장되고 로그인은 브라우저가 관리합니다.",
             "Preferences save on this PC. Your browser manages sign-in.",
-            "設定はこの PC に保存されます。ログインはブラウザーが管理します。"),427,48);
+            "設定はこの PC に保存されます。ログインはブラウザーが管理します。"),519,48,muted:true);
         status.AccessibleRole=AccessibleRole.StatusBar;
-        status.ForeColor=Color.DimGray;
-        RefreshChoices();
         foreach(var site in Sites)
         {
             browsers[site].SelectedIndexChanged+=(_,_)=>SaveChoice(site);
             included[site].CheckedChanged+=(_,_)=>SaveChoice(site);
         }
         FinishLayout();
+    }
+
+    private void ChangePreference(bool saved)
+    {
+        RefreshPresentation(true);
+        if(!saved)Report(T("저장하지 못해 기존 설정을 유지합니다. 폴더 권한을 확인하세요.",
+            "Couldn't save. Previous settings kept. Check folder permissions.",
+            "保存できないため前の設定を維持します。フォルダーの権限を確認してください。"),true);
+    }
+
+    protected override void FormatContent()
+    {
+        theme.Display(T("테마","Theme","テーマ"),
+            new[]{T("시스템","System","システム"),T("다크","Dark","ダーク"),T("화이트","White","ホワイト")},
+            (int)appearance.Mode,Colors);
+        language.Display(T("언어","Language","言語"),new[]{"한국어","English","日本語"},
+            Array.IndexOf(Languages,Code),Colors);
+        refreshing=true;
+        try
+        {
+            foreach(var site in Sites)
+            {
+                var choice=browsers[site];
+                choice.Items[0]=T("기본 브라우저","Default","既定");
+                choice.AccessibleName=site+" "+T("브라우저","Browser","ブラウザー");
+                choice.Apply(Colors);
+                included[site].Colors=Colors;
+                actions[site].AccessibleName=site+" "+OpenText;
+            }
+        }
+        finally {refreshing=false;}
+        RefreshChoices();
     }
 
     private void RefreshChoices()
@@ -88,8 +119,7 @@ internal sealed partial class AiController : GuideFrame
             foreach(var site in Sites)
             {
                 bool current=site==settings.Current;
-                actions[site].BackColor=current?Accent:Paper;
-                actions[site].ForeColor=current?Color.White:Ink;
+                StyleButton(actions[site],current);
                 browsers[site].SelectedIndex=(int)settings.Browser(site);
                 included[site].Checked=settings.Included(site);
             }
@@ -100,7 +130,7 @@ internal sealed partial class AiController : GuideFrame
 
     private void Report(string text,bool error=false)
     {
-        status.ForeColor=error?Color.FromArgb(158,42,30):Accent;
+        status.ForeColor=error?Colors.Error:Colors.Highlight;
         status.Text=text;
     }
 

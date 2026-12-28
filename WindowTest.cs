@@ -121,6 +121,14 @@ internal static class WindowTest
                 Language(name).PerformClick();
                 await Task.Delay(100);
             }
+            async Task WaitForLabel(string label)
+            {
+                // Wait for the actual overlay timer without opening a menu to trigger a refresh.
+                for(int i=0;i<60 && overlay.Current.Text!=label;i++)await Task.Delay(50);
+                Check(overlay.Current is {Pose:Pose.Working,Running:1} && overlay.Current.Text==label &&
+                    overlay.Text.EndsWith(" · "+label,StringComparison.Ordinal) && overlay.AccessibleName==overlay.Text,
+                    "language sync preserves the running task and updates the title and badge "+label);
+            }
             Check(Language("한국어").Checked && Choice("AI 컨트롤러…").Enabled,"Korean test default and controller");
             await Switch("English");
             Check(overlay.Current is {Pose:Pose.Working,Text:"Working",Running:1} && Language("English").Checked &&
@@ -134,6 +142,13 @@ internal static class WindowTest
             Check(overlay.Current is {Pose:Pose.Working,Text:"作業中",Running:1} && Language("日本語").Checked &&
                 Choice("AI コントローラー…").Enabled && Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
                 && File.ReadAllText(language)=="ja","live Japanese status, menu and size labels");
+            Check(UiLanguage.TryWritePreference(temp.FullName,"language.txt","en") && UiLanguage.Code=="ja",
+                "simulate an external controller changing only the saved language");
+            await WaitForLabel("Working");
+            Check(Language("English").Checked && Choice("AI controller…").Enabled && Choice("Always on top").Checked,
+                "external language selection refreshes menu labels and check marks");
+            Check(UiLanguage.TrySelect(temp.FullName,"ja"),"simulate another window updating the shared language");
+            await WaitForLabel("作業中");
             await Switch("한국어");
             Check(overlay.Current.Text=="작업 중" && Language("한국어").Checked &&
                 overlay.Bounds==bounds && overlay.Artwork.Bounds==bounds && File.ReadAllText(prefs)==initial &&

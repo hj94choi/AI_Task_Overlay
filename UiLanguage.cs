@@ -45,28 +45,45 @@ internal static class UiLanguage
     {
         bool existing=File.Exists(Path.Combine(root,"preferences.json"));
         Code=existing?"ko":Valid(system)?system:"en";
-        string path=Path.Combine(root,FileName);
+        // Only seed a fresh install. A concurrent launch or explicit selection wins.
+        if(!existing && !File.Exists(Path.Combine(root,FileName)) &&
+            WritePreference(root,FileName,Code,overwrite:false))return;
+        RefreshFromDisk(root);
+    }
+
+    internal static bool RefreshFromDisk(string root)
+    {
         try
         {
-            if(!File.Exists(path))
-            {
-                // Remember a new installation's language before its first preferences save
-                // would make it look like an older, Korean-only installation.
-                if(!existing) TrySelect(root,Code);
-                return;
-            }
-            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0 || new FileInfo(path).Length>32)return;
-            string selected=File.ReadAllText(path).Trim();
-            if(Valid(selected))Code=selected;
+            var file=new FileInfo(Path.Combine(root,FileName));
+            if(!file.Exists || (file.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+            // Let another window atomically replace this snapshot while we read it.
+            using var input=file.Open(FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+            if(input.Length is <2 or >32)return false;
+            using var reader=new StreamReader(input);
+            string selected=reader.ReadToEnd().Trim();
+            if(!Valid(selected) || selected==Code)return false;
+            Code=selected;
+            return true;
         }
-        catch(Exception e) when(FileError(e)) { }
+        catch(Exception e) when(FileError(e)) {return false;}
     }
 
     // Called by the UI thread. Publish the new language only after the atomic rename succeeds.
     internal static bool TrySelect(string root,string code)
     {
-        if(!Valid(code))return false;
-        string path=Path.Combine(root,FileName);
+        if(!Valid(code) || !TryWritePreference(root,FileName,code))return false;
+        Code=code;
+        return true;
+    }
+
+    internal static bool TryWritePreference(string root,string fileName,string value)
+        =>WritePreference(root,fileName,value,overwrite:true);
+
+    private static bool WritePreference(string root,string fileName,string value,bool overwrite)
+    {
+        if(fileName is not (FileName or "appearance.txt"))return false;
+        string path=Path.Combine(root,fileName);
         string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         bool created=false;
         try
@@ -76,12 +93,11 @@ internal static class UiLanguage
             using(var output=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {
                 created=true;
-                output.Write(System.Text.Encoding.ASCII.GetBytes(code));
+                output.Write(System.Text.Encoding.UTF8.GetBytes(value));
                 output.Flush(true);
             }
-            File.Move(temporary,path,true);
+            File.Move(temporary,path,overwrite);
             created=false;
-            Code=code;
             return true;
         }
         catch(Exception e) when(FileError(e)) {return false;}
@@ -110,6 +126,7 @@ internal static class UiLanguage
             Load(root,"ko");
             Check(Code=="en");
             File.Delete(path);
+            Check(!RefreshFromDisk(root) && Code=="en" && !File.Exists(path));
             Load(root,"ja");
             Check(Code=="ko" && Face.Idle.Text=="대기 중");
             Check(TrySelect(root,"ja") && Face.Idle.Text=="待機中");
@@ -118,14 +135,23 @@ internal static class UiLanguage
             using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read))
                 Check(!TrySelect(root,"en") && Code=="ja");
             Check(File.ReadAllText(path)=="ja" && folder.GetFiles("*.tmp").Length==0);
+            Check(TryWritePreference(root,"appearance.txt","dark") && Code=="ja" &&
+                File.ReadAllText(Path.Combine(root,"appearance.txt"))=="dark");
+            Check(TryWritePreference(root,FileName,"en") && Code=="ja");
+            using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None))
+                Check(!RefreshFromDisk(root) && Code=="ja");
+            Check(RefreshFromDisk(root) && Code=="en" && !RefreshFromDisk(root));
+            File.WriteAllText(path,"ko"+new string(' ',31));
+            Check(!RefreshFromDisk(root) && Code=="en" && new FileInfo(path).Length==33);
             File.WriteAllText(path,"?");
+            Check(!RefreshFromDisk(root) && Code=="en" && File.ReadAllText(path)=="?");
             Load(root,"en");
             Check(Code=="ko");
             File.Delete(path);
             File.Delete(Path.Combine(root,"preferences.json"));
             Load(root,"ja");
             Check(Code=="ja");
-            Console.WriteLine("PASS UI language defaults, migration, reload, invalid input and failed update");
+            Console.WriteLine("PASS UI language defaults, migration, read-only sync, invalid input and failed update");
         }
         finally {Code=previous;folder.Delete(true);}
     }

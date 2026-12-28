@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -18,12 +19,18 @@ internal abstract partial class GuideFrame : Form
     private readonly ToolTip tips=new();
     private readonly Panel viewport=new(){AutoScroll=true,TabIndex=0};
     protected readonly Panel content=new();
-    private readonly Font bold;
+    private Font bold;
+    private readonly Func<string> title;
+    protected readonly PanelAppearance appearance;
+    protected PanelPalette Colors {get; private set;}
+    private string displayedLanguage;
+    private PanelTheme displayedMode;
+    private event Action? presentation;
     private readonly bool pin;
     private readonly int bodyHeight;
-    protected static readonly Color Ink=Color.FromArgb(26,36,54);
-    protected static readonly Color Accent=Color.FromArgb(32,77,162);
-    protected static readonly Color Paper=Color.FromArgb(241,245,251);
+    protected Color Ink=>Colors.Ink;
+    protected Color Accent=>Colors.Primary;
+    protected Color Paper=>Colors.Control;
     private Rectangle[] original=Array.Empty<Rectangle>();
     private bool testing, pressingMax, wasMaximized;
     private int Px(int value)=>ScalePx(value,DeviceDpi);
@@ -45,18 +52,24 @@ internal abstract partial class GuideFrame : Form
         }
     }
 
-    protected GuideFrame(string title,bool test,int height,bool pin)
+    private static Font InterfaceFont()=>new(T("Malgun Gothic","Segoe UI","Yu Gothic UI"),10f);
+    protected GuideFrame(Func<string> title,bool test,int height,bool pin,PanelAppearance? preview)
     {
         testing=test;
         bodyHeight=height;
         this.pin=pin;
-        Text="Codex Buddy   ·   "+title;
+        this.title=title;
+        appearance=preview??(test?new PanelAppearance(null,()=>false):new PanelAppearance(ProfileTransfer.Root));
+        Colors=appearance.Palette;
+        displayedMode=appearance.Mode;
+        displayedLanguage=Code;
+        Text="Codex Buddy   ·   "+title();
         ShowIcon=false;
         StartPosition=FormStartPosition.Manual;
         FormBorderStyle=FormBorderStyle.None;
         AutoScaleMode=AutoScaleMode.None;
-        Font=new Font(T("Malgun Gothic","Segoe UI","Yu Gothic UI"),10f);
-        BackColor=Color.White;
+        Font=InterfaceFont();
+        BackColor=Colors.Window;
         ForeColor=Ink;
         bold=new Font(Font,FontStyle.Bold);
         TopMost=pin && !test;
@@ -76,22 +89,36 @@ internal abstract partial class GuideFrame : Form
         Add(minimize,1,Glyph.Minimize,T("최소화","Minimize","最小化"),()=>WindowState=FormWindowState.Minimized);
         Add(maximize,2,Glyph.Maximize,T("최대화","Maximize","最大化"),ToggleMaximize);
         Add(dismiss,3,Glyph.Close,T("닫기","Close","閉じる"),Close);
-        Disposed+=(_,_)=>{tips.Dispose();bold.Dispose();};
+        Disposed+=(_,_)=>{tips.Dispose();bold.Dispose();Font.Dispose();};
     }
 
-    protected Label Line(string text,int y,int height,bool strong=false)
+    protected Label Line(Func<string> text,int y,int height,bool strong=false,bool muted=false)
     {
-        var label=new Label {Text=text,UseMnemonic=false,Font=strong?bold:Font,
+        var label=new Label {Text=text(),UseMnemonic=false,Font=strong?bold:Font,
             Bounds=new Rectangle(22,y,400,height),TextAlign=ContentAlignment.MiddleLeft};
+        presentation+=()=>{
+            label.Text=text();
+            label.Font=strong?bold:Font;
+            label.ForeColor=muted?Colors.Muted:Ink;
+        };
         content.Controls.Add(label);
         return label;
     }
-    protected Button ActionButton(string text,int x,int y,int width,int height,Action action,bool primary=false)
+    protected void StyleButton(Button button,bool primary)
     {
-        var button=new Button {Text=text,Font=bold,UseMnemonic=false,
+        button.BackColor=primary?Accent:Paper;
+        button.ForeColor=primary?Color.White:Ink;
+        button.FlatAppearance.MouseOverBackColor=primary?Colors.PrimaryHover:Colors.Hover;
+        button.FlatAppearance.MouseDownBackColor=button.FlatAppearance.MouseOverBackColor;
+    }
+
+    protected Button ActionButton(Func<string> text,int x,int y,int width,int height,Action action,bool primary=false)
+    {
+        var button=new Button {Text=text(),Font=bold,UseMnemonic=false,
             Bounds=new Rectangle(x,y,width,height),FlatStyle=FlatStyle.Flat,
             BackColor=primary?Accent:Paper,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand};
         button.FlatAppearance.BorderSize=0;
+        presentation+=()=>{button.Text=text();button.Font=bold;StyleButton(button,primary);};
         button.Click+=(_,_)=>action();
         content.Controls.Add(button);
         return button;
@@ -107,6 +134,7 @@ internal abstract partial class GuideFrame : Form
     protected void FinishLayout()
     {
         original=content.Controls.Cast<Control>().Select(c=>c.Bounds).ToArray();
+        RefreshPresentation(true);
         void Fit()
         {
             var area=Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -115,8 +143,73 @@ internal abstract partial class GuideFrame : Form
         }
         Fit();
         Load+=(_,_)=>{Fit();ArrangeFrame();};
+        if(!testing)Shown+=(_,_)=>WatchPreferences();
         Resize+=(_,_)=>ArrangeFrame();
         DpiChanged+=(_,_)=>BeginInvoke(ArrangeFrame);
+    }
+
+    private void WatchPreferences()
+    {
+        Activated+=(_,_)=>ReloadPreferences();
+        try
+        {
+            var watcher=new FileSystemWatcher(appearance.Root!,"*.txt"){
+                NotifyFilter=NotifyFilters.FileName|NotifyFilters.LastWrite,SynchronizingObject=this};
+            Disposed+=(_,_)=>watcher.Dispose();
+            void Changed(object sender,FileSystemEventArgs e)
+            {
+                if(e.Name is PanelAppearance.FileName or "language.txt")ReloadPreferences();
+            }
+            watcher.Created+=Changed;
+            watcher.Changed+=Changed;
+            watcher.Renamed+=Changed;
+            watcher.Deleted+=Changed;
+            watcher.EnableRaisingEvents=true;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException)
+        { /* Activation also reloads preferences when watching is unavailable. */ }
+        ReloadPreferences();
+    }
+
+    internal void ReloadPreferences()
+    {
+        if(IsDisposed || Disposing || appearance.Root==null)return;
+        appearance.Reload();
+        UiLanguage.RefreshFromDisk(appearance.Root);
+        RefreshPresentation();
+    }
+
+    protected abstract void FormatContent();
+    protected void RefreshPresentation(bool force=false)
+    {
+        var palette=appearance.Palette;
+        if(!force && displayedLanguage==Code && displayedMode==appearance.Mode && Colors==palette)return;
+        SuspendLayout();
+        content.SuspendLayout();
+        Font? old=null,oldBold=null;
+        if(displayedLanguage!=Code)
+        {
+            old=Font;
+            oldBold=bold;
+            Font=InterfaceFont();
+            bold=new Font(Font,FontStyle.Bold);
+        }
+        displayedLanguage=Code;
+        displayedMode=appearance.Mode;
+        Colors=palette;
+        BackColor=Colors.Window;
+        ForeColor=Ink;
+        Text="Codex Buddy   ·   "+title();
+        minimize.Describe(Glyph.Minimize,T("최소화","Minimize","最小化"),tips);
+        dismiss.Describe(Glyph.Close,T("닫기","Close","閉じる"),tips);
+        presentation?.Invoke();
+        FormatContent();
+        content.ResumeLayout();
+        ResumeLayout();
+        if(IsHandleCreated)ArrangeFrame();
+        Invalidate(true);
+        oldBold?.Dispose();
+        old?.Dispose();
     }
 
     private static Rectangle Target(int width,int index,int dpi)
@@ -164,6 +257,7 @@ internal abstract partial class GuideFrame : Form
                 continue;
             }
             int h=Px(rect.Height);
+            if(item is PreferenceRow && available<Px(344))h+=Px(26);
             if(item is Label)
             {
                 var measured=TextRenderer.MeasureText(item.Text,item.Font,new Size(Math.Max(1,available-item.Padding.Horizontal),int.MaxValue),
@@ -218,6 +312,10 @@ internal abstract partial class GuideFrame : Form
     {
         switch(m.Msg)
         {
+            case 0x1a or 0x31a: // WM_SETTINGCHANGE / WM_THEMECHANGED
+                base.WndProc(ref m);
+                if(original.Length>0 && !Disposing && appearance.Mode==PanelTheme.System)RefreshPresentation();
+                return;
             case NcCalcSize:
                 m.Result=0;
                 return;
@@ -308,15 +406,17 @@ internal abstract partial class GuideFrame : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(BackColor);
-            PaintIcon(e.Graphics,Size,DeviceDpi,glyph,Hot || (Focused && ShowFocusCues));
+            PaintIcon(e.Graphics,Size,DeviceDpi,glyph,Hot || (Focused && ShowFocusCues),BackColor.GetBrightness()<.5f);
         }
-        internal static void PaintIcon(Graphics g,Size size,int dpi,Glyph glyph,bool active)
+        internal static void PaintIcon(Graphics g,Size size,int dpi,Glyph glyph,bool active,bool dark=false)
         {
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.PixelOffsetMode=PixelOffsetMode.Half;
             g.TranslateTransform(size.Width/2f,size.Height/2f);
             g.ScaleTransform(dpi/96f,dpi/96f);
-            using var line=new Pen(active?Color.FromArgb(9,9,9):Color.FromArgb(96,96,104),1.25f){
+            var color=dark?(active?Color.White:Color.FromArgb(160,160,165)):
+                (active?Color.FromArgb(9,9,9):Color.FromArgb(96,96,104));
+            using var line=new Pen(color,1.25f){
                 StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
             const float r=9f/2-1;
             switch(glyph)

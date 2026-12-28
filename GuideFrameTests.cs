@@ -11,6 +11,17 @@ namespace Codex_Buddy;
 
 internal abstract partial class GuideFrame
 {
+    internal void InvokeSettingChange()=>SendMessageW(Handle,0x1a,0,0);
+    internal static void SendSpaceForTest(Control control)
+    {
+        SendMessageW(control.Handle,0x100,(int)Keys.Space,0);
+        SendMessageW(control.Handle,0x101,(int)Keys.Space,0);
+    }
+    internal void WatchTestPreferences()
+    {
+        Require(testing && appearance.Root!=null,"isolated preference watcher");
+        WatchPreferences();
+    }
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window,IntPtr dc,uint flags);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
@@ -48,13 +59,15 @@ internal abstract partial class GuideFrame
     {
         int Px(int units)=>ScalePx(units,dpi);
         if(!new Rectangle(Point.Empty,image.Size).Contains(b))return false;
+        bool dark=image.GetPixel(b.Left,b.Top).R<128;
         var ink=Rectangle.Empty;
         int cx=b.Left+b.Width/2,cy=b.Top+b.Height/2;
         for(int y=b.Top;y<b.Bottom;y++)
         for(int x=b.Left;x<b.Right;x++)
         {
             var color=image.GetPixel(x,y);
-            if(color.R>=246 && color.G>=246 && color.B>=246)continue;
+            if(dark ? color.R<28 && color.G<30 && color.B<35 :
+                color.R>=246 && color.G>=246 && color.B>=246)continue;
             if(Math.Abs(color.R-color.G)>12 || Math.Abs(color.G-color.B)>12)return false;
             var pixel=new Rectangle(x,y,1,1);
             ink=ink.IsEmpty?pixel:Rectangle.Union(ink,pixel);
@@ -64,7 +77,8 @@ internal abstract partial class GuideFrame
         bool Dark(int dx,int dy)
         {
             int x=cx+Px(dx),y=cy+Px(dy);
-            return new[]{image.GetPixel(x,y),image.GetPixel(x-1,y),image.GetPixel(x,y-1),image.GetPixel(x-1,y-1)}.Any(c=>c.R<215);
+            return new[]{image.GetPixel(x,y),image.GetPixel(x-1,y),image.GetPixel(x,y-1),image.GetPixel(x-1,y-1)}
+                .Any(c=>dark?c.R>57:c.R<215);
         }
         return shape switch {
             Glyph.Minimize=>ink.Height<=Px(3) && Dark(0,0),
@@ -97,12 +111,28 @@ internal abstract partial class GuideFrame
                 $"caption geometry {Bounds}, {minimize.Bounds}, {maximize.Bounds}, {dismiss.Bounds}");
         }
         Positions();
-        static int Shade(Bitmap image,Rectangle b)=>Enumerable.Range(b.Top,b.Height)
-            .Min(y=>Enumerable.Range(b.Left,b.Width).Min(x=>(int)image.GetPixel(x,y).R));
+        bool dark=Colors==PanelPalette.Dark;
+        int Shade(Bitmap image,Rectangle b)=>Enumerable.Range(b.Top,b.Height)
+            .Min(y=>Enumerable.Range(b.Left,b.Width).Min(x=>dark?255-image.GetPixel(x,y).R:(int)image.GetPixel(x,y).R));
         using(var normal=CaptureGuide())
         {
             var output=code=="ko"?path:Path.ChangeExtension(path,code+".png");
             normal.Save(output,ImageFormat.Png);
+            Require(normal.GetPixel(Px(8),Px(16)).ToArgb()==Colors.Window.ToArgb(),"window palette mismatch");
+            if(this is AiController)
+            {
+                var fields=content.Controls.OfType<BrowserChoice>().ToArray();
+                Require(fields.Length==3,"browser selector count");
+                foreach(var field in fields)
+                {
+                    var box=RectangleToClient(field.RectangleToScreen(field.ClientRectangle));
+                    // Sample all corners, including the native arrow background.
+                    foreach(int x in new[]{box.Left,box.Right-1})
+                    foreach(int y in new[]{box.Top,box.Bottom-1})
+                        Require(normal.GetPixel(x,y).ToArgb()==Colors.Control.ToArgb(),
+                            $"browser selector frame at {x},{y} on {code} expected {Colors.Control} got {normal.GetPixel(x,y)}");
+                }
+            }
             Require(Shade(normal,new Rectangle(Px(22),0,Px(80),Px(41)))<125 &&
                 Shade(normal,new Rectangle(Px(24),Px(50),Px(100),Px(32)))<125,"missing caption or instructions");
             Require(HasGlyph(normal,minimize,Glyph.Minimize),"minimize pixels");
@@ -115,12 +145,13 @@ internal abstract partial class GuideFrame
                 if(!HasGlyph(hover,maximize,Glyph.Maximize) || after>=before)
                 {
                     hover.Save(Path.ChangeExtension(output,"hover.png"),ImageFormat.Png);
-                    throw new InvalidDataException($"Guide hover must darken only the icon ({before} to {after})");
+                    throw new InvalidDataException($"Guide hover must increase icon contrast only ({before} to {after})");
                 }
             }
             SendMessageW(Handle,NcLeave,0,0);
             Require(!maximize.Hot,"pointer leave");
-            using(var g=Graphics.FromImage(normal))g.FillRectangle(Brushes.White,maximize.Bounds);
+            using(var g=Graphics.FromImage(normal))
+            using(var brush=new SolidBrush(Colors.Window))g.FillRectangle(brush,maximize.Bounds);
             Require(!HasGlyph(normal,maximize,Glyph.Maximize),"missing button escaped detection");
         }
 
@@ -163,8 +194,7 @@ internal abstract partial class GuideFrame
         ClickMax(Center());
         Require(Bounds==saved,"restore original position");
         Require(SelectNextControl(maximize,false,true,true,true) && ActiveControl==minimize,"reverse tab");
-        SendMessageW(minimize.Handle,0x100,(int)Keys.Space,0);
-        SendMessageW(minimize.Handle,0x101,(int)Keys.Space,0);
+        SendSpaceForTest(minimize);
         Require(IsIconic(Handle),"minimize");
         SendMessageW(Handle,0x112,0xf120,0); // WM_SYSCOMMAND, SC_RESTORE
         Require(!IsIconic(Handle) && Bounds==saved,"restore minimized window");
@@ -185,6 +215,8 @@ internal abstract partial class GuideFrame
                 try
                 {
                     if(!SetThreadDesktop(desktop))throw new System.ComponentModel.Win32Exception();
+                    // A hidden modal error dialog would otherwise stall the build.
+                    Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException,true);
                     CheckCaptions(path);
                 }
                 catch(Exception ex){failure=ex;}
@@ -220,12 +252,19 @@ internal abstract partial class GuideFrame
                 close.Top==ScalePx(7,dpi) && close.Left>Target(width,1,dpi).Right &&
                 Target(width,1,dpi).Left>Target(width,2,dpi).Right,"DPI placement");
         }
+        UiLanguage.Preview("ko",AiController.TestPreferences);
         foreach(string code in new[]{"ko","en","ja"})UiLanguage.Preview(code,()=>{
-            using var guide=new BrowserGuide(true);
-            guide.CheckFrame(code,path);
-            Console.WriteLine($"PASS complete guide HWND {code} at {guide.DeviceDpi} dpi, caption pixels, hit tests, keyboard and window commands");
-            AiController.Test(controller=>controller.CheckFrame(code,Path.ChangeExtension(path,"controller.png")));
-            Console.WriteLine($"PASS complete controller HWND {code}, launch routing, saved settings and caption tests");
+            foreach(var mode in new[]{PanelTheme.White,PanelTheme.Dark})
+            {
+                var preview=new PanelAppearance(null,()=>false);
+                preview.Select(mode);
+                var suffix=mode==PanelTheme.Dark?"dark.png":"png";
+                using var guide=new BrowserGuide(true,preview);
+                guide.CheckFrame(code,Path.ChangeExtension(path,suffix));
+                Console.WriteLine($"PASS complete guide HWND {code} {mode} at {guide.DeviceDpi} dpi, caption pixels, hit tests, keyboard and window commands");
+                AiController.Test(controller=>controller.CheckFrame(code,Path.ChangeExtension(path,"controller."+suffix)),preview);
+                Console.WriteLine($"PASS complete controller HWND {code} {mode}, launch routing, saved settings and caption tests");
+            }
         });
     }
 }
