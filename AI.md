@@ -1,6 +1,6 @@
 # AI 연결 가이드
 
-Codex Buddy 0.10.1은 Windows x64의 같은 사용자 계정과 로그인 세션에서 동작합니다. 기본 로봇으로 바로 시작할 수 있습니다. 캐릭터가 보이지 않으면 공유용 ZIP을 푼 폴더에서 `Open_Codex_Buddy.cmd`를 실행하세요.
+Codex Buddy 0.10.2은 Windows x64의 같은 사용자 계정과 로그인 세션에서 동작합니다. 기본 로봇으로 바로 시작할 수 있습니다. 캐릭터가 보이지 않으면 공유용 ZIP을 푼 폴더에서 `Open_Codex_Buddy.cmd`를 실행하세요.
 
 ## ChatGPT · Gemini · Claude 웹 채팅
 

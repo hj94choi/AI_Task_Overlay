@@ -44,7 +44,7 @@ function run(){
 }
 
 test('only top-level pages on the three exact HTTPS hosts',()=>{
-  assert.equal(manifest.version,'0.10.1');
+  assert.equal(manifest.version,'0.10.2');
   const id=crypto.createHash('sha256').update(Buffer.from(manifest.key,'base64')).digest('hex')
     .slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
   assert.equal(id,'gdgbjnlanjoaakemigmlkjdilcmnepjj');
@@ -195,6 +195,35 @@ test('popup shows setup path or unitless count and manual refresh advice in each
     assert.match(fields.hint.textContent,/12\n/);
     assert.ok(fields.hint.textContent.includes(refresh));
   }
+});
+
+test('popup shares desktop text roles, button geometry and neutral theme colors',()=>{
+  assert.match(html,/<link rel="stylesheet" href="status\.css">/);
+  const css=fs.readFileSync(path.join(browser,'status.css'),'utf8');
+  // Source guard for the flat popup stylesheet. Verify the rendered result in both browsers.
+  function expectStyle(selector,expected){
+    const actual={};
+    for(const [,names,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+      if(!names.split(',').some(name=>name.trim()===selector))continue;
+      for(const [,key,value] of body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g))actual[key]=value.trim();
+    }
+    for(const [key,value] of Object.entries(expected))
+      assert.equal(actual[key],value,`${selector} should use ${key}: ${value}`);
+    if(expected.font)for(const prop of ['font-size','font-family','font-weight'])
+      assert.equal(actual[prop],undefined,`${selector} should not override ${prop} independently`);
+  }
+  expectStyle(':root',{'--page':'#f5f5f6','--ink':'#242428','--surface':'#ffffff','--line':'#d0d0d4',
+    '--active':'#090909','--muted':'#606068',font:'12px/1.5 system-ui, sans-serif'});
+  expectStyle(':root[data-theme="dark"]',{'--page':'#18191b','--ink':'#eeeeee','--surface':'#292b2f',
+    '--line':'#393b40','--active':'#ffffff','--muted':'#a0a0a5'});
+  expectStyle('body',{font:'inherit'});
+  for(const control of ['a','select','button']){
+    expectStyle(control,{font:'inherit',border:'1px solid var(--line)','border-radius':'6px',
+      padding:'5px','min-height':'28px',background:'var(--surface)'});
+  }
+  expectStyle('a[data-recent="true"]',{background:'var(--active)',color:'var(--page)','font-weight':'600'});
+  expectStyle('h1',{'font-size':'15px','font-weight':'600'});
+  expectStyle('p',{'font-size':'11px',color:'var(--muted)'});
 });
 
 test('controller has three fixed new-tab links, no forms or credential fields',()=>{

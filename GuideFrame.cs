@@ -19,7 +19,7 @@ internal abstract partial class GuideFrame : Form
     private readonly ToolTip tips=new();
     private readonly Panel viewport=new(){AutoScroll=true,TabIndex=0};
     protected readonly Panel content=new();
-    private Font bold;
+    private readonly PanelFonts fonts=new();
     private readonly Func<string> title;
     protected readonly PanelAppearance appearance;
     protected PanelPalette Colors {get; private set;}
@@ -30,7 +30,6 @@ internal abstract partial class GuideFrame : Form
     private readonly int bodyHeight;
     protected Color Ink=>Colors.Ink;
     protected Color Accent=>Colors.Primary;
-    protected Color Paper=>Colors.Control;
     private Rectangle[] original=Array.Empty<Rectangle>();
     private bool testing, pressingMax, wasMaximized;
     private int Px(int value)=>ScalePx(value,DeviceDpi);
@@ -52,7 +51,6 @@ internal abstract partial class GuideFrame : Form
         }
     }
 
-    private static Font InterfaceFont()=>new(T("Malgun Gothic","Segoe UI","Yu Gothic UI"),10f);
     protected GuideFrame(Func<string> title,bool test,int height,bool pin,PanelAppearance? preview)
     {
         testing=test;
@@ -68,10 +66,9 @@ internal abstract partial class GuideFrame : Form
         StartPosition=FormStartPosition.Manual;
         FormBorderStyle=FormBorderStyle.None;
         AutoScaleMode=AutoScaleMode.None;
-        Font=InterfaceFont();
+        Font=fonts.Body;
         BackColor=Colors.Window;
         ForeColor=Ink;
-        bold=new Font(Font,FontStyle.Bold);
         TopMost=pin && !test;
         KeyPreview=true;
         KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Close();};
@@ -89,36 +86,26 @@ internal abstract partial class GuideFrame : Form
         Add(minimize,1,Glyph.Minimize,T("최소화","Minimize","最小化"),()=>WindowState=FormWindowState.Minimized);
         Add(maximize,2,Glyph.Maximize,T("최대화","Maximize","最大化"),ToggleMaximize);
         Add(dismiss,3,Glyph.Close,T("닫기","Close","閉じる"),Close);
-        Disposed+=(_,_)=>{tips.Dispose();bold.Dispose();Font.Dispose();};
+        Disposed+=(_,_)=>{tips.Dispose();fonts.Dispose();};
     }
 
-    protected Label Line(Func<string> text,int y,int height,bool strong=false,bool muted=false)
+    protected Label Line(Func<string> text,int y,int height,bool strong=false,bool muted=false,bool heading=false)
     {
-        var label=new Label {Text=text(),UseMnemonic=false,Font=strong?bold:Font,
+        var label=new Label {Text=text(),UseMnemonic=false,Font=heading?fonts.Heading:strong?fonts.Emphasis:muted?fonts.Small:fonts.Body,
             Bounds=new Rectangle(22,y,400,height),TextAlign=ContentAlignment.MiddleLeft};
         presentation+=()=>{
             label.Text=text();
-            label.Font=strong?bold:Font;
             label.ForeColor=muted?Colors.Muted:Ink;
         };
         content.Controls.Add(label);
         return label;
     }
-    protected void StyleButton(Button button,bool primary)
-    {
-        button.BackColor=primary?Accent:Paper;
-        button.ForeColor=primary?Color.White:Ink;
-        button.FlatAppearance.MouseOverBackColor=primary?Colors.PrimaryHover:Colors.Hover;
-        button.FlatAppearance.MouseDownBackColor=button.FlatAppearance.MouseOverBackColor;
-    }
+    protected void StyleButton(Button button,bool primary)=>((PanelAction)button).Apply(Colors,primary,fonts);
 
-    protected Button ActionButton(Func<string> text,int x,int y,int width,int height,Action action,bool primary=false)
+    protected Button ActionButton(Func<string> text,int x,int y,int width,Action action,bool primary=false)
     {
-        var button=new Button {Text=text(),Font=bold,UseMnemonic=false,
-            Bounds=new Rectangle(x,y,width,height),FlatStyle=FlatStyle.Flat,
-            BackColor=primary?Accent:Paper,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand};
-        button.FlatAppearance.BorderSize=0;
-        presentation+=()=>{button.Text=text();button.Font=bold;StyleButton(button,primary);};
+        var button=new PanelAction {Text=text(),Bounds=new Rectangle(x,y,width,30)};
+        presentation+=()=>{button.Text=text();StyleButton(button,primary);};
         button.Click+=(_,_)=>action();
         content.Controls.Add(button);
         return button;
@@ -186,14 +173,6 @@ internal abstract partial class GuideFrame : Form
         if(!force && displayedLanguage==Code && displayedMode==appearance.Mode && Colors==palette)return;
         SuspendLayout();
         content.SuspendLayout();
-        Font? old=null,oldBold=null;
-        if(displayedLanguage!=Code)
-        {
-            old=Font;
-            oldBold=bold;
-            Font=InterfaceFont();
-            bold=new Font(Font,FontStyle.Bold);
-        }
         displayedLanguage=Code;
         displayedMode=appearance.Mode;
         Colors=palette;
@@ -208,8 +187,6 @@ internal abstract partial class GuideFrame : Form
         ResumeLayout();
         if(IsHandleCreated)ArrangeFrame();
         Invalidate(true);
-        oldBold?.Dispose();
-        old?.Dispose();
     }
 
     private static Rectangle Target(int width,int index,int dpi)

@@ -23,8 +23,8 @@ internal sealed class BrowserGuide : GuideFrame
     private Func<string>? notice;
     protected override void FormatContent()
     {
-        status.BackColor=Paper;
-        status.ForeColor=connected?Colors.Good:Colors.Highlight;
+        status.BackColor=Colors.Window;
+        status.ForeColor=connected?Colors.Good:Colors.Primary;
         if(notice!=null)status.Text=notice();
     }
 
@@ -100,21 +100,21 @@ internal sealed class BrowserGuide : GuideFrame
             "拡張機能の接続を確認しました。作業終了後に既存のチャットを再読み込みしてください。"),true);
     }
 
-    internal BrowserGuide(bool test=false,PanelAppearance? preview=null):base(()=>Title,test,566,true,preview)
+    internal BrowserGuide(bool test=false,PanelAppearance? preview=null):base(()=>Title,test,468,true,preview)
     {
-        Line(()=>T("1   관리 주소를 복사해 새 탭에 붙여 넣기","1   Copy the address and paste it into a new tab","1   管理 URL をコピーして新しいタブに貼り付ける"),10,34,true);
-        ActionButton(()=>T("Chrome 주소 복사","Copy Chrome URL","Chrome の URL をコピー"),22,48,194,40,()=>CopyAddress(false));
-        ActionButton(()=>T("Edge 주소 복사","Copy Edge URL","Edge の URL をコピー"),228,48,194,40,()=>CopyAddress(true));
+        Line(()=>T("1   관리 주소를 복사해 새 탭에 붙여 넣기","1   Copy the address and paste it into a new tab","1   管理 URL をコピーして新しいタブに貼り付ける"),8,28,heading:true);
+        ActionButton(()=>T("Chrome 주소 복사","Copy Chrome URL","Chrome の URL をコピー"),22,44,196,()=>CopyAddress(false));
+        ActionButton(()=>T("Edge 주소 복사","Copy Edge URL","Edge の URL をコピー"),226,44,196,()=>CopyAddress(true));
         Line(()=>T("브라우저에서   Ctrl+T   →   Ctrl+V   →   Enter","In your browser    Ctrl+T   →   Ctrl+V   →   Enter",
-            "ブラウザーで   Ctrl+T   →   Ctrl+V   →   Enter"),90,30,muted:true);
+            "ブラウザーで   Ctrl+T   →   Ctrl+V   →   Enter"),78,24,muted:true);
         Line(()=>T("2   확장 관리 화면에서 개발자 모드 켜기",
             "2   Turn on Developer mode on the extensions page",
-            "2   拡張機能の画面で開発者モードをオンにする"),122,44,true);
+            "2   拡張機能の画面で開発者モードをオンにする"),108,40,heading:true);
         Line(()=>T("3   아래 폴더를 확장 관리 화면으로 끌어 놓기",
             "3   Drag this folder onto the extensions page",
-            "3   下のフォルダーを拡張機能の画面にドラッグ"),166,43,true);
+            "3   下のフォルダーを拡張機能の画面にドラッグ"),152,28,heading:true);
         drag=ActionButton(()=>T("↗   Codex Buddy 확장 폴더","↗   Codex Buddy extension folder",
-            "↗   Codex Buddy 拡張機能フォルダー"),22,212,400,48,()=>GiveFolder(true),true);
+            "↗   Codex Buddy 拡張機能フォルダー"),22,190,400,()=>GiveFolder(true),true);
         drag.MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left)origin=e.Location;};
         drag.MouseMove+=(_,e)=>{
             if(origin is not Point from || e.Button!=MouseButtons.Left ||
@@ -126,20 +126,20 @@ internal sealed class BrowserGuide : GuideFrame
         drag.MouseUp+=(_,_)=>origin=null;
         Line(()=>T("끌어 놓기가 안 되면 경로를 복사하고 ‘압축해제된 확장 프로그램 로드’에서 붙여 넣으세요.",
             "If dragging is unavailable, copy the path, choose Load unpacked and paste it in the folder picker.",
-            "ドラッグできない場合はパスをコピーし、「パッケージ化されていない拡張機能を読み込む」で貼り付けます。"),264,68);
-        ActionButton(()=>T("경로 복사","Copy path","パスをコピー"),22,334,150,34,()=>GiveFolder(true));
-        ActionButton(()=>T("폴더 열기","Open folder","フォルダーを開く"),182,334,155,34,()=>{
+            "ドラッグできない場合はパスをコピーし、「パッケージ化されていない拡張機能を読み込む」で貼り付けます。"),226,50);
+        ActionButton(()=>T("경로 복사","Copy path","パスをコピー"),22,284,196,()=>GiveFolder(true));
+        ActionButton(()=>T("폴더 열기","Open folder","フォルダーを開く"),226,284,196,()=>{
             try {CheckFiles();Process.Start(new ProcessStartInfo(BrowserLink.ExtensionFolder){UseShellExecute=true});}
             catch(Exception e){MessageBox.Show(this,e.Message,Title);}
         });
         Line(()=>T("이미 설치했다면 확장 프로그램에서 ‘다시 확인’을 누르세요.",
             "Already installed? Open the extension and click Check again.",
-            "インストール済みの場合は、拡張機能で「再確認」を押してください。"),374,49);
+            "インストール済みの場合は、拡張機能で「再確認」を押してください。"),322,42);
         status=Line(()=>T("PC 준비 완료 · 브라우저 연결 대기 중","Desktop ready · Waiting for the extension",
-            "PC の準備完了 · 拡張機能の接続待ち"),430,68,true);
+            "PC の準備完了 · 拡張機能の接続待ち"),368,46,true);
         status.Padding=new Padding(10,0,10,0);
         status.AccessibleRole=AccessibleRole.StatusBar;
-        ActionButton(()=>AiController.MenuTitle,22,506,400,40,()=>{
+        ActionButton(()=>AiController.MenuTitle,22,424,400,()=>{
             if(AiController.Open(this))WindowState=FormWindowState.Minimized;
         });
         FinishLayout();

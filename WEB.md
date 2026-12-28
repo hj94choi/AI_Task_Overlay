@@ -1,6 +1,6 @@
 # 웹 채팅 연결 · Web setup · ウェブチャットの設定
 
-**Codex Buddy 0.10.1** · **Extension 0.10.1** · Windows x64 · [한국어](#한국어) · [English](#english) · [日本語](#日本語)
+**Codex Buddy 0.10.2** · **Extension 0.10.2** · Windows x64 · [한국어](#한국어) · [English](#english) · [日本語](#日本語)
 
 ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
@@ -41,8 +41,8 @@ ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
 ### 업데이트와 연결 확인
 
-- **확장 0.6.0, 0.9.0 또는 0.10.0**을 사용 중이면 앱 0.10.1에서 **확장 프로그램 설치…**를 다시 엽니다. 원본 그대로인 확장은 같은 폴더에서 0.10.1로 갱신됩니다. 수정한 파일이나 모르는 파일이 있으면 덮어쓰지 않습니다. 갱신이 멈추면 기존 폴더를 백업하고 충돌 원인을 확인하세요.
-- 응답이 끝나고 초안을 저장한 뒤 확장 관리 화면에서 Codex Buddy의 **새로고침** 버튼을 한 번 누르거나 브라우저를 다시 시작하세요. 버전이 0.10.1인지 확인하고 확장 팝업에서 **다시 확인**을 누릅니다. 이전부터 열려 있던 채팅 탭도 새로고침합니다.
+- **확장 0.6.0, 0.9.0, 0.10.0 또는 0.10.1**을 사용 중이면 앱 0.10.2에서 **확장 프로그램 설치…**를 다시 엽니다. 원본 그대로인 확장은 같은 폴더에서 0.10.2로 갱신됩니다. 수정한 파일이나 모르는 파일이 있으면 덮어쓰지 않습니다. 갱신이 멈추면 기존 폴더를 백업하고 충돌 원인을 확인하세요.
+- 응답이 끝나고 초안을 저장한 뒤 확장 관리 화면에서 Codex Buddy의 **새로고침** 버튼을 한 번 누르거나 브라우저를 다시 시작하세요. 버전이 0.10.2인지 확인하고 확장 팝업에서 **다시 확인**을 누릅니다. 이전부터 열려 있던 채팅 탭도 새로고침합니다.
 - 안내 창의 **PC 준비 완료 · 브라우저 연결 대기 중**은 앱 쪽 준비를 뜻합니다. 안내 창에 **확장 연결 확인됨**이 뜨면 확장과 앱이 통신한 것입니다. 설치·업데이트 직후 자동으로 연결을 확인합니다. **앱 연결 필요**가 표시되면 설치 안내를 다시 열고 해당 브라우저의 확장 팝업에서 **다시 확인**을 누르세요. 두 브라우저를 모두 쓸 때는 각각 확인하세요.
 - 연결됐지만 작업이 표시되지 않으면 해당 사이트에서 확장 실행이 허용됐는지 확인하세요. 절전 상태의 탭이나 사이트 변경으로 감지가 늦거나 누락될 수 있습니다. 회사나 학교에서 개발자 모드나 로컬 연결을 제한하는 경우에는 조직 정책을 따르세요.
 
@@ -97,8 +97,8 @@ Drag the guide’s title bar or resize it from the edges to put it beside your b
 
 ### Update or check the connection
 
-- If you use **extension 0.6.0, 0.9.0 or 0.10.0**, open **Set up extension…** in Buddy 0.10.1. Buddy updates an unmodified extension in place to 0.10.1. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
-- Wait for replies to finish and save your drafts. Click **Reload** once on the Codex Buddy card on the extensions page or restart your browser. Check that the version reads 0.10.1, select **Check again** in the popup and refresh existing chat tabs.
+- If you use **extension 0.6.0, 0.9.0, 0.10.0 or 0.10.1**, open **Set up extension…** in Buddy 0.10.2. Buddy updates an unmodified extension in place to 0.10.2. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
+- Wait for replies to finish and save your drafts. Click **Reload** once on the Codex Buddy card on the extensions page or restart your browser. Check that the version reads 0.10.2, select **Check again** in the popup and refresh existing chat tabs.
 - In the guide, **Desktop ready · Waiting for the extension** means the app is ready. **Extension connected** confirms that an extension reached the app. The extension checks automatically on installation or update. If it says **Connect the desktop app**, reopen the setup guide and click **Check again** in the extension popup. Check each browser separately.
 - If replies don’t appear, check the extension’s site access. Sleeping tabs and site changes can delay or prevent detection. Follow your organization’s policies if Developer mode or local connections are restricted.
 
@@ -153,8 +153,8 @@ The browser may ask for permission to read and change data on the three sites. T
 
 ### 更新と接続確認
 
-- **拡張機能 0.6.0、0.9.0、0.10.0 のいずれか** を使っている場合は、アプリ 0.10.1 で **拡張機能を設定…** をもう一度開きます。変更されていない拡張機能は同じフォルダーで 0.10.1 に更新されます。変更されたファイルや不明なファイルは上書きされません。更新が止まった場合はフォルダーをバックアップして内容を確認してください。
-- 応答が終わり下書きを保存したら、拡張機能の管理画面で Codex Buddy の **再読み込み** を一度押すか、ブラウザーを再起動します。バージョンが 0.10.1 であることを確認し、ポップアップで **再確認** を押して、以前から開いていたチャットも再読み込みしてください。
+- **拡張機能 0.6.0、0.9.0、0.10.0、0.10.1 のいずれか** を使っている場合は、アプリ 0.10.2 で **拡張機能を設定…** をもう一度開きます。変更されていない拡張機能は同じフォルダーで 0.10.2 に更新されます。変更されたファイルや不明なファイルは上書きされません。更新が止まった場合はフォルダーをバックアップして内容を確認してください。
+- 応答が終わり下書きを保存したら、拡張機能の管理画面で Codex Buddy の **再読み込み** を一度押すか、ブラウザーを再起動します。バージョンが 0.10.2 であることを確認し、ポップアップで **再確認** を押して、以前から開いていたチャットも再読み込みしてください。
 - ガイドの **PC の準備完了 · 拡張機能の接続待ち** はアプリ側の準備ができたことを示します。**拡張機能の接続を確認しました** と表示されると、拡張機能とアプリの通信が確認できています。インストールや更新の直後に自動で接続を確認します。**アプリへの接続が必要です** と表示されたら、設定ガイドを開き直し、拡張機能のポップアップで **再確認** を押します。ブラウザーごとに確認してください。
 - 接続後も応答状況が表示されない場合は、対象サイトへのアクセスが許可されているか確認してください。タブのスリープやサイトの変更により、検出が遅れたり通知が届かなかったりすることがあります。開発者モードやローカル接続が制限されている場合は、組織のポリシーに従ってください。
 

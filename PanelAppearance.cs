@@ -8,14 +8,14 @@ namespace Codex_Buddy;
 
 internal enum PanelTheme { System, Dark, White }
 
-internal sealed record PanelPalette(Color Window,Color Ink,Color Muted,Color Control,Color Hover,
-    Color Primary,Color PrimaryHover,Color Highlight,Color Good,Color Error,Color Selected)
+internal sealed record PanelPalette(Color Window,Color Ink,Color Muted,Color Control,Color Line,
+    Color Primary,Color Disabled,Color Good,Color Error)
 {
     private static Color C(int rgb)=>Color.FromArgb(unchecked((int)0xff000000)|rgb);
-    internal static readonly PanelPalette Light=new(Color.White,C(0x1a2436),C(0x596375),C(0xf1f5fb),C(0xe5edf9),
-        C(0x204da2),C(0x173f8c),C(0x204da2),C(0x0b6943),C(0x9e2a1e),C(0xe1ecff));
-    internal static readonly PanelPalette Dark=new(C(0x111318),C(0xe5e7ef),C(0xaeb6c8),C(0x242833),C(0x343a49),
-        C(0x555fc0),C(0x626ccc),C(0xb6bdff),C(0x80dfaf),C(0xff998f),C(0x333959));
+    internal static readonly PanelPalette Light=new(C(0xf5f5f6),C(0x242428),C(0x606068),Color.White,C(0xd0d0d4),
+        C(0x090909),C(0x73737a),C(0x0b6943),C(0x9e2a1e));
+    internal static readonly PanelPalette Dark=new(C(0x18191b),C(0xeeeeee),C(0xa0a0a5),C(0x292b2f),C(0x393b40),
+        Color.White,C(0x85858a),C(0x80dfaf),C(0xff998f));
 }
 
 // Keep the user's mode, not the OS color at the instant of selection.

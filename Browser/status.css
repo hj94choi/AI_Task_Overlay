@@ -1,48 +1,50 @@
 :root {
   color-scheme: light;
-  --page: #f5f7fb; --panel: #fff; --ink: #1e253b; --muted: #505d73;
-  --link: #f2f5fa; --control: #e7ecf5; --hover: #dde5f2;
-  --recent: #26304d; --recent-hover: #35456f; --recent-ink: #fff;
-  --online: #008970; --offline: #c57415;
-  font: 14px/1.55 system-ui, sans-serif; color: var(--ink); background: var(--page);
+  --page: #f5f5f6; --ink: #242428; --muted: #606068; --active: #090909;
+  --surface: #ffffff; --line: #d0d0d4; --disabled: #73737a;
+  --online: #008970; --offline: #ab5c00;
+  font: 12px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--page);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #12151d; --panel: #1d2330; --ink: #f1f4fa; --muted: #bbc5d9;
-  --link: #282f40; --control: #333d51; --hover: #414d66;
-  --recent: #b7cbff; --recent-hover: #d2dfff; --recent-ink: #162449;
+  --page: #18191b; --ink: #eeeeee; --muted: #a0a0a5; --active: #ffffff;
+  --surface: #292b2f; --line: #393b40; --disabled: #85858a;
   --online: #5ed7b6; --offline: #ffb66b;
 }
 * { box-sizing: border-box; }
-body { margin: 0; width: 356px; max-width: 100%; padding: 14px 16px; }
+body { margin: 0; width: 356px; max-width: 100%; padding: 16px; font: inherit; }
 header, .preferences, .row, a { display: flex; align-items: center; gap: 8px; }
 header, .preferences, .row { flex-wrap: wrap; }
-header { margin-bottom: 10px; }
-.preferences { margin-left: auto; gap: 6px; }
-strong { font-size: 16px; letter-spacing: -.025em; }
-button, select { font: inherit; border: 0; border-radius: 8px; cursor: pointer; color: inherit; background: var(--control); }
-button:hover, select:hover { background: var(--hover); }
-select { padding: 5px 6px; }
-main { padding: 15px; background: var(--panel); border-radius: 16px; }
-h1, h2 { margin: 0; font-weight: 650; }
-h1 { font-size: 18px; }
-h2 { font-size: 14px; }
-p, footer { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+header { margin-bottom: 16px; }
+.preferences { margin-left: auto; flex-wrap: wrap; }
+strong, h1, h2 { margin: 0; font-size: 12px; font-weight: 600; }
+h1 { font-size: 15px; }
+p, footer { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 p { margin: 4px 0 0; }
-nav { display: grid; gap: 5px; margin: 12px 0 14px; }
-a { padding: 9px 12px; border-radius: 9px; color: inherit; text-decoration: none; font-size: 15px; font-weight: 600; background: var(--link); }
-a:hover { background: var(--control); }
-a[data-recent="true"] { background: var(--recent); color: var(--recent-ink); }
-a[data-recent="true"]:hover { background: var(--recent-hover); }
-@media (forced-colors: none) {
-  a:focus-visible, button:focus-visible { outline: none; text-decoration: underline 2px; text-underline-offset: 3px; }
+nav { display: grid; gap: 8px; margin: 12px 0 16px; }
+a, button, select {
+  font: inherit; padding: 5px; min-height: 28px;
+  color: inherit; background: var(--surface); cursor: pointer;
+  border: 1px solid var(--line); border-radius: 6px;
 }
-a small { margin-left: auto; font-weight: 500; }
+a { text-decoration: none; }
+a[data-recent="true"] {
+  color: var(--page); background: var(--active); border-color: var(--active); font-weight: 600;
+}
+a small { margin-left: auto; font-size: 11px; font-weight: 400; }
 a span { font-weight: 400; }
-#lamp { width: 9px; height: 9px; background: #8997ad; border-radius: 50%; }
+button { margin-left: auto; }
+button:disabled { color: var(--disabled); cursor: default; }
+:is(a, button:enabled, select):is(:hover, :focus-visible) { border-color: var(--muted); }
+a[data-recent="true"]:is(:hover, :focus-visible) { border: 2px solid var(--muted); padding: 4px; }
+@media (forced-colors: none) {
+  a:focus-visible, button:focus-visible {
+    outline: none; text-decoration: underline 2px; text-underline-offset: 3px;
+  }
+  select:focus-visible { outline: 2px solid var(--muted); outline-offset: 1px; }
+}
+#lamp { width: 9px; height: 9px; background: var(--muted); border-radius: 50%; }
 [data-ok="true"] #lamp { background: var(--online); }
 [data-ok="false"] #lamp { background: var(--offline); }
-button { margin-left: auto; padding: 5px 9px; font-size: 13px; font-weight: 600; }
-button:disabled { opacity: .62; }
 #hint { white-space: pre-line; }
-footer { padding: 10px 5px 0; text-align: center; }
+footer { margin-top: 12px; text-align: center; }

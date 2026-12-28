@@ -59,15 +59,15 @@ internal abstract partial class GuideFrame
     {
         int Px(int units)=>ScalePx(units,dpi);
         if(!new Rectangle(Point.Empty,image.Size).Contains(b))return false;
-        bool dark=image.GetPixel(b.Left,b.Top).R<128;
+        var background=image.GetPixel(b.Left,b.Top);
+        bool dark=background.R<128;
         var ink=Rectangle.Empty;
         int cx=b.Left+b.Width/2,cy=b.Top+b.Height/2;
         for(int y=b.Top;y<b.Bottom;y++)
         for(int x=b.Left;x<b.Right;x++)
         {
             var color=image.GetPixel(x,y);
-            if(dark ? color.R<28 && color.G<30 && color.B<35 :
-                color.R>=246 && color.G>=246 && color.B>=246)continue;
+            if(dark ? color.R<=background.R+3 : color.R>=background.R-3)continue;
             if(Math.Abs(color.R-color.G)>12 || Math.Abs(color.G-color.B)>12)return false;
             var pixel=new Rectangle(x,y,1,1);
             ink=ink.IsEmpty?pixel:Rectangle.Union(ink,pixel);
@@ -119,20 +119,7 @@ internal abstract partial class GuideFrame
             var output=code=="ko"?path:Path.ChangeExtension(path,code+".png");
             normal.Save(output,ImageFormat.Png);
             Require(normal.GetPixel(Px(8),Px(16)).ToArgb()==Colors.Window.ToArgb(),"window palette mismatch");
-            if(this is AiController)
-            {
-                var fields=content.Controls.OfType<BrowserChoice>().ToArray();
-                Require(fields.Length==3,"browser selector count");
-                foreach(var field in fields)
-                {
-                    var box=RectangleToClient(field.RectangleToScreen(field.ClientRectangle));
-                    // Sample all corners, including the native arrow background.
-                    foreach(int x in new[]{box.Left,box.Right-1})
-                    foreach(int y in new[]{box.Top,box.Bottom-1})
-                        Require(normal.GetPixel(x,y).ToArgb()==Colors.Control.ToArgb(),
-                            $"browser selector frame at {x},{y} on {code} expected {Colors.Control} got {normal.GetPixel(x,y)}");
-                }
-            }
+            CheckPanelDesign(normal,code);
             Require(Shade(normal,new Rectangle(Px(22),0,Px(80),Px(41)))<125 &&
                 Shade(normal,new Rectangle(Px(24),Px(50),Px(100),Px(32)))<125,"missing caption or instructions");
             Require(HasGlyph(normal,minimize,Glyph.Minimize),"minimize pixels");
@@ -252,6 +239,7 @@ internal abstract partial class GuideFrame
                 close.Top==ScalePx(7,dpi) && close.Left>Target(width,1,dpi).Right &&
                 Target(width,1,dpi).Left>Target(width,2,dpi).Right,"DPI placement");
         }
+        CheckPanelScaling();
         UiLanguage.Preview("ko",AiController.TestPreferences);
         foreach(string code in new[]{"ko","en","ja"})UiLanguage.Preview(code,()=>{
             foreach(var mode in new[]{PanelTheme.White,PanelTheme.Dark})

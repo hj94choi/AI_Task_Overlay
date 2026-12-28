@@ -24,13 +24,13 @@ internal sealed partial class AiController : GuideFrame
     private readonly Dictionary<AiSite,Button> actions=new();
     private readonly Button openGroup;
     private readonly Label status;
-    private readonly PreferenceRow theme=new(8),language=new(48);
+    private readonly PreferenceRow theme=new(8),language=new(44);
     private static readonly string[] Languages={"ko","en","ja"};
     private bool refreshing;
     private static string OpenText=>T("로그인 / 열기","Sign in / Open","ログイン / 開く");
 
     private AiController(ControllerSettings settings,Action<AiSite,SiteBrowser> launch,bool test,PanelAppearance? preview=null)
-        :base(()=>Title,test,580,false,preview)
+        :base(()=>Title,test,478,false,preview)
     {
         this.settings=settings;
         this.launch=launch;
@@ -39,37 +39,37 @@ internal sealed partial class AiController : GuideFrame
         theme.SelectedOption+=i=>ChangePreference(appearance.Select((PanelTheme)i));
         language.SelectedOption+=i=>ChangePreference(appearance.Root!=null &&
             UiLanguage.TrySelect(appearance.Root,Languages[i]));
-        Line(()=>T("구독 계정으로 사용하기","Use your subscription","契約中のアカウントを使う"),100,34,true);
+        Line(()=>T("구독 계정으로 사용하기","Use your subscription","契約中のアカウントを使う"),90,24,heading:true);
         Line(()=>T("평소 쓰는 브라우저를 선택하고 공식 사이트에서 로그인하세요. 이미 로그인했다면 바로 사용할 수 있습니다.",
             "Choose your usual browser and sign in on the official site. If signed in, you can start right away.",
-            "いつものブラウザーを選び、公式サイトでログインしてください。ログイン済みならそのまま使えます。"),136,52,muted:true);
-        int y=198;
+            "いつものブラウザーを選び、公式サイトでログインしてください。ログイン済みならそのまま使えます。"),116,38,muted:true);
+        int y=166;
         foreach(var site in Sites)
         {
-            Line(()=>site.ToString(),y,23,true).Width=148;
-            var host=Line(()=>new Uri(ControllerSettings.Url(site)).Host,y+23,24,muted:true);
+            Line(()=>site.ToString(),y,19,true).Width=148;
+            var host=Line(()=>new Uri(ControllerSettings.Url(site)).Host,y+19,18,muted:true);
             host.Width=148;
-            var choice=new BrowserChoice {Bounds=new Rectangle(172,y+7,115,32)};
+            var choice=new BrowserChoice {Bounds=new Rectangle(172,y+4,115,30)};
             choice.Items.AddRange(new object[]{"","Chrome","Edge"});
             browsers.Add(site,choice);
             content.Controls.Add(choice);
-            var button=ActionButton(()=>OpenText,296,y+3,126,40,()=>OpenOne(site));
+            var button=ActionButton(()=>OpenText,296,y+4,126,()=>OpenOne(site));
             actions.Add(site,button);
-            y+=62;
+            y+=50;
         }
-        Line(()=>T("함께 열 사이트","Open together","まとめて開くサイト"),392,30,true);
+        Line(()=>T("함께 열 사이트","Open together","まとめて開くサイト"),326,24,heading:true);
         int x=22;
         foreach(var site in Sites)
         {
-            var item=new SiteCheck {Text=site.ToString(),Bounds=new Rectangle(x,425,128,32)};
+            var item=new SiteCheck {Text=site.ToString(),Bounds=new Rectangle(x,354,128,28)};
             content.Controls.Add(item);
             included.Add(site,item);
             x+=136;
         }
-        openGroup=ActionButton(()=>T("선택한 사이트 모두 열기","Open selected sites","選択したサイトを開く"),22,470,400,42,OpenGroup);
+        openGroup=ActionButton(()=>T("선택한 사이트 모두 열기","Open selected sites","選択したサイトを開く"),22,394,400,OpenGroup);
         status=Line(()=>T("설정은 자동 저장되고 로그인은 브라우저가 관리합니다.",
             "Preferences save on this PC. Your browser manages sign-in.",
-            "設定はこの PC に保存されます。ログインはブラウザーが管理します。"),519,48,muted:true);
+            "設定はこの PC に保存されます。ログインはブラウザーが管理します。"),432,36,muted:true);
         status.AccessibleRole=AccessibleRole.StatusBar;
         foreach(var site in Sites)
         {
@@ -130,7 +130,7 @@ internal sealed partial class AiController : GuideFrame
 
     private void Report(string text,bool error=false)
     {
-        status.ForeColor=error?Colors.Error:Colors.Highlight;
+        status.ForeColor=error?Colors.Error:Colors.Primary;
         status.Text=text;
     }
 

@@ -1,6 +1,6 @@
 # 공개 및 배포 점검
 
-## 데스크톱 0.10.1 · 브라우저 확장 0.10.1
+## 데스크톱 0.10.2 · 브라우저 확장 0.10.2
 
 아래 항목은 검증 절차입니다. 실행 환경, 결과, 실행하지 못한 항목은 배포 기록에 따로 남깁니다. 합성 입력을 이용한 검사, 브라우저에서의 오프라인 재현, 실제 서비스 사용 결과를 구분합니다. 브라우저 검사는 개인 계정이나 평소 쓰는 프로필에 접근하지 않고 격리된 테스트 환경에서 진행합니다.
 
@@ -25,6 +25,21 @@
 - **키보드와 언어**　Tab과 Shift+Tab으로 버튼 간에 초점을 옮기고 Enter 또는 Space로 실행합니다. Esc와 Alt+F4로 각각 닫아 봅니다. 접근성 이름은 한국어·영어·일본어에서 최소화 / Minimize / 最小化, 최대화 / Maximize / 最大化, 닫기 / Close / 閉じる와 일치해야 합니다. 최대화하면 가운데 버튼의 이름이 이전 크기로 복원 / Restore / 元のサイズに戻す로 바뀌어야 합니다.
 - **화면 배율**　100%, 125%, 150%, 200% 및 배율이 다른 화면 간 이동에서 기호와 클릭 영역이 일치하고 제목·본문·버튼이 겹치거나 잘리지 않는지 확인합니다. 이미지 검토와 실제 입력 결과를 각각 기록합니다.
 
+### Panel design checks
+
+Use the same Windows UI font and script fallback when switching languages. The desktop controller and setup guide share `PanelFonts` and `PanelSurface`. The extension uses the equivalent system font. Keep the overlay status surface borderless.
+
+| Role at 100% | Expected appearance |
+| --- | --- |
+| Body, ordinary controls | 12 logical px (9 pt), regular |
+| Primary action, service name | 12 px, semibold or nearest available emphasis weight |
+| Section heading and secondary text | 15 px semibold and 11 px regular |
+| Buttons and selectors | 6 px radius, 1 px neutral line, 5 px inner space plus indicator room, 28–32 px high |
+
+Run `--guide-test` in both the normal and standalone builds. Compare the full window captures above. Check the actual typeface, text fit and spacing, corners, selection, keyboard focus, hover, press and disabled states in both palettes. The browser choice retains its native list height. The tests reject square corners, missing controls, missing edges and 10 pt or bold ordinary actions. Offscreen DPI samples check shape and interaction colors separately from physical monitor changes.
+
+Run the Node tests below, then inspect the extension in isolated Chrome and Edge profiles. Compare computed styles against this table with the last site selected and with no selection. Check that focus and hover keep the same label position. Reopen the popup after each language and theme change.
+
 ### AI 컨트롤러와 확장 팝업
 
 **배포 전 필수 확인**　AI 컨트롤러와 확장 팝업 **각각**에서 아래 3개 언어 × 3개 테마의 9가지 조합을 검사합니다. 매번 두 선택란이 모두 보이고 마우스와 키보드로 선택할 수 있어야 합니다. 한쪽이라도 언어나 테마 선택란이 없거나, 잘리거나, 동작하지 않으면 배포를 보류합니다.
@@ -47,19 +62,19 @@
 
 - **설치 선택**　설치기의 `--test-install-dialog`는 확인창만 표시합니다. 기본값은 미선택이며, 설치 동의 시 미선택 0·선택 10, 취소 2, 확인창 표시 실패 3을 구분합니다. `--self-test`에서 미선택 시 기존 웹 설정이 유지되고, 선택한 경우에만 도우미 시작 후 `--browser-enable`이 한 번 호출되는지 확인합니다. 준비에 성공하면 캐릭터를 열지 않아도 마지막 질문 뒤에 `--browser-guide`를 한 번 엽니다. 준비나 안내 실행에 실패해도 앱 설치는 유지하고 수동 재시도 방법을 표시해야 합니다.
 - **설치 안내**　[웹 연결 안내](WEB.md)의 한국어·영어·일본어 메뉴를 실제 UI와 대조합니다. Windows 배율에 따라 안내가 잘리지 않아야 합니다. **Chrome 주소 복사**와 **Edge 주소 복사**는 각각 `chrome://extensions/`와 `edge://extensions/`만 복사하고 브라우저를 자동으로 열지 않아야 합니다. 해당 브라우저에서 **Ctrl+T → Ctrl+V → Enter**로 확장 관리 화면을 엽니다. 개발자 모드와 확장 로드는 사용자가 직접 승인합니다. 폴더를 끌어 놓는 방법과 **경로 복사 → Load unpacked** 방법을 각각 확인합니다. 설치 프로그램과 앱이 브라우저의 프로필, 로그인 정보, 정책, 열려 있는 채팅 탭을 임의로 변경하지 않는지 확인합니다.
-- **기존 사용자**　`--web-window`는 인수에 관계없이 종료 코드 2를 반환하고 창이나 별도 프로필을 만들지 않아야 합니다. 기존 `WebProfiles` 데이터가 그대로 남는지 확인합니다. 원본 확장 0.6.0, 0.9.0, 0.10.0을 각각 같은 폴더에서 0.10.1로 갱신하고, 저장 실패 시 원래 파일로 복구해야 합니다. 수정한 파일, 알 수 없는 추가 파일, 링크 및 다른 호스트 등록은 덮어쓰지 않습니다. 기존 확장을 한 번 다시 로드하거나 브라우저를 재시작한 후 이전과 같은 확장 ID, 새 버전, 팝업의 **다시 확인** 결과를 확인합니다.
+- **기존 사용자**　`--web-window`는 인수에 관계없이 종료 코드 2를 반환하고 창이나 별도 프로필을 만들지 않아야 합니다. 기존 `WebProfiles` 데이터가 그대로 남는지 확인합니다. 원본 확장 0.6.0, 0.9.0, 0.10.0을 각각 같은 폴더에서 0.10.2로 갱신하고, 저장 실패 시 원래 파일로 복구해야 합니다. 수정한 파일, 알 수 없는 추가 파일, 링크 및 다른 호스트 등록은 덮어쓰지 않습니다. 기존 확장을 한 번 다시 로드하거나 브라우저를 재시작한 후 이전과 같은 확장 ID, 새 버전, 팝업의 **다시 확인** 결과를 확인합니다.
 - **연결과 모드 전환**　호스트 등록, 해당 브라우저의 실제 연결, 채팅 탭의 작업 감지를 각각 확인합니다. 기존 간편 연동은 확장 준비만으로 꺼지지 않아야 합니다. 설치·업데이트 직후의 자동 연결 확인, 팝업의 수동 확인, 최초 유효한 작업 시작 신호로 전환되는 경우를 각각 검사합니다. 잘못된 출처·형식이나 시작 없는 종료 신호로 전환되지 않아야 합니다. 간편 연동을 수동으로 켜면 확장 감지를 일시 중지하고, 로컬 연결을 해제하면 추가 전달을 중단해야 합니다.
 - **탭과 개인정보**　`node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs`로 사이트·언어별 중지 버튼, 잘못된 발신자와 데이터, 탭 종료를 검사합니다. 격리된 Chrome과 Edge에서 두 작업을 겹쳐 실행하고 탭 전환, 백그라운드 완료, 직접 중지, 새로고침, 탭 닫기와 중복 방지를 확인합니다. 세 HTTPS 사이트의 최상위 페이지만 허용하고, 응답 상태 신호에 서비스명·임의 ID·상태만 포함해야 합니다. 대화, 주소, 제목, 쿠키, 로그인 정보, 브라우저 프로필을 검사 기록이나 배포물에 포함하지 않습니다.
 - **간편 연동**　앱의 `--test`에서 WebMonitor 상태 전이를, LinkTest의 `--web`에서 로그인 시 실행과 종료를 검사합니다. 탭 전환만으로 중단되거나 접근성 조회 실패만으로 완료되지 않아야 합니다. 원래 탭 복귀, 탭·창 닫기, 30분 연속 숨김 시 추적 종료를 확인합니다. 시간 경과는 합성 시계로 검사할 수 있습니다.
 
 ## 배포 파일
 
-- `Codex_Buddy-v0.10.1-windows-x64.zip`에는 다음 9개 파일만 넣습니다. 설치 프로그램은 개인 리소스가 없는 빌드에서 만듭니다. 압축을 다시 풀어 경로, 파일 수, 원본과의 해시 일치를 확인합니다.
+- `Codex_Buddy-v0.10.2-windows-x64.zip`에는 다음 9개 파일만 넣습니다. 설치 프로그램은 개인 리소스가 없는 빌드에서 만듭니다. 압축을 다시 풀어 경로, 파일 수, 원본과의 해시 일치를 확인합니다.
   - `Codex_Buddy_Setup.exe`, `Open_Codex_Buddy.cmd`, `Invoke_BuddyTask.ps1`
   - `README.md`, `AI.md`, `WEB.md`
   - `LICENSE-DotNet.txt`, `THIRD-PARTY-NOTICES.txt`, `LICENSE-WindowsDesktop.txt`
-- `Codex_Buddy-v0.10.1-extension.zip`은 별도 검토용 파일입니다. `manifest.json`, `worker.js`, `detect.js`, `status.html`, `status.css`, `status.js` 6개를 앱 내장본과 대조합니다. 버전은 0.10.1, 확장 ID는 `gdgbjnlanjoaakemigmlkjdilcmnepjj`, 호스트는 `com.codex_buddy.web`입니다. 확장 ID, 호스트 허용 목록과 `nativeMessaging` 권한을 확인합니다. 사용자 설치에는 앱이 준비한 폴더를 사용합니다. 검토용 ZIP은 직접 설치용으로 안내하거나 스토어에 게시하지 않습니다.
-- `Codex_Buddy-v0.10.1-source.zip`은 검토한 커밋에서 만듭니다. `Browser/manifest.json`과 BrowserLink의 기대 버전, 프로젝트 버전을 대조합니다. 향후 스토어 게시를 검토한다면 별도로 발급되는 ID, 호스트 허용 목록, 심사와 개인정보 공지 요건을 다시 확인합니다.
+- `Codex_Buddy-v0.10.2-extension.zip`은 별도 검토용 파일입니다. `manifest.json`, `worker.js`, `detect.js`, `status.html`, `status.css`, `status.js` 6개를 앱 내장본과 대조합니다. 버전은 0.10.2, 확장 ID는 `gdgbjnlanjoaakemigmlkjdilcmnepjj`, 호스트는 `com.codex_buddy.web`입니다. 확장 ID, 호스트 허용 목록과 `nativeMessaging` 권한을 확인합니다. 사용자 설치에는 앱이 준비한 폴더를 사용합니다. 검토용 ZIP은 직접 설치용으로 안내하거나 스토어에 게시하지 않습니다.
+- `Codex_Buddy-v0.10.2-source.zip`은 검토한 커밋에서 만듭니다. `Browser/manifest.json`과 BrowserLink의 기대 버전, 프로젝트 버전을 대조합니다. 향후 스토어 게시를 검토한다면 별도로 발급되는 ID, 호스트 허용 목록, 심사와 개인정보 공지 요건을 다시 확인합니다.
 
 공개 범위와 배포 권한은 저장소 소유자가 결정합니다. 공개 저장소로 전환하는 작업과 별도 파일을 배포하는 작업은 각각 확인합니다. 현재 이 프로젝트는 별도의 오픈 소스 라이선스를 부여하지 않습니다.
 
@@ -76,7 +91,7 @@
 - `--window-test`에서 작업 중, 완료, 복합 상태의 불투명한 캐릭터 부분이 뒤쪽 창으로 입력을 전달하는지 확인합니다. 상태 표시만 이동과 메뉴를 받으며 하위 메뉴 안쪽 클릭, 바깥 클릭, Esc, 앱 전환, 재열기, 드래그를 검사합니다. 화면 가장자리의 위치 보정과 알림을 지운 후 캐릭터 기준점 복원, 고정 해제 후 숨기기·다시 표시, 방향 저장과 재시작도 확인합니다.
 - 깨끗한 세션에서 `.\Build_Codex_Buddy.cmd --lifecycle`로 시작·교체·종료를 확인합니다. 설치기의 `--self-test`는 임시 위치에서 두 번 설치를 준비하고 실행 파일의 실제 바이트와 바로 가기 대상을 확인합니다. 별도 PC에서 처음 실행하는 검사는 따로 기록합니다.
 - 설정 이전 검사는 보내는 쪽 원본을 지운 뒤 새 사용자 폴더에서 가져오기와 재실행을 확인합니다. 손상된 파일이나 저장 실패가 기존 캐릭터·음원에 영향을 주지 않아야 합니다. 개인용 `.buddy` 파일은 모든 배포본에서 제외합니다.
-- 화면 좌표, 언어, 테마 또는 컨트롤러 설정만 바꿔 내보낸 파일이 이전과 동일한지 확인합니다. 0.8.0~0.10.1의 V3 파일은 크기·고정·동작 줄이기·Codex 소리·상태 표시 방향을 복원합니다. V2(0.5.0~0.7.0)는 받는 PC의 방향을 유지하고, V1(0.4.0)은 다섯 설정 모두 유지해야 합니다. 모든 형식에서 캐릭터 좌표, 언어, 테마, AI 연결, 컨트롤러 설정, 확장 팝업 설정, 브라우저 프로필과 로그인 정보는 해당 PC에 그대로 남아야 합니다.
+- 화면 좌표, 언어, 테마 또는 컨트롤러 설정만 바꿔 내보낸 파일이 이전과 동일한지 확인합니다. 0.8.0~0.10.2의 V3 파일은 크기·고정·동작 줄이기·Codex 소리·상태 표시 방향을 복원합니다. V2(0.5.0~0.7.0)는 받는 PC의 방향을 유지하고, V1(0.4.0)은 다섯 설정 모두 유지해야 합니다. 모든 형식에서 캐릭터 좌표, 언어, 테마, AI 연결, 컨트롤러 설정, 확장 팝업 설정, 브라우저 프로필과 로그인 정보는 해당 PC에 그대로 남아야 합니다.
 - 외부 AI 연결은 테스트 폴더의 합성 설정에서 등록·해제·충돌을 확인합니다. 예시 JSON을 실제 실행 파일의 표준 입력으로 전달해 각 이벤트의 수신을 확인합니다. 모의 검사와 실제 서비스 사용 결과는 구분합니다.
 - 릴리스가 필요하면 코드에 대한 라이선스 방침과 포함된 런타임 등의 재배포 조건·고지 파일을 검토합니다. 앱에서 캐릭터를 선택해도 그 캐릭터의 배포 권한이 생기지 않습니다. 사용자 제공 콘텐츠는 저장소와 공개용 빌드에서 제외합니다.
 - 버전은 프로젝트 파일에서 읽고 README의 파일명을 맞춥니다. 소스는 검토한 커밋에서 `git archive`로 내보냅니다. 동일한 이름의 이전 배포본을 교체하지 않습니다. 배포 파일별로 파일명 끝에 `.sha256`을 붙여 해시를 제공합니다.

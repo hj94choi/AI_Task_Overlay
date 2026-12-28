@@ -29,7 +29,7 @@ internal sealed class PreferenceRow : Panel
             };
             Controls.Add(option);
         }
-        Bounds=new Rectangle(22,y,400,34);
+        Bounds=new Rectangle(22,y,400,30);
     }
 
     internal void Display(string name,string[] labels,int selected,PanelPalette colors)
@@ -83,8 +83,8 @@ internal sealed class PreferenceRow : Panel
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;
-            g.Clear(Checked?Colors.Selected:over?Colors.Hover:Colors.Control);
-            var color=Checked?Colors.Highlight:Colors.Ink;
+            PanelSurface.Draw(g,this,Colors,over || (Focused && ShowFocusCues));
+            var color=Checked?Colors.Primary:Colors.Ink;
             int px(int n)=>(int)Math.Round(n*DeviceDpi/96d);
             var flags=TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding;
             int textWidth=TextRenderer.MeasureText(g,Text,Font,Size.Empty,flags).Width;
