@@ -111,7 +111,7 @@ internal static class ProfileTransferTests
         // Program --test starts on the bundled selection. Never persist that
         // selection in an archive: a private build may contain personal artwork.
         var initial=(PetSprites.Source,PetSprites.Name);
-        Check(initial.Source is "builtin" or "embedded","expected a bundled starting pet");
+        Check(initial.Source=="builtin","expected a bundled starting pet");
         var temp=Directory.CreateTempSubdirectory("Buddy_Transfer_");
         try
         {

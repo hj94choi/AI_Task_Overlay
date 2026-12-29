@@ -28,8 +28,10 @@ internal static class BrowserLink
     private static string Manifest=>Path.Combine(Root,Name+".json");
     private static string Exe=>Environment.ProcessPath??throw new IOException();
     private static string Label=>T("웹 브라우저","Web browser","ウェブブラウザー");
-    private static string Host(string exe)=>JsonSerializer.Serialize(new {
-        name=Name,description="Codex Buddy web chat status",path=exe,type="stdio",allowed_origins=new[]{Origin}
+    // Existing installations keep their native host ID, extension key and executable path.
+    private const string LegacyTitle="Codex Buddy";
+    private static byte[] Host(string exe,bool legacy=false)=>JsonSerializer.SerializeToUtf8Bytes(new {
+        name=Name,description=(legacy?LegacyTitle:"Task Pori")+" web chat status",path=exe,type="stdio",allowed_origins=new[]{Origin}
     });
 
     private static IOException Conflict()=>new(T(
@@ -52,7 +54,7 @@ internal static class BrowserLink
             source.CopyTo(data);
             files.Add(Path.Combine(root,"Extension",name),data.ToArray());
         }
-        files.Add(Path.Combine(root,Name+".json"),Encoding.UTF8.GetBytes(Host(exe)));
+        files.Add(Path.Combine(root,Name+".json"),Host(exe));
         return files;
     }
 
@@ -64,11 +66,12 @@ internal static class BrowserLink
     }
 
     // Allow only exact published bytes for this filename. A partial upgrade may
-    // contain a mix of 0.6.0, 0.9.0, 0.10.0, 0.10.1 and files identical to the new package.
-    private static bool Stock(string path,string? backup=null)
+    // contain a mix of 0.6.0, 0.9.0, 0.10.x and files identical to the new package.
+    private static bool Stock(string path,string exe,string? backup=null)
     {
         string name=Path.GetFileName(path);
         string source=backup??path;
+        if(name==Name+".json")return Same(source,Host(exe,legacy:true));
         if(!Assets.Contains(name) || new FileInfo(source).Length>65536)return false;
         Plain(source);
         string hash=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
@@ -77,13 +80,15 @@ internal static class BrowserLink
             "manifest.json"=>hash is "B1B60DD85592B1BA2447B29B27E682B39E09AD2F8DF6E43FE814299BE499899E"
                                   or "5A2D02CBBE4EFD226D6D5D63D5E805FC0AC29BD5DFFCCF32431FEEF8C4F7F8BD"
                                   or "3464030265F2F73BDAD079CA5165AFC2BCB2B8B467080BC1E9A1CE23C6492041"
-                                  or "7CA805A9E535972A37AB429D08B8D3BBFC590828B297B18234AAFD19FC0880CE",
+                                  or "7CA805A9E535972A37AB429D08B8D3BBFC590828B297B18234AAFD19FC0880CE"
+                                  or "77C7332F9374C09F0A4641C7D23E8C72C16D62289FE537FBA9A2E58D608452FF",
             "status.js"=>hash is "6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8"
                               or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019"
                               or "99548AA54C23581F59637B600CB338DF80A0003A61071862BBA0639D67294B06",
             "worker.js"=>hash=="F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849",
             "status.html"=>hash is "C9CEAB7A288FB1769D9635C12F10D93858C6F9C599B343164557837174BC74FE"
-                                or "E19F3364DF214AEDD1E7284134CF575CE619929660FDCC3881FF0DBF9453E284",
+                                or "E19F3364DF214AEDD1E7284134CF575CE619929660FDCC3881FF0DBF9453E284"
+                                or "B77C3E86F0A94474C9A24C91ECF4AB5F967631E9CB3D867A20E4B360FA092D1A",
             "status.css"=>hash is "F7E68DE76CC4EE4710477FD731BCE73E27E5E21F40547928F8275D4758AB32F5"
                                or "3CF4F965BE140901AACE2743D16085E2DA1CC4EF0D120B7EEF3E563233D9735D"
                                or "BA493B9E26F1FFB1F8B9F00F33B109B525E29F7B0C85806D7B356C68CB1EFB66",
@@ -106,7 +111,7 @@ internal static class BrowserLink
         {
             if(Same(path,data))continue;
             bool replace=File.Exists(path);
-            if(Directory.Exists(path) || (replace && !Stock(path)))throw Conflict();
+            if(Directory.Exists(path) || (replace && !Stock(path,exe)))throw Conflict();
             changes.Add((path,data,replace));
         }
         var written=new Stack<(string path,byte[] data,string? backup)>();
@@ -121,14 +126,14 @@ internal static class BrowserLink
                     using(var file=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(data);
                     if(replace)
                     {
-                        if(!Stock(path))throw Conflict();
+                        if(!Stock(path,exe))throw Conflict();
                         File.Replace(tmp,path,backup);
                     }
                     else File.Move(tmp,path);
                     written.Push((path,data,backup));
                     // If another writer changed the file after the preflight,
                     // restore the actual bytes captured by File.Replace.
-                    if(backup!=null && !Stock(path,backup))throw Conflict();
+                    if(backup!=null && !Stock(path,exe,backup))throw Conflict();
                 }
                 finally { if(File.Exists(tmp))File.Delete(tmp); }
             }
@@ -150,14 +155,19 @@ internal static class BrowserLink
     // An existing accessibility watcher stays available until a verified
     // extension sends its first valid native message. Do not count both.
     private static string SwitchFile=>Path.Combine(Root,"extension-pending.txt");
-    private static readonly byte[] Request="Codex Buddy extension v1"u8.ToArray();
+    // Stable handoff token shared with older native hosts, not a display label.
+    private static readonly byte[] Request=Encoding.UTF8.GetBytes(LegacyTitle+" extension v1");
     internal static bool Pending
     {
         get { try {return Same(SwitchFile,Request);}catch{return false;} }
     }
+    private static void CheckSwitch(string path)
+    {
+        if(Directory.Exists(path) || (File.Exists(path) && !Same(path,Request)))throw Conflict();
+    }
     private static void RequestSwitch(string path,bool on)
     {
-        if(File.Exists(path) && !Same(path,Request))throw Conflict();
+        CheckSwitch(path);
         if(!on)
         {
             if(File.Exists(path))File.Delete(path);
@@ -218,7 +228,7 @@ internal static class BrowserLink
 
     internal static bool IsEnabled()
     {
-        try { return Keys.All(Registered) && Same(Manifest,Encoding.UTF8.GetBytes(Host(Exe))); }
+        try { return Keys.All(Registered) && (Same(Manifest,Host(Exe)) || Same(Manifest,Host(Exe,legacy:true))); }
         catch { return false; }
     }
 
@@ -244,6 +254,7 @@ internal static class BrowserLink
             {
                 Directory.CreateDirectory(ProfileTransfer.Root);
                 Plain(ProfileTransfer.Root);
+                CheckSwitch(SwitchFile);
                 Stage(Root,Exe);
             }
             var changed=new Stack<string>();
@@ -343,10 +354,11 @@ internal static class BrowserLink
         string manifest=Path.Combine(folder,"manifest.json");
         string script=Path.Combine(folder,"status.js");
         string extra=Path.Combine(folder,"unexpected.txt");
-        // The previous manifests differ from the current one only in version.
-        // Leave the other files current to exercise recovery after a partial update.
+        string popup=Path.Combine(folder,"status.html");
+        string native=Path.Combine(dir,Name+".json");
+        // Reconstruct the exact pre-rename resources, including both titles.
         byte[] Legacy(string version)=>Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(current[manifest]).Replace("0.10.2",version));
+            Encoding.UTF8.GetString(current[manifest]).Replace("0.11.0",version).Replace("Task Pori",LegacyTitle));
         void Reject()
         {
             var before=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
@@ -369,7 +381,17 @@ internal static class BrowserLink
         File.WriteAllText(extra,"user file");
         Reject();
         File.Delete(extra);
-        foreach(string version in new[]{"0.6.0","0.9.0","0.10.0","0.10.1"})
+        File.WriteAllBytes(native,Host(Exe+".foreign",legacy:true));
+        Reject();
+        File.WriteAllBytes(native,Host(Exe,legacy:true));
+        File.AppendAllText(native," ");
+        Reject();
+        File.WriteAllBytes(native,Host(Exe,legacy:true));
+        File.WriteAllBytes(manifest,Legacy("0.10.2"));
+        File.WriteAllText(popup,Encoding.UTF8.GetString(current[popup]).Replace("Task Pori",LegacyTitle));
+        // Lock the final file to exercise rollback of the extension and popup together.
+        using(var locked=File.Open(native,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
+        foreach(string version in new[]{"0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
         {
             File.WriteAllBytes(manifest,Legacy(version));
             using(var locked=File.Open(manifest,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
@@ -393,16 +415,22 @@ internal static class BrowserLink
             using var host=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir,Name+".json")));
             if(Origin!="chrome-extension://"+id+"/" ||
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
-                manifest.GetProperty("version").GetString()!="0.10.2" ||
+                host.RootElement.GetProperty("description").GetString()!="Task Pori web chat status" ||
+                manifest.GetProperty("name").GetString()!="Task Pori" ||
+                manifest.GetProperty("version").GetString()!="0.11.0" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
             TestUpgrade(dir,folder);
             string marker=Path.Combine(dir,"handoff.txt");
+            File.WriteAllBytes(marker,"Codex Buddy extension v1"u8.ToArray());
             RequestSwitch(marker,true);
             RequestSwitch(marker,true);
             if(!Same(marker,Request))throw new InvalidDataException("pending switch");
             RequestSwitch(marker,false);
             if(File.Exists(marker))throw new InvalidDataException("unexpected switch");
+            RequestSwitch(marker,true);
+            if(!Same(marker,Request))throw new InvalidDataException("new switch");
+            RequestSwitch(marker,false);
             File.WriteAllText(marker,"unknown");
             try {RequestSwitch(marker,true);throw new InvalidDataException("unknown marker");}
             catch(IOException) when(File.ReadAllText(marker)=="unknown"){}

@@ -41,8 +41,7 @@ internal static partial class PetSprites
                 return;
             }
 
-            // An explicit robot differs from "bundled" when a destination build
-            // includes custom artwork. Keep it selectable as a local override.
+            // Respect a robot and its local display name in older transfers.
             var robot = Robot(data.Name, "local");
             try
             {

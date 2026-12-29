@@ -13,9 +13,8 @@ for /f "tokens=3 delims=<>" %%i in ('findstr /C:"<Version>" Codex_Buddy.csproj')
 if not defined ver exit /b 1
 > ".build\link\LinkVersion.h" echo #define LINK_VERSION %ver:.=,%
 >> ".build\link\LinkVersion.h" echo #define LINK_LABEL "%ver%"
-set "icon="
-if exist "_project\local\Codex_Buddy.ico" set "icon=/d BUDDY_LOCAL_ICON"
-rc.exe /nologo %icon% /i .build\link /fo .build\link\Link.res _project\link\Link.rc || exit /b 1
+if not exist ".build\Task_Pori.ico" exit /b 1
+rc.exe /nologo /i .build\link /fo .build\link\Link.res _project\link\Link.rc || exit /b 1
 set "opts=/nologo /std:c++17 /utf-8 /EHsc /MT /W4 /WX /O2 /DUNICODE /D_UNICODE /Fo.build\link\\"
 cl.exe %opts% _project\link\Desktop.cpp _project\link\Link.cpp _project\link\Main.cpp .build\link\Link.res /Fe.build\publish\Codex_Buddy_Link.exe /link /SUBSYSTEM:WINDOWS shell32.lib ole32.lib uuid.lib || exit /b 1
 if "%~1"=="main" exit /b 0

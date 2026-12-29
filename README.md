@@ -1,4 +1,6 @@
-# Codex Buddy
+# Task Pori
+
+Task Pori is a Windows desktop companion for AI tasks. Every installation starts with the same built-in robot. Custom characters, sounds and preferences belong to the Windows user and stay outside the build. The [MIT license](LICENSE) covers this project. It grants no rights to separately supplied media, third-party services or trademarks.
 
 **한국어 · English · 日本語**　[브라우저 연결 / Web setup / ブラウザー設定](WEB.md)
 
@@ -12,33 +14,38 @@ Codex 데스크톱은 자동으로 감지합니다. Claude Code, Gemini CLI, Git
 
 | 항목 | 이름 |
 | --- | --- |
-| 저장소 · 폴더 · 어셈블리 | `Codex_Buddy` |
-| 빌드 명령 | `Build_Codex_Buddy.cmd` |
+| Repository and source archive | `Task_Pori` |
+| Windows compatibility ID and assembly | `Codex_Buddy` |
+| 빌드 명령 | `Build_Task_Pori.cmd` |
 | 프로그램 · 연동 도우미 | `Codex_Buddy.exe`, `Codex_Buddy_Link.exe` |
 | 설치 위치 | `%LOCALAPPDATA%\Programs\Codex_Buddy` |
 | 로그인 시 시작 | `shell:startup\Codex_Buddy_Link.lnk` |
 | 버전 | `Codex_Buddy.csproj`의 `Version` |
-| 공유용 묶음 · 소스 | `Codex_Buddy-v0.10.2-windows-x64.zip`, `Codex_Buddy-v0.10.2-source.zip` |
-| 확장 프로그램 검토용 | `Codex_Buddy-v0.10.2-extension.zip` (일반 설치에는 필요 없음) |
-| 설치 파일 | 묶음 안의 `Codex_Buddy_Setup.exe` |
-| 개인 설정 파일 | `Codex_Buddy-Settings-날짜-시간.buddy` |
+| 공유용 묶음 · 소스 | `Task_Pori-v0.11.0-windows-x64.zip`, `Task_Pori-v0.11.0-source.zip` |
+| 확장 프로그램 검토용 | `Task_Pori-v0.11.0-extension.zip` (일반 설치에는 필요 없음) |
+| 설치 파일 | 묶음 안의 `Task_Pori_Setup.exe` |
+| 개인 설정 파일 | `Task_Pori-Settings-날짜-시간.buddy` |
+
+The title and distribution files use Task Pori. Existing Windows paths, executable names, startup link, native host ID `com.codex_buddy.web`, browser extension ID and `.buddy` format stay stable so older shortcuts, saved profiles and integrations keep working. The previous local checkout directory can keep its name.
 
 ## 다른 PC에서 시작하기
 
-1. Windows x64에서 공유용 ZIP을 풀고 `Codex_Buddy_Setup.exe`를 실행합니다. .NET 런타임이 포함되어 있습니다. 설치 프로그램은 현재 사용자에게만 설치하고 시작프로그램 폴더에 도우미 바로 가기를 만듭니다. 기존의 다른 설치본은 덮어쓰지 않습니다.
+**일반 사용자는 Windows ZIP 하나만 받으면 됩니다.** 프로그램은 모든 PC에서 동일합니다. 캐릭터와 소리는 설치 후 바꿀 수 있습니다. 개인 설정 파일에는 원본 이미지와 소리가 들어가므로 배포 파일에 함께 넣지 마세요.
+
+1. Windows x64에서 공유용 ZIP을 풀고 `Task_Pori_Setup.exe`를 실행합니다. .NET 런타임이 포함되어 있습니다. 설치 프로그램은 현재 사용자에게만 설치하고 시작프로그램 폴더에 도우미 바로 가기를 만듭니다. 기존의 다른 설치본은 덮어쓰지 않습니다.
 2. 웹 채팅도 감지하려면 **웹 브라우저 연동 (Chrome · Edge 확장 프로그램)**을 선택합니다. 설치가 끝나면 아래 안내에 따라 브라우저에서 확장 프로그램을 직접 불러오세요. 선택하지 않으면 기존 웹 설정은 그대로 유지됩니다.
-3. 설치 마지막 단계에서 캐릭터를 엽니다. 나중에는 `Open_Codex_Buddy.cmd`로 다시 열 수 있습니다. Codex 없이도 다른 AI를 연결할 수 있습니다.
+3. 설치 마지막 단계에서 캐릭터를 엽니다. 나중에는 `Open_Task_Pori.cmd`로 다시 열 수 있습니다. Codex 없이도 다른 AI를 연결할 수 있습니다.
 4. Microsoft Store 패키지로 설치한 Codex 데스크톱은 앱을 열면 자동 연결됩니다. 최소화하거나 트레이로 보내도 캐릭터가 유지됩니다. Codex가 종료되면 다른 AI가 작업 중인 경우에만 계속 표시됩니다. 연결한 다른 AI는 작업을 시작할 때 캐릭터를 부릅니다.
 
 소스에서 시작하는 경우 아래 빌드 명령으로 설치 파일을 만들 수 있습니다. 공식 서명된 설치 파일은 제공하지 않습니다.
 
 ### AI 컨트롤러로 ChatGPT · Gemini · Claude 열기
 
-1. **상태 표시**나 **Windows 알림 영역의 Codex Buddy 아이콘**을 우클릭하고 **AI 컨트롤러…**를 선택합니다. 확장 설치 안내 창에서도 열 수 있습니다. 설치 폴더에서 직접 실행할 때는 `Codex_Buddy.exe --controller`를 사용하세요.
+1. **상태 표시**나 **Windows 알림 영역의 Task Pori 아이콘**을 우클릭하고 **AI 컨트롤러…**를 선택합니다. 확장 설치 안내 창에서도 열 수 있습니다. 설치 폴더에서 직접 실행할 때는 `Codex_Buddy.exe --controller`를 사용하세요.
 2. 열려는 사이트의 행에서 **기본 앱**(Windows 기본 브라우저), **Chrome**, **Edge** 중 하나를 선택합니다. 옆의 **로그인 / 열기**를 눌러 공식 사이트에서 직접 로그인하고 대화하세요. 사이트를 여는 데 확장은 필요하지 않습니다.
 3. **함께 열 사이트**에서 체크박스를 선택한 뒤 **선택한 사이트 모두 열기**를 누릅니다. 예를 들어 ChatGPT는 Chrome에서, Gemini는 Edge에서 함께 열 수 있습니다.
 
-마지막으로 고른 사이트, 사이트별 브라우저와 함께 열 목록은 `%LOCALAPPDATA%\Codex_Buddy\controller.json`에 자동 저장됩니다. 로그인 유지 여부는 브라우저와 사이트 설정에 따릅니다. Buddy는 계정이나 구독 상태를 조회하지 않으며, 채팅을 대신 보내거나 각 서비스의 API를 호출하지 않습니다.
+마지막으로 고른 사이트, 사이트별 브라우저와 함께 열 목록은 `%LOCALAPPDATA%\Codex_Buddy\controller.json`에 자동 저장됩니다. 로그인 유지 여부는 브라우저와 사이트 설정에 따릅니다. Task Pori는 계정이나 구독 상태를 조회하지 않으며, 채팅을 대신 보내거나 각 서비스의 API를 호출하지 않습니다.
 
 ### 언어와 테마 바꾸기
 
@@ -47,7 +54,7 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 | 바꾸는 곳 | 언어 적용 범위 | 테마 적용 범위 |
 | --- | --- | --- |
 | AI 컨트롤러 | 캐릭터 상태 표시·메뉴, 컨트롤러, 확장 설치 안내 창 | 컨트롤러와 확장 설치 안내 창 |
-| 브라우저의 Codex Buddy 확장 팝업 | 현재 브라우저 프로필의 팝업 | 현재 브라우저 프로필의 팝업 |
+| 브라우저의 Task Pori 확장 팝업 | 현재 브라우저 프로필의 팝업 | 현재 브라우저 프로필의 팝업 |
 
 앱은 `%LOCALAPPDATA%\Codex_Buddy` 폴더의 `language.txt`와 `appearance.txt`에 언어와 테마를 각각 저장합니다. 사이트 선택을 바꿔도 두 설정은 유지됩니다. 확장 팝업의 선택은 앱이나 다른 프로필에 영향을 주지 않습니다.
 
@@ -56,8 +63,8 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 평소 쓰는 Chrome이나 Edge에서 로그인한 채로 여러 탭의 응답 상태를 확인할 수 있습니다. 설치 프로그램은 확장 폴더와 이 PC의 연결을 준비합니다. **사용하는 브라우저의 프로필마다 한 번씩 직접 확장을 불러와야 합니다.**
 
 1. 설치 안내에서 **Chrome 주소 복사** 또는 **Edge 주소 복사**를 누릅니다. 평소 쓰는 해당 브라우저에서 **Ctrl+T → Ctrl+V → Enter**를 차례로 눌러 새 탭에 확장 관리 화면을 여세요. 나중에 설정하려면 상태 표시를 우클릭하고 **AI 연결 → 웹 브라우저 → 확장 프로그램 설치…**를 선택합니다.
-2. 브라우저 확장 관리 화면에서 **개발자 모드**를 켜고 안내 창의 **Codex Buddy 확장 폴더**를 관리 화면으로 끌어 놓습니다. 드래그가 안 되면 **경로 복사**를 누르고 브라우저에서 **압축해제된 확장 프로그램 로드**를 선택한 뒤 붙여 넣으세요.
-3. 브라우저의 확장 메뉴에서 **Codex Buddy**를 열고 **이 PC에 연결됨**을 확인합니다. 설치 전에 열어 둔 채팅은 응답이 끝나고 초안을 저장한 뒤 새로고침하세요.
+2. 브라우저 확장 관리 화면에서 **개발자 모드**를 켜고 안내 창의 **Task Pori 확장 폴더**를 관리 화면으로 끌어 놓습니다. 드래그가 안 되면 **경로 복사**를 누르고 브라우저에서 **압축해제된 확장 프로그램 로드**를 선택한 뒤 붙여 넣으세요.
+3. 브라우저의 확장 메뉴에서 **Task Pori**를 열고 **이 PC에 연결됨**을 확인합니다. 설치 전에 열어 둔 채팅은 응답이 끝나고 초안을 저장한 뒤 새로고침하세요.
 
 확장 팝업에서도 세 사이트를 열 수 있습니다. 이때는 팝업을 연 브라우저 프로필을 사용하며 마지막 사이트와 언어, 테마를 해당 프로필에 따로 저장합니다.
 
@@ -73,11 +80,11 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 
 **캐릭터를 기준으로 한 상태 표시 방향**은 함께 옮깁니다. **모니터에서 캐릭터가 놓인 좌표**는 각 PC에 따로 저장합니다. 불러올 때 받는 PC의 캐릭터 오른쪽 아래 기준점을 유지하고, 화면을 벗어나는 경우에만 작업 영역 안으로 조정합니다.
 
-| 내보낸 앱 버전 | 파일 형식 | 0.10.2에서 불러오는 설정 |
+| 내보낸 앱 버전 | 파일 형식 | 0.11.0에서 불러오는 설정 |
 | --- | --- | --- |
 | 0.4.0 | V1 | 캐릭터, 작업 시작·완료·중단별 음원과 음량 |
 | 0.5.0~0.7.0 | V2 | V1 항목과 캐릭터 크기, 항상 위에 표시, 동작 줄이기, Codex 작업 알림 소리 켜기·끄기 |
-| 0.8.0~0.10.2 | V3 | V2 항목과 상태 표시 방향 |
+| 0.8.0~0.11.0 | V3 | V2 항목과 상태 표시 방향 |
 
 이전 파일에 없는 설정은 현재 PC의 값을 유지합니다. 불러오기를 취소하거나 손상된 파일을 선택해도 기존 설정은 유지됩니다. Codex의 배너와 알림음 종류는 해당 PC의 선택을 따릅니다. Codex가 없는 PC에는 Codex 설정 폴더를 만들지 않습니다. 이후 Codex를 설치하면 해당 PC의 Codex 설정이 우선합니다.
 
@@ -122,11 +129,11 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 
 1. 개인 설정을 내보내고 진행 중인 응답이 끝나면 초안을 저장합니다. 이전 버전에서 별도로 연 브라우저 창은 모두 닫으세요. 앱을 완전히 제거할 때는 **AI 연결**에서 직접 연결한 도구를 해제하고 [브라우저 연결도 해제](WEB.md)하세요.
 2. 캐릭터 메뉴에서 **종료**를 누르고 설치 폴더에서 `Codex_Buddy_Link.exe --stop`을 실행합니다. Windows 실행 창에서 `shell:startup`을 열고 `Codex_Buddy_Link.lnk`만 삭제합니다. 설치 폴더에서 `Codex_Buddy.exe`와 `Codex_Buddy_Link.exe`를 지우고 폴더가 비면 제거합니다.
-3. 업데이트할 때는 개인 설정 폴더를 남겨 두고 새 버전을 설치합니다. 기존 확장 0.6.0, 0.9.0, 0.10.0 또는 0.10.1을 계속 쓰려면 웹 브라우저 연동을 선택하고 [확장 업데이트 절차](WEB.md)에 따라 0.10.2을 다시 로드하세요.
+3. 업데이트할 때는 개인 설정 폴더를 남겨 두고 새 버전을 설치합니다. 기존 확장 0.6.0, 0.9.0, 0.10.0, 0.10.1 또는 0.10.2를 계속 쓰려면 웹 브라우저 연동을 선택하고 [확장 업데이트 절차](WEB.md)에 따라 0.11.0을 다시 로드하세요.
 
 ## 빌드와 검사
 
-Windows x64, .NET 9 SDK, Visual Studio Build Tools의 x64 C++ 도구와 Windows SDK가 필요합니다. 프로젝트의 NuGet 설정은 로컬 캐시로 복원합니다. 새 개발 PC라면 한 번만 다음 명령으로 필요한 팩을 준비합니다.
+Windows x64, Git, .NET 10 SDK, Node.js 22 이상, Python 3.11 이상, Visual Studio Build Tools의 x64 C++ 도구와 Windows SDK가 필요합니다. 프로젝트의 NuGet 설정은 로컬 캐시로 복원합니다. 새 개발 PC라면 한 번만 다음 명령으로 필요한 팩을 준비합니다.
 
 ```powershell
 dotnet restore Codex_Buddy.csproj -r win-x64 -p:SelfContained=true --source https://api.nuget.org/v3/index.json
@@ -134,11 +141,13 @@ dotnet restore Codex_Buddy.csproj -r win-x64 -p:SelfContained=true --source http
 
 | 루트에서 실행할 명령 | 결과 |
 | --- | --- |
-| `.\Build_Codex_Buddy.cmd` | 앱과 도우미 빌드, 상태·입력·설정 검사, 미리보기 생성 |
-| `.\Build_Codex_Buddy.cmd --setup` | 위 검사와 함께 런타임을 포함한 `.build\setup\Codex_Buddy_Setup.exe` 생성, 임시 폴더 설치 검사 |
-| `.\Build_Codex_Buddy.cmd --lifecycle` | 실행 중인 오버레이가 없는 상태에서 호스트 시작·교체·종료 및 재실행 검사 |
+| `.\Build_Task_Pori.cmd` | 개발용 앱, 배포용 앱과 설치 프로그램을 빌드하고 기능·창·설치를 검사 |
+| `.\Build_Task_Pori.cmd --setup` | 기본 빌드와 같은 절차로 런타임을 포함한 `.build\setup\Task_Pori_Setup.exe` 생성, 임시 폴더 설치 검사 |
+| `.\Build_Task_Pori.cmd --lifecycle` | 실행 중인 오버레이가 없는 상태에서 호스트 시작·교체·종료 및 재실행 검사 |
 | `.\_project\build\Verify_Source.ps1` | Git 이력 내 파일 경로와 민감 정보 패턴 점검 |
 
 창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. 기본 빌드의 `--guide-test`가 만든 `.build\guide.png`, `.build\guide.controller.png`와 각각의 `.dark.png`에서 두 창의 제목 표시줄과 버튼을 포함한 전체 모습을 확인하세요. 세 언어와 세 테마의 9가지 조합, 실제 버튼 동작과 배율별 점검 방법은 [RELEASE.md](RELEASE.md)에 있습니다.
 
-`.build\publish`의 작은 실행 파일에는 .NET 9 데스크톱 런타임이 필요합니다. 설치 파일은 `.build\portable`의 자체 포함 실행 파일과 도우미를 사용합니다.
+`.build\publish`의 작은 실행 파일에는 .NET 10 데스크톱 런타임이 필요합니다. 설치 파일은 `.build\portable`의 자체 포함 실행 파일과 도우미를 사용합니다.
+
+[배포 절차](RELEASE.md#release-build)에 따라 설치 프로그램과 사용 안내, MIT 라이선스, 런타임 고지를 묶습니다. 소스와 확장 검토용 압축 파일은 같은 버전에서 생성합니다.

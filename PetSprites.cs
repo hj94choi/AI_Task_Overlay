@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -60,17 +59,7 @@ internal static partial class PetSprites
         Swap(next ?? Bundled(), ref active);
     }
 
-    private static Pet Bundled()
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-        using var stream = assembly.GetManifestResourceStream("spritesheet.png");
-        if (stream != null)
-        {
-            string name = ReadName(() => assembly.GetManifestResourceStream("name.txt"));
-            return Decode(ReadPng(stream), name, "embedded");
-        }
-        return Robot("Buddy", "builtin");
-    }
+    private static Pet Bundled()=>Robot("Buddy","builtin");
 
     private static Pet Robot(string name, string source)
     {
@@ -320,7 +309,7 @@ internal static partial class PetSprites
             g.FillRectangle(bg,0,0,1020,352);
             using var heading=Label(24);
             using var ink=new SolidBrush(Dark);
-            g.DrawString($"{Name}  ·  Codex Buddy",heading,ink,38,22);
+            g.DrawString($"{Name}  ·  Task Pori",heading,ink,38,22);
             var faces = new[]{ Face.Idle, new Face(Pose.Working,UiLanguage.Working), new Face(Pose.Done,UiLanguage.Done),
                                new Face(Pose.Stopped,UiLanguage.Stopped) };
             int[] times=[0,150,340,300];

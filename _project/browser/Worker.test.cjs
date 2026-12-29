@@ -43,8 +43,15 @@ function run(){
   return {hosts,connect,start,runtime};
 }
 
+test('extension and popup use the independent product name',()=>{
+  assert.equal(manifest.version,'0.11.0');
+  assert.equal(manifest.name,'Task Pori');
+  assert.equal(manifest.action.default_title,manifest.name);
+  assert.match(html,/<title>Task Pori<\/title>/);
+  assert.match(html,/<header><strong>Task Pori<\/strong>/);
+});
+
 test('only top-level pages on the three exact HTTPS hosts',()=>{
-  assert.equal(manifest.version,'0.10.2');
   const id=crypto.createHash('sha256').update(Buffer.from(manifest.key,'base64')).digest('hex')
     .slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
   assert.equal(id,'gdgbjnlanjoaakemigmlkjdilcmnepjj');

@@ -20,12 +20,12 @@ internal sealed class TransferDialogs(Form owner) : ITransferDialogs
         using FileDialog picker=importing
             ? new OpenFileDialog {CheckFileExists=true,Multiselect=false}
             : new SaveFileDialog {
-                FileName=$"Codex_Buddy-Settings-{DateTime.Now:yyyyMMdd-HHmmss}.buddy",
+                FileName=$"Task_Pori-Settings-{DateTime.Now:yyyyMMdd-HHmmss}.buddy",
                 OverwritePrompt=true
             };
-        picker.Title="Codex Buddy · "+(importing?ImportTitle:ExportTitle);
+        picker.Title="Task Pori · "+(importing?ImportTitle:ExportTitle);
         picker.DefaultExt="buddy";
-        picker.Filter="Codex Buddy "+T("설정","settings","設定")+" (*.buddy)|*.buddy";
+        picker.Filter="Task Pori "+T("설정","settings","設定")+" (*.buddy)|*.buddy";
         picker.AddExtension=true;
         picker.AddToRecent=false;
         picker.RestoreDirectory=true;

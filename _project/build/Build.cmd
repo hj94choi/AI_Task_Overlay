@@ -6,27 +6,34 @@ set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
 set "DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1"
 set "DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false"
 set "DOTNET_GENERATE_ASPNET_CERTIFICATE=false"
-set "NUGET_PACKAGES=%USERPROFILE%\.nuget\packages"
+if not defined NUGET_PACKAGES set "NUGET_PACKAGES=%USERPROFILE%\.nuget\packages"
 set "TEMP=%CD%\.build\temp"
 set "TMP=%TEMP%"
 if not exist "%TEMP%" mkdir "%TEMP%" || exit /b 1
-set "dll=bin\Release\net9.0-windows\win-x64\Codex_Buddy.dll"
 set "app=.build\publish\Codex_Buddy.exe"
+for %%F in (Desktop_Controls Desktop_Development Setup_Release Design_Observations) do (
+    if exist "_build\%%F.json" del /q "_build\%%F.json"
+    if exist "_build\%%F.json" exit /b 1
+)
+node --test _project\browser\Detect.test.cjs _project\browser\Worker.test.cjs || exit /b 1
+python -I -B _project\build\Test_Package.py || exit /b 1
+rem Generate the same robot icon for all targets, without loading the Windows user profile.
 dotnet restore Codex_Buddy.csproj --configfile NuGet.Config || exit /b 1
-dotnet publish Codex_Buddy.csproj -c Release --no-restore -p:UseSharedCompilation=false -o .build\publish || exit /b 1
+dotnet build Codex_Buddy.csproj -c Release --no-restore -p:UseSharedCompilation=false -o .build\bootstrap || exit /b 1
+dotnet .build\bootstrap\Codex_Buddy.dll --icon .build\Task_Pori.ico || exit /b 1
+dotnet publish Codex_Buddy.csproj -c Release --no-restore -p:StockIcon=true -p:UseSharedCompilation=false -o .build\publish || exit /b 1
 if not exist "%app%" exit /b 1
 call "_project\build\Build_Link.cmd" || exit /b 1
 if not exist ".build\publish\Codex_Buddy_Link.exe" exit /b 1
-dotnet "%dll%" --test || exit /b 1
-dotnet "%dll%" --window-test || exit /b 1
-dotnet "%dll%" --guide-test .build\guide.png || exit /b 1
-dotnet "%dll%" --preview .build\Codex_Buddy-Preview.png || exit /b 1
 "%app%" --test || exit /b 1
+"%app%" --window-test || exit /b 1
+set "BUDDY_DESKTOP_BUILD=development"
+"%app%" --guide-test .build\guide.png || exit /b 1
+set "BUDDY_DESKTOP_BUILD="
+"%app%" --preview .build\Task_Pori-Preview.png || exit /b 1
 if /i "%~1"=="--lifecycle" (
     for %%X in ("%app%") do ".build\link\LinkTest.exe" "%%~fX" || exit /b 1
 )
-echo Verified .build\publish\Codex_Buddy.exe
-if /i "%~1"=="--setup" (
-    call "_project\build\Build_Portable.cmd" || exit /b 1
-)
+call "_project\build\Build_Portable.cmd" || exit /b 1
+echo Verified both Task Pori builds and installer
 exit /b 0

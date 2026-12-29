@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -88,7 +89,40 @@ internal abstract partial class GuideFrame
         };
     }
 
-    private void CheckFrame(string code,string path)
+    private static IntPtr Pack(Point p)=>((p.Y&65535)<<16)|(p.X&65535);
+    private int NativeHit(Point p)=>(int)SendMessageW(Handle,NcHitTest,0,Pack(PointToScreen(p)));
+
+    // The interactive bar extends to the top of the viewport. Its measured
+    // height includes the window's upper resize allowance. Keep the existing
+    // product geometry independent of the narrower drag-only area.
+    private DesktopEvidence.Bar MeasureBar(bool zoomed)
+    {
+        Require(IsZoomed(Handle)==zoomed,"unexpected window state at caption measurement");
+        double Logical(int value)=>value*96d/DeviceDpi;
+        var controls=new Dictionary<string,DesktopEvidence.Target>();
+        void Probe(Button button,string action,bool snap=false)
+        {
+            var box=RectangleToClient(button.RectangleToScreen(button.ClientRectangle));
+            Require(button.Visible && button.Enabled && box==button.Bounds &&
+                ClientRectangle.Contains(box) && box.Bottom<=viewport.Top,$"{action} clipped or inactive at {box}");
+            bool Hits(Point point)=>GetChildAtPoint(point)==button && NativeHit(point)==(snap?HtMaxButton:1) &&
+                SendMessageW(button.Handle,NcHitTest,0,Pack(PointToScreen(point)))==(snap?-1:1);
+            int middle=box.Top+box.Height/2;
+            bool hit=Hits(new Point(box.Left+box.Width/2,middle)) &&
+                Hits(new Point(box.Left,box.Top)) && Hits(new Point(box.Right-1,box.Top)) &&
+                Hits(new Point(box.Left,box.Bottom-1)) && Hits(new Point(box.Right-1,box.Bottom-1));
+            Require(hit && NativeHit(new Point(box.Left-1,middle))==HtCaption &&
+                NativeHit(new Point(box.Right,middle))==HtCaption,$"{action} hit area or adjacent drag gap at {box}");
+            controls.Add(action,new DesktopEvidence.Target(
+                new[]{Logical(box.Left),Logical(box.Top),Logical(box.Width),Logical(box.Height)},hit));
+        }
+        Probe(minimize,"minimize");
+        Probe(maximize,zoomed?"restore":"maximize",true);
+        Probe(dismiss,"close");
+        return new DesktopEvidence.Bar(Logical(ClientSize.Width),Logical(viewport.Top),controls);
+    }
+
+    private DesktopEvidence.Window CheckFrame(string code,string path)
     {
         Show();
         Application.DoEvents();
@@ -111,6 +145,7 @@ internal abstract partial class GuideFrame
                 $"caption geometry {Bounds}, {minimize.Bounds}, {maximize.Bounds}, {dismiss.Bounds}");
         }
         Positions();
+        var normalBar=MeasureBar(false);
         bool dark=Colors==PanelPalette.Dark;
         int Shade(Bitmap image,Rectangle b)=>Enumerable.Range(b.Top,b.Height)
             .Min(y=>Enumerable.Range(b.Left,b.Width).Min(x=>dark?255-image.GetPixel(x,y).R:(int)image.GetPixel(x,y).R));
@@ -142,8 +177,6 @@ internal abstract partial class GuideFrame
             Require(!HasGlyph(normal,maximize,Glyph.Maximize),"missing button escaped detection");
         }
 
-        static IntPtr Pack(Point p)=>((p.Y&65535)<<16)|(p.X&65535);
-        int NativeHit(Point p)=>(int)SendMessageW(Handle,NcHitTest,0,Pack(PointToScreen(p)));
         Point Center()=>new(maximize.Left+maximize.Width/2,maximize.Top+maximize.Height/2);
         Point title=new(Px(40),Px(18));
         Require(NativeHit(title)==HtCaption && NativeHit(new Point(1,1))==13 &&
@@ -164,29 +197,43 @@ internal abstract partial class GuideFrame
         ClickMax(title);
         Require(Bounds==saved && !Capture,"press cancellation");
         ClickMax(Center());
-        Require(IsZoomed(Handle) && Bounds==Screen.FromControl(this).WorkingArea,$"maximize work area {Bounds}");
+        bool maximized=IsZoomed(Handle) && Bounds==Screen.FromControl(this).WorkingArea;
+        Require(maximized,$"maximize work area {Bounds}");
         Positions();
+        var maximizedBar=MeasureBar(true);
+        NameOf(minimize,0);
         NameOf(maximize,2);
+        NameOf(dismiss,3);
         using(var zoomed=CaptureGuide())
+        {
+            Require(HasGlyph(zoomed,minimize,Glyph.Minimize),"maximized minimize pixels");
+            Require(HasGlyph(zoomed,dismiss,Glyph.Close),"maximized close pixels");
             if(!HasGlyph(zoomed,maximize,Glyph.Restore))
             {
                 zoomed.Save(Path.ChangeExtension(path,"restore.png"),ImageFormat.Png);
                 throw new InvalidDataException($"Guide restore pixels {maximize.Bounds} on {zoomed.Size}");
             }
+        }
         var enter=Message.Create(maximize.Handle,0x100,(int)Keys.Enter,0);
-        Require(maximize.PreProcessMessage(ref enter) && !IsZoomed(Handle) && Bounds==saved,"keyboard restore");
+        bool restored=maximize.PreProcessMessage(ref enter) && !IsZoomed(Handle) && Bounds==saved;
+        Require(restored,"keyboard restore");
         NameOf(maximize,1);
         SendMessageW(Handle,NcDouble,HtCaption,Pack(PointToScreen(title)));
         Require(IsZoomed(Handle),"caption double click");
         ClickMax(Center());
-        Require(Bounds==saved,"restore original position");
+        restored=restored && !IsZoomed(Handle) && Bounds==saved;
+        Require(restored,"restore original position");
         Require(SelectNextControl(maximize,false,true,true,true) && ActiveControl==minimize,"reverse tab");
         SendSpaceForTest(minimize);
-        Require(IsIconic(Handle),"minimize");
+        bool minimized=IsIconic(Handle);
+        Require(minimized,"minimize");
         SendMessageW(Handle,0x112,0xf120,0); // WM_SYSCOMMAND, SC_RESTORE
         Require(!IsIconic(Handle) && Bounds==saved,"restore minimized window");
         dismiss.PerformClick();
-        Require(!IsHandleCreated,"close");
+        bool closed=!IsHandleCreated;
+        Require(closed,"close");
+        return new DesktopEvidence.Window(new DesktopEvidence.Effects(minimized,maximized,restored,closed),
+            new DesktopEvidence.States(normalBar,maximizedBar));
     }
 
     internal static int VerifyFrame(string path)
@@ -219,6 +266,7 @@ internal abstract partial class GuideFrame
 
     private static void CheckCaptions(string path)
     {
+        var evidence=DesktopEvidence.Begin();
         foreach(int dpi in new[]{96,120,144,192})
         foreach(var shape in Enum.GetValues<Glyph>())
         {
@@ -248,11 +296,16 @@ internal abstract partial class GuideFrame
                 preview.Select(mode);
                 var suffix=mode==PanelTheme.Dark?"dark.png":"png";
                 using var guide=new BrowserGuide(true,preview);
-                guide.CheckFrame(code,Path.ChangeExtension(path,suffix));
+                var guideResult=guide.CheckFrame(code,Path.ChangeExtension(path,suffix));
+                evidence?.Record(nameof(BrowserGuide),guideResult);
                 Console.WriteLine($"PASS complete guide HWND {code} {mode} at {guide.DeviceDpi} dpi, caption pixels, hit tests, keyboard and window commands");
-                AiController.Test(controller=>controller.CheckFrame(code,Path.ChangeExtension(path,"controller."+suffix)),preview);
+                AiController.Test(controller=>{
+                    var result=controller.CheckFrame(code,Path.ChangeExtension(path,"controller."+suffix));
+                    evidence?.Record(nameof(AiController),result);
+                },preview);
                 Console.WriteLine($"PASS complete controller HWND {code} {mode}, launch routing, saved settings and caption tests");
             }
         });
+        evidence?.Complete();
     }
 }

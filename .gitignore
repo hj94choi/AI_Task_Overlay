@@ -3,6 +3,9 @@
 !/.gitignore
 !/.gitattributes
 !/AGENTS.md
+!/Desktop_Windows.json
+!/Design_Reference.json
+!/LICENSE
 !/AI.md
 !/WEB.md
 !/Browser/
@@ -17,13 +20,16 @@
 !/Codex_Buddy.csproj
 !/NuGet.Config
 !/app.manifest
-!/Build_Codex_Buddy.cmd
+!/Build_Task_Pori.cmd
 !/_project/
 !/_project/browser/
 !/_project/browser/*.test.cjs
 !/_project/build/
 !/_project/build/*.cmd
 !/_project/build/*.ps1
+!/_project/build/Package_Release.py
+!/_project/build/Test_Package.py
+!/_project/build/Check_Design.py
 !/_project/link/
 !/_project/link/*.cpp
 !/_project/link/*.h
@@ -34,6 +40,7 @@
 /_project/assets/
 /_project/local/
 /.build/
+/_build/
 /bin/
 /obj/
 *.buddy

@@ -9,7 +9,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "git $($Arguments[0]) failed" }
         return $result
     }
-    $allowed = '^(?:\.gitignore|\.gitattributes|(?:AGENTS|AI|WEB|README|RELEASE|SECURITY)\.md|[a-zA-Z][a-zA-Z0-9_]*\.cs|Codex_Buddy\.csproj|Build_Codex_Buddy\.cmd|app\.manifest|NuGet\.Config|Browser/(?:manifest\.json|(?:detect|worker|status)\.js|status\.(?:css|html))|_project/browser/[A-Za-z]+\.test\.cjs|_project/build/[a-zA-Z0-9_]+\.(?:cmd|ps1)|_project/(?:link|setup)/[a-zA-Z0-9_]+\.(?:cpp|rc|h))$'
+    $allowed = '^(?:\.gitignore|\.gitattributes|(?:AGENTS|AI|WEB|README|RELEASE|SECURITY)\.md|[a-zA-Z][a-zA-Z0-9_]*\.cs|Codex_Buddy\.csproj|Build_(?:Task_Pori|Codex_Buddy)\.cmd|LICENSE|(?:Desktop_Windows|Design_Reference)\.json|_project/build/(?:Check_Design|Package_Release|Test_Package)\.py|app\.manifest|NuGet\.Config|Browser/(?:manifest\.json|(?:detect|worker|status)\.js|status\.(?:css|html))|_project/browser/[A-Za-z]+\.test\.cjs|_project/build/[a-zA-Z0-9_]+\.(?:cmd|ps1)|_project/(?:link|setup)/[a-zA-Z0-9_]+\.(?:cpp|rc|h))$'
     $deny = @('github'+'_pat_[a-zA-Z0-9_]{20,}', 'gh[pousr]'+'_[a-zA-Z0-9]{25,}', 'sk-'+'[a-zA-Z0-9_-]{24,}', 'BEGIN '+'(?:RSA |EC |OPENSSH )?PRIVATE KEY', '[a-z]:'+'[\\/]+Users[\\/]+(?!Public[\\/])', '[A-Za-z0-9+/]{1024}')
     $objects = @{}
     function Test-BuddyTree([string[]]$Rows) {

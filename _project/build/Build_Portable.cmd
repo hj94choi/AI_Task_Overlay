@@ -21,25 +21,29 @@ if not defined NUGET_PACKAGES set "NUGET_PACKAGES=%USERPROFILE%\.nuget\packages"
 set "TEMP=%CD%\.build\temp"
 set "TMP=%TEMP%"
 if not exist "%TEMP%" mkdir "%TEMP%" || exit /b 1
-set "bundle=-r win-x64 -p:SelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true"
+set "bundle=-p:StockIcon=true -r win-x64 -p:SelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true"
 dotnet restore Codex_Buddy.csproj --configfile NuGet.Config %bundle% || goto restore_failed
 dotnet publish Codex_Buddy.csproj -c Release --no-restore %bundle% -p:UseSharedCompilation=false -o .build\portable || exit /b 1
 if not exist ".build\portable\Codex_Buddy.exe" exit /b 1
 ".build\portable\Codex_Buddy.exe" --test || exit /b 1
+set "BUDDY_DESKTOP_BUILD=packaged"
 ".build\portable\Codex_Buddy.exe" --guide-test .build\guide-portable.png || exit /b 1
+set "BUDDY_DESKTOP_BUILD="
+if not exist "_build\Desktop_Controls.json" exit /b 1
 call "_project\build\Build_Setup.cmd" || exit /b 1
-if not exist ".build\setup\Codex_Buddy_Setup.exe" exit /b 1
-".build\setup\Codex_Buddy_Setup.exe" --self-test
+if not exist ".build\setup\Task_Pori_Setup.exe" exit /b 1
+".build\setup\Task_Pori_Setup.exe" --self-test
 set "testResult=%errorlevel%"
 if not "%testResult%"=="0" (
     echo Installer extraction and shortcut verification failed with code %testResult%. 1>&2
     exit /b %testResult%
 )
-echo Verified .build\setup\Codex_Buddy_Setup.exe
+python -I -B _project\build\Package_Release.py --stamp-setup || exit /b 1
+echo Verified .build\setup\Task_Pori_Setup.exe
 exit /b 0
 
 :missing
-echo Run Build_Codex_Buddy.cmd before packaging the Windows x64 installer. 1>&2
+echo Run Build_Task_Pori.cmd before packaging the Windows x64 installer. 1>&2
 exit /b 1
 
 :restore_failed

@@ -209,7 +209,7 @@ internal static partial class PetSprites
                 !original.AsSpan().SequenceEqual(selected.Png) || !original.AsSpan().SequenceEqual(reopened?.Png) ||
                 selected.Frames[(7,0)].GetPixel(96,108).A != 255 || Import(folder, source, ref current))
                 throw new InvalidDataException("Invalid or duplicate selection changed the active pet.");
-            if (!Restore(folder, ref current) || current?.Source is not ("embedded" or "builtin") ||
+            if (!Restore(folder, ref current) || current?.Source!="builtin" ||
                 ReadLocal(folder) != null || !File.Exists(source) || !File.Exists(manual) ||
                 !File.Exists(Path.Combine(folder, "imports", selected.Key + ".png")))
                 throw new InvalidDataException("Restore did not preserve the supplied pet.");

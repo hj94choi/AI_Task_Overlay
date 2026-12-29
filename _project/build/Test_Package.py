@@ -1,0 +1,87 @@
+"""Exercise release boundaries with synthetic inputs, without installing anything."""
+
+import importlib.util
+import io
+import json
+from pathlib import Path
+import struct
+import unittest
+from unittest.mock import patch
+import zipfile
+
+
+spec = importlib.util.spec_from_file_location("release", Path(__file__).with_name("Package_Release.py"))
+release = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(release)
+
+
+def frame(size):
+    return release.PNG + struct.pack(">II", size, size) + b"synthetic"
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        frames = [frame(2**n) for n in range(2, 9)]
+        images = b"".join(frames)
+        icon = struct.pack("<HHH", 0, 1, 7)
+        for i, data in enumerate(frames):
+            icon += struct.pack("<8xII", len(data), 6 + 7*16 + i*len(data))
+        self.files = {release.ICON: icon + images, release.LINK: b"MZhelper" + images,
+                      "dev": b"MZdev", "app": b"MZapp" + images, "input": b"reviewed"}
+        self.setup = b"MZsetup" + images + self.files["app"] + self.files[release.LINK]
+        windows = {"AiController", "BrowserGuide"}
+        inventory = dict(version=1, sources=["input"], windows=dict.fromkeys(windows, {}),
+                         builds={"development": "dev", "packaged": "app"})
+        self.files[release.INVENTORY] = json.dumps(inventory).encode()
+        effects = dict(minimize=True, maximize=True, restore=True, close=True)
+        states = {state: dict(controls={name: dict(hit=True) for name in ("minimize", toggle, "close")})
+                  for state, toggle in (("normal", "maximize"), ("maximized", "restore"))}
+        measurements = {name: dict(effects=effects, states=states) for name in windows}
+        self.report = dict(version=1, inputs={n: release.digest(self.files[n]) for n in [release.INVENTORY, "input"]},
+                           builds={k: dict(windows=measurements, sha256=release.digest(self.files[n]))
+                                   for k, n in inventory["builds"].items()})
+
+    def verify(self):
+        self.files[release.REPORT] = json.dumps(self.report).encode()
+        with patch.object(release, "read", side_effect=self.files.__getitem__):
+            return release.verify_build(self.setup)
+
+    def test_shared_archive_excludes_unselected_files(self):
+        self.assertEqual(self.verify()[release.SETUP], release.digest(self.setup))
+        self.files["sample.buddy"] = b"user data"
+        with zipfile.ZipFile(io.BytesIO(release.archive({"Setup.exe": self.setup}))) as z:
+            self.assertEqual(z.namelist(), ["Setup.exe"])
+            self.assertEqual(z.read("Setup.exe"), self.setup)
+
+    def test_unexpected_image(self):
+        self.setup += frame(1536)
+        with self.assertRaisesRegex(ValueError, "Unexpected image"):
+            self.verify()
+
+    def test_changed_source(self):
+        self.files["input"] = b"modified"
+        with self.assertRaisesRegex(ValueError, "inputs changed"):
+            self.verify()
+
+    def test_changed_application(self):
+        self.files["app"] += b"changed"
+        with self.assertRaisesRegex(ValueError, "Changed packaged"):
+            self.verify()
+
+    def test_mismatched_helper_in_setup(self):
+        self.setup = self.setup.replace(b"MZhelper", b"MZold")
+        with self.assertRaisesRegex(ValueError, "payload differs"):
+            self.verify()
+
+    def test_failed_window_action(self):
+        self.report["builds"]["packaged"]["windows"]["AiController"]["effects"]["close"] = False
+        with self.assertRaisesRegex(ValueError, "close"):
+            self.verify()
+
+    def test_existing_directory_is_never_replaced(self):
+        with self.assertRaisesRegex(ValueError, "new output directory"):
+            release.package(Path.cwd(), None)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,14 +1,14 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-Reports one synchronous task to Codex Buddy. The default provider is custom.
+Reports one synchronous task to Task Pori. The default provider is custom.
 .EXAMPLE
 .\Invoke_BuddyTask.ps1 -Provider ollama -CommandName ollama -Arguments @('run','<installed-local-model>','Hello')
 .EXAMPLE
 .\Invoke_BuddyTask.ps1 -Task { Get-Date }
 .NOTES
 Use -CommandName for a native executable. In -Task, throw on failure of any
-nested process. Only the provider, status and a random ID are passed to Buddy.
+nested process. Only the provider, status and a random ID are passed to Task Pori.
 #>
 [CmdletBinding(DefaultParameterSetName='Task', PositionalBinding=$false)]
 param(
@@ -33,7 +33,7 @@ function Send-BuddyTaskSignal {
     try { $null = & $Sender '--ai-event' $Source $State $Key }
     catch {
         # Reporting failures must not abort the task or replace its error.
-        Write-Warning -WarningAction Continue "Codex Buddy could not receive the $State event."
+        Write-Warning -WarningAction Continue "Task Pori could not receive the $State event."
     }
 }
 
@@ -108,7 +108,7 @@ $notify = {
     if (-not [IO.File]::Exists($exe)) {
         $exe = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\Codex_Buddy\Codex_Buddy.exe'
     }
-    if (-not [IO.File]::Exists($exe)) { throw 'Missing Codex Buddy.' }
+    if (-not [IO.File]::Exists($exe)) { throw 'Missing Task Pori.' }
     # The sender may start a longer-lived overlay. Wait only for the sender.
     $process = Start-Process -FilePath $exe -ArgumentList $args -WindowStyle Hidden -PassThru -ErrorAction Stop
     try {

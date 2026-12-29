@@ -139,7 +139,7 @@ internal sealed class Overlay : Form
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
         AutoScaleMode=AutoScaleMode.None;
-        ShowInTaskbar=false; TopMost=options.AlwaysOnTop; Text=PetSprites.Name+" · Codex Buddy";
+        ShowInTaskbar=false; TopMost=options.AlwaysOnTop; Text=PetSprites.Name+" · Task Pori";
         Artwork.TopMost=TopMost;
         AccessibleName=Text;
         ApplySize();
@@ -289,7 +289,7 @@ internal sealed class Overlay : Form
         Face next=sources.Describe(status.Display);
         if(restart && next!=Current) animation.Restart();
         Current=next;
-        Text=PetSprites.Name+" · Codex Buddy · "+Current.Text;
+        Text=PetSprites.Name+" · Task Pori · "+Current.Text;
         AccessibleName=Text;
         if(tray!=null)tray.Text=Text;
         Animate();
@@ -472,7 +472,7 @@ internal sealed class Overlay : Form
             MessageBox.Show(this,T("언어 설정을 저장하지 못했습니다. 폴더 쓰기 권한과 저장 공간을 확인해 주세요.",
                 "Couldn’t save the language. Check write permissions and free space.",
                 "言語設定を保存できませんでした。フォルダーの書き込み権限と空き容量を確認してください。"),
-                "Codex Buddy",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                "Task Pori",MessageBoxButtons.OK,MessageBoxIcon.Warning);
     }
 
     private void Transfer(bool importing)
@@ -553,7 +553,7 @@ internal sealed class Overlay : Form
             MessageBox.Show(T("Codex 작업 알림 소리 설정을 저장하지 못했습니다. 설정 파일을 확인해 주세요.",
                             "Couldn’t save Codex task sounds. Check the configuration file.",
                             "Codex のタスク通知音を保存できませんでした。設定ファイルを確認してください。"),
-                            PetSprites.Name+" · Codex Buddy",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                            PetSprites.Name+" · Task Pori",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
     }
     private void ApplySize()

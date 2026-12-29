@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <Version>0.10.2</Version>
+    <Version>0.11.0</Version>
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
@@ -15,19 +15,21 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NuGetAudit>false</NuGetAudit>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon Condition="'$(BootstrapIcon)' != 'true' and '$(UseLocalPet)' != 'false' and Exists('_project/local/Codex_Buddy.ico')">_project/local/Codex_Buddy.ico</ApplicationIcon>
-    <Product>Codex Buddy</Product>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Authors>Task Pori contributors</Authors>
+    <AssemblyTitle>Task Pori</AssemblyTitle>
+    <ApplicationIcon Condition="'$(StockIcon)' == 'true'">.build/Task_Pori.ico</ApplicationIcon>
+    <Product>Task Pori</Product>
     <Description>Desktop companion for AI tasks</Description>
     <AssemblyName>Codex_Buddy</AssemblyName>
     <RootNamespace>Codex_Buddy</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="*.cs" />
     <EmbeddedResource Include="Browser/manifest.json;Browser/detect.js;Browser/worker.js;Browser/status.html;Browser/status.css;Browser/status.js">
       <LogicalName>Browser.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
-  </ItemGroup>
-  <ItemGroup Condition="'$(UseLocalPet)' != 'false' and Exists('_project/local/spritesheet.png')">
-    <EmbeddedResource Include="_project/local/spritesheet.png" LogicalName="spritesheet.png" />
-    <EmbeddedResource Include="_project/local/name.txt" Condition="Exists('_project/local/name.txt')" LogicalName="name.txt" />
   </ItemGroup>
 </Project>

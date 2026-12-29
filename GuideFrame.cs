@@ -61,7 +61,7 @@ internal abstract partial class GuideFrame : Form
         Colors=appearance.Palette;
         displayedMode=appearance.Mode;
         displayedLanguage=Code;
-        Text="Codex Buddy   ·   "+title();
+        Text="Task Pori   ·   "+title();
         ShowIcon=false;
         StartPosition=FormStartPosition.Manual;
         FormBorderStyle=FormBorderStyle.None;
@@ -178,7 +178,7 @@ internal abstract partial class GuideFrame : Form
         Colors=palette;
         BackColor=Colors.Window;
         ForeColor=Ink;
-        Text="Codex Buddy   ·   "+title();
+        Text="Task Pori   ·   "+title();
         minimize.Describe(Glyph.Minimize,T("최소화","Minimize","最小化"),tips);
         dismiss.Describe(Glyph.Close,T("닫기","Close","閉じる"),tips);
         presentation?.Invoke();

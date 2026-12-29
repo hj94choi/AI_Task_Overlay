@@ -96,7 +96,7 @@ internal static class Program
         catch (Exception ex)
         {
             if (args.Length>0) Console.Error.WriteLine(ex);
-            else MessageBox.Show(UiLanguage.T("캐릭터를 열 수 없습니다.","Could not open the character.","キャラクターを開けません。")+"\n"+ex.Message,"Codex Buddy");
+            else MessageBox.Show(UiLanguage.T("캐릭터를 열 수 없습니다.","Could not open the character.","キャラクターを開けません。")+"\n"+ex.Message,"Task Pori");
             return 1;
         }
     }
@@ -124,6 +124,14 @@ internal static class Program
             case "--preview": PetSprites.Preview(args[1]);return 0;
             case "--badge-preview": BadgePreview.Save(args[1]);return 0;
             case "--test":
+                var allowed=new HashSet<string>(StringComparer.Ordinal) {
+                    "Browser.manifest.json","Browser.detect.js","Browser.worker.js",
+                    "Browser.status.html","Browser.status.js","Browser.status.css"
+                };
+                if(!allowed.SetEquals(typeof(Program).Assembly.GetManifestResourceNames()) ||
+                    PetSprites.Source!="builtin" || PetSprites.ExportPet().Png!=null)
+                    throw new InvalidDataException("Unexpected resources or custom pet in stock build.");
+                Console.WriteLine("PASS built-in robot and exact resource inventory");
                 Activity.Test();
                 AiActivity.Test();
                 AiSignals.Test();

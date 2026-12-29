@@ -1,4 +1,4 @@
-# Codex Buddy contributor guide
+# Task Pori contributor guide
 
 Use the current [Agent Core specification](https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md) and [development standards](https://github.com/hj94choi/Agent_Core/blob/main/Engineering_Standards/DEVELOPMENT.md) when changing this project. Run the checks below locally. The app and browser extension work without a Core checkout.
 
@@ -11,4 +11,6 @@ Use the current [Agent Core specification](https://github.com/hj94choi/Agent_Cor
 - Require visible, usable language and theme selectors in both the AI controller and extension popup before release. Check all nine combinations of Korean, English and Japanese with System, Dark and White on each surface. Verify live system changes, restart persistence and independence of `language.txt`, `appearance.txt`, `controller.json` and browser profile settings.
 - Verify each app-owned window in full, including its title bar, controls and edges. Inspect `.build\guide.png` and `.build\guide.controller.png` from `--guide-test` and their dark variants in all three languages. Follow [RELEASE.md](RELEASE.md) for the caption design, real window actions, keyboard access, localized names and DPI checks.
 - Keep body controls and typography consistent across both desktop windows and the extension popup. See the [panel design checks](RELEASE.md#panel-design-checks). Keep the expected values in PanelDesignTests and Worker.test.cjs independent of implementation defaults.
-- Run `.\Build_Codex_Buddy.cmd` on an interactive Windows desktop and `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` for the extension. Follow the release checklist for the installer and lifecycle. Use synthetic data. Preserve existing shortcuts and settings. Do not capture other windows or play audio automatically.
+- Run `.\Build_Task_Pori.cmd` on an interactive Windows desktop and `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` for the extension. Follow the release checklist for the installer and lifecycle. Use synthetic data. Preserve existing shortcuts and settings. Do not capture other windows or play audio automatically.
+
+- Maintain one installer and built-in robot. Keep all custom media in user settings. Check [Desktop_Windows.json](Desktop_Windows.json) and [Design_Reference.json](Design_Reference.json), then follow [release verification](RELEASE.md#release-build). Never publish user settings, loose build folders or raw setup files.
