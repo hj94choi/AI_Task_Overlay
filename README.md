@@ -86,7 +86,7 @@ The installer keeps the existing folder and executable names, startup shortcut, 
 
 ## Build and verify
 
-The Windows entry point is [Program.cs](_project/src/Program.cs). [Application code](_project/src/) and [self-tests](_project/tests/) are grouped by feature. The project compiles both into the same assembly so the test commands can exercise private state. [Browser](Browser/) contains the extension, separate from the [Windows browser integration](_project/src/Browser/).
+The Windows entry point is `_project/src/Program.cs`. Application code in `_project/src/` and self-tests in `_project/tests/` are grouped by feature. Both compile into the same assembly so the tests can exercise private state. The extension in `Browser/` is separate from its Windows integration in `_project/src/Browser/`.
 
 Use Git, .NET 10 SDK, Node.js 22 or later, Python 3.11 or later, Visual Studio Build Tools with x64 C++ and the Windows SDK on an interactive Windows x64 desktop.
 
