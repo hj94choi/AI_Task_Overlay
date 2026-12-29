@@ -286,7 +286,7 @@ internal static partial class PetSprites
         }
     }
 
-    // Comparison sheets always show the built-in robot, even in private builds.
+    // Comparison sheets always use the built-in robot, regardless of the user selection.
     internal static Bitmap RenderRobot(Face face,long milliseconds,int position)
     {
         var f=Frame(face.Pose,milliseconds,true);

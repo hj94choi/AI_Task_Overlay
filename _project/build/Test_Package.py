@@ -3,6 +3,7 @@
 import importlib.util
 import io
 import json
+import re
 from pathlib import Path
 import struct
 import unittest
@@ -52,6 +53,18 @@ class PackageTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(release.archive({"Setup.exe": self.setup}))) as z:
             self.assertEqual(z.namelist(), ["Setup.exe"])
             self.assertEqual(z.read("Setup.exe"), self.setup)
+
+    def test_release_does_not_offer_a_second_build(self):
+        obsolete = re.compile(
+            r"_project[/\\](?:local|assets)\b|UseLocalPet|(?:personal|private) builds?\b"
+            r"|개인(?:용으로 별도)? 빌드", re.IGNORECASE)
+        patterns = ("*.md", "*.cs", "*.csproj", "*.cmd", "_project/build/*.cmd",
+                    "_project/build/*.ps1", "_project/setup/*.rc", "_project/link/*.rc")
+        for pattern in patterns:
+            for path in release.ROOT.glob(pattern):
+                with self.subTest(source=path.name):
+                    match = obsolete.search(path.read_text(encoding="utf-8-sig"))
+                    self.assertIsNone(match, "Keep custom media in the user profile only")
 
     def test_unexpected_image(self):
         self.setup += frame(1536)

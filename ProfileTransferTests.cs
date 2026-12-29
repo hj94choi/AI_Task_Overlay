@@ -108,8 +108,8 @@ internal static class ProfileTransferTests
 
     public static void Run()
     {
-        // Program --test starts on the bundled selection. Never persist that
-        // selection in an archive: a private build may contain personal artwork.
+        // Start with the built-in robot. Use only the synthetic sheet from
+        // MakeArchive for transfer checks so no user files are read.
         var initial=(PetSprites.Source,PetSprites.Name);
         Check(initial.Source=="builtin","expected a bundled starting pet");
         var temp=Directory.CreateTempSubdirectory("Buddy_Transfer_");
