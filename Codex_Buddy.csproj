@@ -27,7 +27,9 @@
     <RootNamespace>Codex_Buddy</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs" />
+    <Compile Include="_project/src/**/*.cs" />
+    <!-- The app's self-tests exercise private members through partial classes. -->
+    <Compile Include="_project/tests/**/*.cs" />
     <EmbeddedResource Include="Browser/manifest.json;Browser/detect.js;Browser/worker.js;Browser/status.html;Browser/status.css;Browser/status.js">
       <LogicalName>Browser.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

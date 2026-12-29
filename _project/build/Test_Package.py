@@ -21,6 +21,25 @@ def frame(size):
 
 
 class PackageTests(unittest.TestCase):
+    def test_csharp_layout(self):
+        root = release.ROOT
+        project = release.ET.fromstring(release.read(release.PROJECT))
+        patterns = [item.get("Include") for item in project.iter("Compile")]
+        self.assertEqual(project.findtext(".//EnableDefaultCompileItems"), "false")
+        self.assertCountEqual(patterns, ["_project/src/**/*.cs", "_project/tests/**/*.cs"])
+        self.assertFalse(list(root.glob("*.cs")), "Move root C# files under _project/src or _project/tests")
+        sources = {p.relative_to(root).as_posix() for pattern in patterns for p in root.glob(pattern)}
+        self.assertIn("_project/src/Program.cs", sources)
+        self.assertTrue(any(s.startswith("_project/tests/") for s in sources))
+        for name in sources:
+            if name != "_project/src/Program.cs":
+                self.assertGreaterEqual(len(name.split("/")), 4, f"Choose a feature directory for {name}")
+            if name.endswith(("Test.cs", "Tests.cs")):
+                self.assertTrue(name.startswith("_project/tests/"), f"Move {name} under _project/tests")
+        for plan in (release.INVENTORY, "Design_Reference.json"):
+            paths = json.loads(release.read(plan))["sources"]
+            self.assertCountEqual([p for p in paths if p.endswith(".cs")], sources, plan)
+
     def test_public_entry_points(self):
         project = release.ET.fromstring(release.read(release.PROJECT))
         title = project.findtext(".//Product")
@@ -83,7 +102,8 @@ class PackageTests(unittest.TestCase):
         obsolete = re.compile(
             r"_project[/\\](?:local|assets)\b|UseLocalPet|(?:personal|private) builds?\b"
             r"|개인(?:용으로 별도)? 빌드", re.IGNORECASE)
-        patterns = ("*.md", "*.cs", "*.csproj", "*.cmd", "_project/build/*.cmd",
+        patterns = ("*.md", "_project/src/**/*.cs", "_project/tests/**/*.cs",
+                    "*.csproj", "*.cmd", "_project/build/*.cmd",
                     "_project/build/*.ps1", "_project/setup/*.rc", "_project/link/*.rc")
         for pattern in patterns:
             for path in release.ROOT.glob(pattern):

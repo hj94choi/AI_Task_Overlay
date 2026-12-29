@@ -16,12 +16,19 @@
 !/README.md
 !/RELEASE.md
 !/SECURITY.md
+# Surface stray root files so the layout checks can report them.
 !/*.cs
 !/Codex_Buddy.csproj
 !/NuGet.Config
 !/app.manifest
 !/Build_AI_Task_Overlay.cmd
 !/_project/
+!/_project/src/
+!/_project/src/**/
+!/_project/src/**/*.cs
+!/_project/tests/
+!/_project/tests/**/
+!/_project/tests/**/*.cs
 !/_project/browser/
 !/_project/browser/*.test.cjs
 !/_project/build/
