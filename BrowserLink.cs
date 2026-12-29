@@ -29,10 +29,14 @@ internal static class BrowserLink
     private static string Exe=>Environment.ProcessPath??throw new IOException();
     private static string Label=>T("웹 브라우저","Web browser","ウェブブラウザー");
     // Existing installations keep their native host ID, extension key and executable path.
+    private const string Title="AI Task Overlay";
+    private const string PreviousTitle="Task Pori";
     private const string LegacyTitle="Codex Buddy";
-    private static byte[] Host(string exe,bool legacy=false)=>JsonSerializer.SerializeToUtf8Bytes(new {
-        name=Name,description=(legacy?LegacyTitle:"Task Pori")+" web chat status",path=exe,type="stdio",allowed_origins=new[]{Origin}
+    private static byte[] Host(string exe,string title=Title)=>JsonSerializer.SerializeToUtf8Bytes(new {
+        name=Name,description=title+" web chat status",path=exe,type="stdio",allowed_origins=new[]{Origin}
     });
+    private static bool PreviousHost(string path,string exe)=>
+        Same(path,Host(exe,PreviousTitle)) || Same(path,Host(exe,LegacyTitle));
 
     private static IOException Conflict()=>new(T(
         "다른 설치 파일이나 연결 설정이 있어 변경하지 않았습니다. 기존 폴더와 등록 경로를 확인해 주세요.",
@@ -66,12 +70,12 @@ internal static class BrowserLink
     }
 
     // Allow only exact published bytes for this filename. A partial upgrade may
-    // contain a mix of 0.6.0, 0.9.0, 0.10.x and files identical to the new package.
+    // contain a mix of 0.6.0, 0.9.0, 0.10.x, 0.11.0 and the new package.
     private static bool Stock(string path,string exe,string? backup=null)
     {
         string name=Path.GetFileName(path);
         string source=backup??path;
-        if(name==Name+".json")return Same(source,Host(exe,legacy:true));
+        if(name==Name+".json")return PreviousHost(source,exe);
         if(!Assets.Contains(name) || new FileInfo(source).Length>65536)return false;
         Plain(source);
         string hash=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
@@ -81,17 +85,23 @@ internal static class BrowserLink
                                   or "5A2D02CBBE4EFD226D6D5D63D5E805FC0AC29BD5DFFCCF32431FEEF8C4F7F8BD"
                                   or "3464030265F2F73BDAD079CA5165AFC2BCB2B8B467080BC1E9A1CE23C6492041"
                                   or "7CA805A9E535972A37AB429D08B8D3BBFC590828B297B18234AAFD19FC0880CE"
-                                  or "77C7332F9374C09F0A4641C7D23E8C72C16D62289FE537FBA9A2E58D608452FF",
+                                  or "77C7332F9374C09F0A4641C7D23E8C72C16D62289FE537FBA9A2E58D608452FF"
+                                  or "243F304B7E0BEAC94CDC442F0FB47A8F41C8380E0645608CCE3A48FA8A54D7AA",
             "status.js"=>hash is "6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8"
                               or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019"
-                              or "99548AA54C23581F59637B600CB338DF80A0003A61071862BBA0639D67294B06",
-            "worker.js"=>hash=="F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849",
+                              or "99548AA54C23581F59637B600CB338DF80A0003A61071862BBA0639D67294B06"
+                              or "93254C50DF126A32E72910A1BE70ECD8454F5ED91EE2EC144AFA7C4A3B305042",
+            "worker.js"=>hash is "F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849"
+                              or "B001D38EBABD1D0EB7534AF0A7D4332E9A189247935ED88E1C1C46F411E1AD86",
             "status.html"=>hash is "C9CEAB7A288FB1769D9635C12F10D93858C6F9C599B343164557837174BC74FE"
                                 or "E19F3364DF214AEDD1E7284134CF575CE619929660FDCC3881FF0DBF9453E284"
-                                or "B77C3E86F0A94474C9A24C91ECF4AB5F967631E9CB3D867A20E4B360FA092D1A",
+                                or "B77C3E86F0A94474C9A24C91ECF4AB5F967631E9CB3D867A20E4B360FA092D1A"
+                                or "34536638BD89E41D64F466E63F9597AC627AB9C4DE2D8B768CD35C6DDB46C883",
             "status.css"=>hash is "F7E68DE76CC4EE4710477FD731BCE73E27E5E21F40547928F8275D4758AB32F5"
                                or "3CF4F965BE140901AACE2743D16085E2DA1CC4EF0D120B7EEF3E563233D9735D"
-                               or "BA493B9E26F1FFB1F8B9F00F33B109B525E29F7B0C85806D7B356C68CB1EFB66",
+                               or "BA493B9E26F1FFB1F8B9F00F33B109B525E29F7B0C85806D7B356C68CB1EFB66"
+                               or "D9ED241D0FDFDC3502EC783BD4B7DFDAE68B656F72E03BC2EAFA3CD47FEA6B39",
+            "detect.js"=>hash=="B5331D1F0ABB69AEF678E0B79C6369FC356A7269A254F12A0E3037CC92602A2D",
             _=>false
         };
     }
@@ -228,7 +238,7 @@ internal static class BrowserLink
 
     internal static bool IsEnabled()
     {
-        try { return Keys.All(Registered) && (Same(Manifest,Host(Exe)) || Same(Manifest,Host(Exe,legacy:true))); }
+        try { return Keys.All(Registered) && (Same(Manifest,Host(Exe)) || PreviousHost(Manifest,Exe)); }
         catch { return false; }
     }
 
@@ -357,8 +367,8 @@ internal static class BrowserLink
         string popup=Path.Combine(folder,"status.html");
         string native=Path.Combine(dir,Name+".json");
         // Reconstruct the exact pre-rename resources, including both titles.
-        byte[] Legacy(string version)=>Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(current[manifest]).Replace("0.11.0",version).Replace("Task Pori",LegacyTitle));
+        byte[] Legacy(string version,string title=LegacyTitle)=>Encoding.UTF8.GetBytes(
+            Encoding.UTF8.GetString(current[manifest]).Replace("0.12.0",version).Replace(Title,title));
         void Reject()
         {
             var before=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
@@ -381,19 +391,35 @@ internal static class BrowserLink
         File.WriteAllText(extra,"user file");
         Reject();
         File.Delete(extra);
-        File.WriteAllBytes(native,Host(Exe+".foreign",legacy:true));
+        File.WriteAllBytes(manifest,Legacy("0.11.0")); // Wrong product for that version.
         Reject();
-        File.WriteAllBytes(native,Host(Exe,legacy:true));
-        File.AppendAllText(native," ");
-        Reject();
-        File.WriteAllBytes(native,Host(Exe,legacy:true));
-        File.WriteAllBytes(manifest,Legacy("0.10.2"));
-        File.WriteAllText(popup,Encoding.UTF8.GetString(current[popup]).Replace("Task Pori",LegacyTitle));
-        // Lock the final file to exercise rollback of the extension and popup together.
-        using(var locked=File.Open(native,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
-        foreach(string version in new[]{"0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
+        foreach(string version in new[]{"0.11.0","0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
         {
-            File.WriteAllBytes(manifest,Legacy(version));
+            string title=version=="0.11.0"?PreviousTitle:LegacyTitle;
+            File.WriteAllBytes(manifest,Legacy(version,title));
+            if(version is "0.11.0" or "0.10.2")
+            {
+                File.WriteAllText(popup,Encoding.UTF8.GetString(current[popup]).Replace(Title,title));
+                File.WriteAllBytes(native,Host(Exe+".foreign",title));
+                Reject();
+                File.WriteAllBytes(native,Host(Exe,title));
+                File.AppendAllText(native," ");
+                Reject();
+                File.WriteAllBytes(native,Host(Exe,title));
+                if(version=="0.11.0")
+                {
+                    foreach(string path in current.Keys)
+                    {
+                        if(!Stock(path,Exe))throw new InvalidDataException("Unknown 0.11.0 resource: "+Path.GetFileName(path));
+                        byte[] original=File.ReadAllBytes(path);
+                        File.AppendAllText(path," ");
+                        Reject();
+                        File.WriteAllBytes(path,original);
+                    }
+                }
+                // Lock the final file to exercise rollback of the extension and popup together.
+                using(var locked=File.Open(native,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
+            }
             using(var locked=File.Open(manifest,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
             Stage(dir,Exe);
             if(current.Any(f=>!Same(f.Key,f.Value)))throw new InvalidDataException("Incomplete extension upgrade");
@@ -415,9 +441,9 @@ internal static class BrowserLink
             using var host=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir,Name+".json")));
             if(Origin!="chrome-extension://"+id+"/" ||
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
-                host.RootElement.GetProperty("description").GetString()!="Task Pori web chat status" ||
-                manifest.GetProperty("name").GetString()!="Task Pori" ||
-                manifest.GetProperty("version").GetString()!="0.11.0" ||
+                host.RootElement.GetProperty("description").GetString()!="AI Task Overlay web chat status" ||
+                manifest.GetProperty("name").GetString()!="AI Task Overlay" ||
+                manifest.GetProperty("version").GetString()!="0.12.0" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
             TestUpgrade(dir,folder);

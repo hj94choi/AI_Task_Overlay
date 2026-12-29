@@ -33,7 +33,7 @@ internal static class BadgePreview
             using var heading=new Font("Malgun Gothic",30,FontStyle.Bold,GraphicsUnit.Pixel);
             using var caption=new Font("Malgun Gothic",21,FontStyle.Bold,GraphicsUnit.Pixel);
             using var centered=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-            g.DrawString("Task Pori   ·   상태 표시 위치",heading,dark,43,24);
+            g.DrawString("AI Task Overlay   ·   상태 표시 위치",heading,dark,43,24);
             UiLanguage.Preview("ko",()=>
             {
                 void Example(int side,int x,int center,Face face,long time)

@@ -38,7 +38,7 @@ $shell=New-Object -ComObject WScript.Shell
 $link=$shell.CreateShortcut($shortcut)
 $link.TargetPath=$exe
 $link.WorkingDirectory=$dest
-$link.Description='Task Pori - start and close the overlay with Codex Desktop'
+$link.Description='AI Task Overlay - start and close the overlay with Codex Desktop'
 $link.IconLocation="$exe,0"
 $link.Save()
 $read=$shell.CreateShortcut($shortcut)

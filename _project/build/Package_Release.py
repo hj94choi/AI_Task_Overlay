@@ -1,4 +1,4 @@
-"""Assemble the three local Task Pori release archives. Never install or publish."""
+"""Assemble the three local AI Task Overlay release archives. Never install or publish."""
 
 import argparse
 import hashlib
@@ -20,9 +20,9 @@ PROJECT = "Codex_Buddy.csproj"
 INVENTORY = "Desktop_Windows.json"
 REPORT = "_build/Desktop_Controls.json"
 STAMP = ROOT / "_build/Setup_Release.json"
-SETUP = ".build/setup/Task_Pori_Setup.exe"
+SETUP = ".build/setup/AI_Task_Overlay_Setup.exe"
 LINK = ".build/publish/Codex_Buddy_Link.exe"
-ICON = ".build/Task_Pori.ico"
+ICON = ".build/AI_Task_Overlay.ico"
 EXTENSION = ("manifest.json", "worker.js", "detect.js", "status.html", "status.css", "status.js")
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
@@ -134,13 +134,13 @@ def archive(files):
 
 
 def source_archive(head):
-    source = git("archive", "--format=zip", "--prefix=Task_Pori/", head)
+    source = git("archive", "--format=zip", "--prefix=AI_Task_Overlay/", head)
     paths = git("ls-tree", "-r", "--name-only", "-z", head).decode().split("\0")[:-1]
     with zipfile.ZipFile(io.BytesIO(source)) as z:
         entries = [item.filename for item in z.infolist() if not item.is_dir()]
-        require(sorted(entries) == sorted("Task_Pori/" + name for name in paths), "Source inventory mismatch")
+        require(sorted(entries) == sorted("AI_Task_Overlay/" + name for name in paths), "Source inventory mismatch")
         for name in paths:
-            data = z.read("Task_Pori/" + name)
+            data = z.read("AI_Task_Overlay/" + name)
             require(data.replace(b"\r\n", b"\n") == read(name).replace(b"\r\n", b"\n"),
                     f"Source differs from built checkout: {name}")
     return source
@@ -167,9 +167,9 @@ def package(destination, core):
     extension = {name: read("Browser/" + name) for name in EXTENSION}
     require(json.loads(extension["manifest.json"])["version"] == version, "Extension version mismatch")
     kit = {name: read(name) for name in ("LICENSE", "README.md", "AI.md", "WEB.md")}
-    for name in ("Open_Task_Pori.cmd", "Invoke_BuddyTask.ps1"):
+    for name in ("Open_AI_Task_Overlay.cmd", "Invoke_BuddyTask.ps1"):
         kit[name] = read("_project/build/" + name)
-    kit["Task_Pori_Setup.exe"] = setup
+    kit["AI_Task_Overlay_Setup.exe"] = setup
     extension["LICENSE"] = kit["LICENSE"]
     kit.update(runtime_notices(project.findtext("PropertyGroup/TargetFramework"),
                                read(".build/portable/Codex_Buddy.exe")))
@@ -179,7 +179,7 @@ def package(destination, core):
         stage.mkdir()
         for role, data in (("source", source_archive(head)), ("extension", archive(extension)),
                            ("windows-x64", archive(kit))):
-            name = f"Task_Pori-v{version}-{role}.zip"
+            name = f"AI_Task_Overlay-v{version}-{role}.zip"
             result = stage / name
             result.write_bytes(data)
             checksum = digest(data)

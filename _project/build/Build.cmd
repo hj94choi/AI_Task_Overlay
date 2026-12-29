@@ -20,7 +20,7 @@ python -I -B _project\build\Test_Package.py || exit /b 1
 rem Generate the same robot icon for all targets, without loading the Windows user profile.
 dotnet restore Codex_Buddy.csproj --configfile NuGet.Config || exit /b 1
 dotnet build Codex_Buddy.csproj -c Release --no-restore -p:UseSharedCompilation=false -o .build\bootstrap || exit /b 1
-dotnet .build\bootstrap\Codex_Buddy.dll --icon .build\Task_Pori.ico || exit /b 1
+dotnet .build\bootstrap\Codex_Buddy.dll --icon .build\AI_Task_Overlay.ico || exit /b 1
 dotnet publish Codex_Buddy.csproj -c Release --no-restore -p:StockIcon=true -p:UseSharedCompilation=false -o .build\publish || exit /b 1
 if not exist "%app%" exit /b 1
 call "_project\build\Build_Link.cmd" || exit /b 1
@@ -30,10 +30,10 @@ if not exist ".build\publish\Codex_Buddy_Link.exe" exit /b 1
 set "BUDDY_DESKTOP_BUILD=development"
 "%app%" --guide-test .build\guide.png || exit /b 1
 set "BUDDY_DESKTOP_BUILD="
-"%app%" --preview .build\Task_Pori-Preview.png || exit /b 1
+"%app%" --preview .build\AI_Task_Overlay-Preview.png || exit /b 1
 if /i "%~1"=="--lifecycle" (
     for %%X in ("%app%") do ".build\link\LinkTest.exe" "%%~fX" || exit /b 1
 )
 call "_project\build\Build_Portable.cmd" || exit /b 1
-echo Verified both Task Pori builds and installer
+echo Verified both AI Task Overlay builds and installer
 exit /b 0

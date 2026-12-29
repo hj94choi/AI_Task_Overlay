@@ -44,11 +44,11 @@ function run(){
 }
 
 test('extension and popup use the independent product name',()=>{
-  assert.equal(manifest.version,'0.11.0');
-  assert.equal(manifest.name,'Task Pori');
+  assert.equal(manifest.version,'0.12.0');
+  assert.equal(manifest.name,'AI Task Overlay');
   assert.equal(manifest.action.default_title,manifest.name);
-  assert.match(html,/<title>Task Pori<\/title>/);
-  assert.match(html,/<header><strong>Task Pori<\/strong>/);
+  assert.match(html,/<title>AI Task Overlay<\/title>/);
+  assert.match(html,/<header><strong>AI Task Overlay<\/strong>/);
 });
 
 test('only top-level pages on the three exact HTTPS hosts',()=>{

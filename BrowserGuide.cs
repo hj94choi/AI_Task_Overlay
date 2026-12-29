@@ -113,8 +113,8 @@ internal sealed class BrowserGuide : GuideFrame
         Line(()=>T("3   아래 폴더를 확장 관리 화면으로 끌어 놓기",
             "3   Drag this folder onto the extensions page",
             "3   下のフォルダーを拡張機能の画面にドラッグ"),152,28,heading:true);
-        drag=ActionButton(()=>T("↗   Task Pori 확장 폴더","↗   Task Pori extension folder",
-            "↗   Task Pori 拡張機能フォルダー"),22,190,400,()=>GiveFolder(true),true);
+        drag=ActionButton(()=>T("↗   AI Task Overlay 확장 폴더","↗   AI Task Overlay extension folder",
+            "↗   AI Task Overlay 拡張機能フォルダー"),22,190,400,()=>GiveFolder(true),true);
         drag.MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left)origin=e.Location;};
         drag.MouseMove+=(_,e)=>{
             if(origin is not Point from || e.Button!=MouseButtons.Left ||

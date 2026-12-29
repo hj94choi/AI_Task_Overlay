@@ -215,8 +215,9 @@ internal abstract partial class GuideFrame
             }
         }
         var enter=Message.Create(maximize.Handle,0x100,(int)Keys.Enter,0);
-        bool restored=maximize.PreProcessMessage(ref enter) && !IsZoomed(Handle) && Bounds==saved;
-        Require(restored,"keyboard restore");
+        bool handled=maximize.PreProcessMessage(ref enter);
+        bool restored=handled && !IsZoomed(Handle) && Bounds==saved;
+        Require(restored,$"keyboard restore (handled={handled}, zoomed={IsZoomed(Handle)}, expected={saved}, actual={Bounds}, modifiers={ModifierKeys})");
         NameOf(maximize,1);
         SendMessageW(Handle,NcDouble,HtCaption,Pack(PointToScreen(title)));
         Require(IsZoomed(Handle),"caption double click");

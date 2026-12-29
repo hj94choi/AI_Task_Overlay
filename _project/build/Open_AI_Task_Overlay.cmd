@@ -2,7 +2,7 @@
 setlocal
 set "buddy=%LOCALAPPDATA%\Programs\Codex_Buddy\Codex_Buddy.exe"
 if not exist "%buddy%" (
-    echo Install Task Pori first using Task_Pori_Setup.exe.
+    echo Install AI Task Overlay first using AI_Task_Overlay_Setup.exe.
     pause
     exit /b 1
 )

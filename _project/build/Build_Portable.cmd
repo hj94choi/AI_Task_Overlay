@@ -31,19 +31,19 @@ set "BUDDY_DESKTOP_BUILD=packaged"
 set "BUDDY_DESKTOP_BUILD="
 if not exist "_build\Desktop_Controls.json" exit /b 1
 call "_project\build\Build_Setup.cmd" || exit /b 1
-if not exist ".build\setup\Task_Pori_Setup.exe" exit /b 1
-".build\setup\Task_Pori_Setup.exe" --self-test
+if not exist ".build\setup\AI_Task_Overlay_Setup.exe" exit /b 1
+".build\setup\AI_Task_Overlay_Setup.exe" --self-test
 set "testResult=%errorlevel%"
 if not "%testResult%"=="0" (
     echo Installer extraction and shortcut verification failed with code %testResult%. 1>&2
     exit /b %testResult%
 )
 python -I -B _project\build\Package_Release.py --stamp-setup || exit /b 1
-echo Verified .build\setup\Task_Pori_Setup.exe
+echo Verified .build\setup\AI_Task_Overlay_Setup.exe
 exit /b 0
 
 :missing
-echo Run Build_Task_Pori.cmd before packaging the Windows x64 installer. 1>&2
+echo Run Build_AI_Task_Overlay.cmd before packaging the Windows x64 installer. 1>&2
 exit /b 1
 
 :restore_failed

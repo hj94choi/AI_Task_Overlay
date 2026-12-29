@@ -96,7 +96,7 @@ internal static class Program
         catch (Exception ex)
         {
             if (args.Length>0) Console.Error.WriteLine(ex);
-            else MessageBox.Show(UiLanguage.T("캐릭터를 열 수 없습니다.","Could not open the character.","キャラクターを開けません。")+"\n"+ex.Message,"Task Pori");
+            else MessageBox.Show(UiLanguage.T("캐릭터를 열 수 없습니다.","Could not open the character.","キャラクターを開けません。")+"\n"+ex.Message,"AI Task Overlay");
             return 1;
         }
     }

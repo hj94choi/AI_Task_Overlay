@@ -309,7 +309,7 @@ internal static partial class PetSprites
             g.FillRectangle(bg,0,0,1020,352);
             using var heading=Label(24);
             using var ink=new SolidBrush(Dark);
-            g.DrawString($"{Name}  ·  Task Pori",heading,ink,38,22);
+            g.DrawString($"{Name}  ·  AI Task Overlay",heading,ink,38,22);
             var faces = new[]{ Face.Idle, new Face(Pose.Working,UiLanguage.Working), new Face(Pose.Done,UiLanguage.Done),
                                new Face(Pose.Stopped,UiLanguage.Stopped) };
             int[] times=[0,150,340,300];

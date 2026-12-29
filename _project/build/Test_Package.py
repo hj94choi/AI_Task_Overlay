@@ -21,6 +21,31 @@ def frame(size):
 
 
 class PackageTests(unittest.TestCase):
+    def test_public_entry_points(self):
+        project = release.ET.fromstring(release.read(release.PROJECT))
+        title = project.findtext(".//Product")
+        version = project.findtext(".//Version")
+        self.assertEqual(title, "AI Task Overlay")
+        self.assertEqual(title, project.findtext(".//AssemblyTitle"))
+        browser = json.loads(release.read("Browser/manifest.json"))
+        self.assertEqual((browser["name"], browser["version"]), (title, version))
+        base = title.replace(" ", "_")
+        tag = f"v{version}"
+        repo = f"https://github.com/hj94choi/{base}"
+        archive = f"{base}-{tag}-windows-x64.zip"
+        download = f"{repo}/releases/download/{tag}/{archive}"
+        readme = release.read("README.md").decode().splitlines()
+        self.assertEqual(readme[0], "# " + title)
+        self.assertEqual(readme[2].split()[:3], title.split())
+        self.assertIn("Windows desktop", readme[2])
+        intro = "\n".join(readme[:15])
+        for url in (download, download + ".sha256", f"{repo}/releases/tag/{tag}"):
+            self.assertIn(f"]({url})", intro)
+        self.assertIn(Path(release.SETUP).name, intro)
+        self.assertIn(f"Open_{base}.cmd", intro)
+        self.assertTrue(release.read(f"Build_{base}.cmd"))
+        self.assertTrue(release.read(f"_project/build/Open_{base}.cmd"))
+
     def setUp(self):
         frames = [frame(2**n) for n in range(2, 9)]
         images = b"".join(frames)

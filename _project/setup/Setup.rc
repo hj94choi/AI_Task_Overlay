@@ -1,6 +1,6 @@
 #include <winver.h>
 #include "LinkVersion.h"
-1 ICON ".build\\Task_Pori.ico"
+1 ICON ".build\\AI_Task_Overlay.ico"
 101 RCDATA ".build\\portable\\Codex_Buddy.exe"
 102 RCDATA ".build\\publish\\Codex_Buddy_Link.exe"
 1 VERSIONINFO
@@ -14,11 +14,11 @@
  BEGIN
    BLOCK "040904b0"
    BEGIN
-     VALUE "FileDescription","Task Pori offline setup\0"
+     VALUE "FileDescription","AI Task Overlay offline setup\0"
      VALUE "FileVersion",LINK_LABEL
-     VALUE "ProductName","Task Pori\0"
+     VALUE "ProductName","AI Task Overlay\0"
      VALUE "ProductVersion",LINK_LABEL
-     VALUE "OriginalFilename","Task_Pori_Setup.exe\0"
+     VALUE "OriginalFilename","AI_Task_Overlay_Setup.exe\0"
    END
  END
  BLOCK "VarFileInfo"

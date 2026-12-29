@@ -12,7 +12,7 @@
 namespace {
 using std::wstring;
 using Microsoft::WRL::ComPtr;
-constexpr wchar_t Title[]=L"Task Pori";
+constexpr wchar_t Title[]=L"AI Task Overlay";
 
 // Setup follows the current user's Windows display language independently of
 // the application's saved preference. The installer does not change either.
@@ -34,9 +34,9 @@ const wchar_t* InstallerText(const wchar_t* en,const wchar_t* ko,const wchar_t* 
     return language==Language::Korean ? ko : language==Language::Japanese ? ja : en;
 }
 const wchar_t* const ConfirmInstall=InstallerText(
-    L"Install Task Pori for this Windows account?",
-    L"현재 Windows 사용자 계정에 Task Pori를 설치할까요?",
-    L"現在の Windows ユーザーに Task Pori をインストールしますか？");
+    L"Install AI Task Overlay for this Windows account?",
+    L"현재 Windows 사용자 계정에 AI Task Overlay를 설치할까요?",
+    L"現在の Windows ユーザーに AI Task Overlay をインストールしますか？");
 const wchar_t* const InstallDetails=InstallerText(
     L"Setup works offline without administrator privileges. It adds a startup shortcut so the connection helper runs when you sign in.\n\n"
     L"Codex connects automatically. Right-click the status label to connect other AI tools or change the language.\n\n"
@@ -58,9 +58,9 @@ const wchar_t* const BrowserOption=InstallerText(
     L"웹 브라우저 연동 (Chrome · Edge 확장 프로그램)",
     L"ウェブブラウザー連携（Chrome・Edge 拡張機能）");
 const wchar_t* const InstallComplete=InstallerText(
-    L"Task Pori is installed. Show the character now?\n\n"
+    L"AI Task Overlay is installed. Show the character now?\n\n"
     L"To change the display language, right-click the status label and select “언어 / Language / 言語”. You can also connect other AI tools or import settings from this menu.\n\n"
-    L"Task Pori connects automatically when you open Codex Desktop.",
+    L"AI Task Overlay connects automatically when you open Codex Desktop.",
     L"설치가 완료되었습니다. 지금 캐릭터를 열까요?\n\n"
     L"표시 언어를 바꾸려면 상태 표시를 우클릭하고 ‘언어 / Language / 言語’를 선택하세요. 같은 메뉴에서 다른 AI를 연결하거나 설정을 불러올 수 있습니다.\n\n"
     L"Codex 데스크톱 앱을 열면 자동으로 연결됩니다.",
@@ -68,14 +68,14 @@ const wchar_t* const InstallComplete=InstallerText(
     L"表示言語を変更するには、ステータス表示を右クリックし、「언어 / Language / 言語」を選択します。同じメニューから他の AI との連携や設定の読み込みもできます。\n\n"
     L"Codex デスクトップアプリを開くと自動で連携します。");
 const wchar_t* const BrowserPrepared=InstallerText(
-    L"Task Pori is installed. The extension folder is ready.\n\n"
+    L"AI Task Overlay is installed. The extension folder is ready.\n\n"
     L"After this prompt, follow the guide to load and allow the extension in Chrome or Edge.\n\nShow the character now?",
     L"설치를 완료하고 확장 프로그램 폴더를 준비했습니다.\n\n"
     L"이 창을 닫은 뒤 안내에 따라 Chrome이나 Edge에서 확장 프로그램을 불러오고 권한을 허용해 주세요.\n\n지금 캐릭터를 열까요?",
     L"インストールが完了し、拡張機能のフォルダーを準備しました。\n\n"
     L"この画面の後に表示される案内に従って、Chrome または Edge で拡張機能を読み込み、権限を許可してください。\n\n今すぐキャラクターを表示しますか？");
 const wchar_t* const BrowserWarning=InstallerText(
-    L"Task Pori is installed, but setup could not confirm that the extension is ready to load.\n\n"
+    L"AI Task Overlay is installed, but setup could not confirm that the extension is ready to load.\n\n"
     L"To try again, right-click the status label and select “AI connections → Web browser”.\n\nShow the character now?",
     L"설치는 완료했지만 확장 프로그램을 불러올 준비가 되었는지 확인하지 못했습니다.\n\n"
     L"상태 표시를 우클릭하고 ‘AI 연결 → 웹 브라우저’에서 다시 시도하세요.\n\n지금 캐릭터를 열까요?",
@@ -106,17 +106,17 @@ const wchar_t* const StartError=InstallerText(
     L"연결 도우미를 실행하지 못했습니다. Windows에서 실행을 허용하는지 확인해 주세요.",
     L"連携ヘルパーを起動できませんでした。Windows で実行が許可されているか確認してください。");
 const wchar_t* const ShowError=InstallerText(
-    L"Task Pori is installed, but the character could not start. Check whether Windows allows Task Pori to run.",
-    L"설치는 완료했지만 캐릭터를 열지 못했습니다. Windows에서 Task Pori 실행을 허용하는지 확인해 주세요.",
-    L"インストールは完了しましたが、キャラクターを表示できませんでした。Windows で Task Pori の実行が許可されているか確認してください。");
+    L"AI Task Overlay is installed, but the character could not start. Check whether Windows allows AI Task Overlay to run.",
+    L"설치는 완료했지만 캐릭터를 열지 못했습니다. Windows에서 AI Task Overlay 실행을 허용하는지 확인해 주세요.",
+    L"インストールは完了しましたが、キャラクターを表示できませんでした。Windows で AI Task Overlay の実行が許可されているか確認してください。");
 const wchar_t* const InitError=InstallerText(
     L"Setup could not initialize Windows components. Close the installer and try again.",
     L"설치에 필요한 Windows 구성 요소를 초기화하지 못했습니다. 설치 프로그램을 닫고 다시 실행해 주세요.",
     L"インストールに必要な Windows コンポーネントを初期化できませんでした。インストーラーを閉じて、もう一度実行してください。");
 const wchar_t* const ShortcutDescription=InstallerText(
-    L"Start and close Task Pori with Codex Desktop",
-    L"Codex 데스크톱과 함께 Task Pori 시작 및 종료",
-    L"Codex デスクトップアプリに合わせて Task Pori を起動・終了");
+    L"Start and close AI Task Overlay with Codex Desktop",
+    L"Codex 데스크톱과 함께 AI Task Overlay 시작 및 종료",
+    L"Codex デスクトップアプリに合わせて AI Task Overlay を起動・終了");
 
 void Require(bool ok,const wchar_t* message) { if(!ok) throw message; }
 

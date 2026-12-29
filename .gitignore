@@ -20,7 +20,7 @@
 !/Codex_Buddy.csproj
 !/NuGet.Config
 !/app.manifest
-!/Build_Task_Pori.cmd
+!/Build_AI_Task_Overlay.cmd
 !/_project/
 !/_project/browser/
 !/_project/browser/*.test.cjs
