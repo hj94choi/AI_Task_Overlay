@@ -39,7 +39,7 @@ internal abstract partial class GuideFrame
 
     // Capture only the fixture HWND. Child-only renders would conceal an OS
     // frame, a missing header or a displaced button. Never copy desktop pixels.
-    private Bitmap CaptureGuide()
+    protected Bitmap CaptureGuide()
     {
         Require(testing && !TopMost,"expected isolated test form");
         Refresh();
@@ -268,6 +268,11 @@ internal abstract partial class GuideFrame
     private static void CheckCaptions(string path)
     {
         var evidence=DesktopEvidence.Begin();
+        UiLanguage.Preview("ko",()=>{
+            var measured=AiController.MeasureInteractions();
+            evidence?.RecordInteractions(measured);
+        });
+        Console.WriteLine("PASS isolated selector input and theme sequence");
         foreach(int dpi in new[]{96,120,144,192})
         foreach(var shape in Enum.GetValues<Glyph>())
         {

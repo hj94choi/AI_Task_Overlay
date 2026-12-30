@@ -9,16 +9,17 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "git $($Arguments[0]) failed" }
         return $result
     }
-    $allowed = '^(?:\.gitignore|\.gitattributes|(?:AGENTS|AI|WEB|README|RELEASE|SECURITY)\.md|[a-zA-Z][a-zA-Z0-9_]*\.cs|Codex_Buddy\.csproj|Build_(?:AI_Task_Overlay|Task_Pori|Codex_Buddy)\.cmd|LICENSE|(?:Desktop_Windows|Design_Reference)\.json|_project/build/(?:Check_Design|Package_Release|Test_Package)\.py|app\.manifest|NuGet\.Config|Browser/(?:manifest\.json|(?:detect|worker|status)\.js|status\.(?:css|html))|_project/browser/[A-Za-z]+\.test\.cjs|_project/build/[a-zA-Z0-9_]+\.(?:cmd|ps1)|_project/(?:link|setup)/[a-zA-Z0-9_]+\.(?:cpp|rc|h))$'
+    $allowed = '^(?:\.gitignore|\.gitattributes|(?:AGENTS|AI|WEB|README|RELEASE|SECURITY)\.md|_project/(?:src/Program|(?:src|tests)/(?:[A-Za-z][A-Za-z0-9_]*/)+[A-Za-z][A-Za-z0-9_]*)\.cs|Codex_Buddy\.csproj|Build_(?:AI_Task_Overlay|Task_Pori|Codex_Buddy)\.cmd|LICENSE|(?:Desktop_Windows|Desktop_Interactions|Design_Reference)\.json|_project/build/(?:Check_Design|Package_Release|Test_Package)\.py|app\.manifest|NuGet\.Config|Browser/(?:manifest\.json|(?:detect|worker|status)\.js|status\.(?:css|html))|_project/browser/[A-Za-z]+\.test\.cjs|_project/build/[a-zA-Z0-9_]+\.(?:cmd|ps1)|_project/(?:link|setup)/[a-zA-Z0-9_]+\.(?:cpp|rc|h))$'
     $deny = @('github'+'_pat_[a-zA-Z0-9_]{20,}', 'gh[pousr]'+'_[a-zA-Z0-9]{25,}', 'sk-'+'[a-zA-Z0-9_-]{24,}', 'BEGIN '+'(?:RSA |EC |OPENSSH )?PRIVATE KEY', '[a-z]:'+'[\\/]+Users[\\/]+(?!Public[\\/])', '[A-Za-z0-9+/]{1024}')
     $objects = @{}
-    function Test-BuddyTree([string[]]$Rows) {
+    function Test-BuddyTree([string[]]$Rows, [bool]$Legacy = $false) {
         if (!$Rows.Count) { throw 'No entries to verify' }
         $seen = @{}
         foreach ($row in $Rows) {
             if ($row -cnotmatch '^100644 (?:blob )?([a-f0-9]{40,64})(?: 0)?\t(.+)$') { throw 'Non-regular or unresolved entry' }
             $oid,$path = $Matches[1],$Matches[2]
-            if ($path -cnotmatch $allowed -or $seen[$path]) { throw "Unexpected or colliding source path $path" }
+            $oldSource = $Legacy -and $path -cmatch '^[a-zA-Z][a-zA-Z0-9_]*\.cs$'
+            if ((!$oldSource -and $path -cnotmatch $allowed) -or $seen[$path]) { throw "Unexpected or colliding source path $path" }
             $seen[$path] = $true
             if ($objects[$oid]) { continue }
             $size = [int](Read-BuddyGit @('cat-file','-s',$oid))
@@ -41,8 +42,12 @@ try {
         }
         $commits = @(Read-BuddyGit @('rev-list','--all'))
         if (!$commits.Count) { throw 'No history. Use -Index before the first commit.' }
+        # Only historical trees from before the layout migration may contain root C# files.
+        $head = (Read-BuddyGit @('rev-parse','HEAD'))
         foreach($commit in $commits) {
-            Test-BuddyTree @(Read-BuddyGit @('ls-tree','-r',$commit))
+            $rows = @(Read-BuddyGit @('ls-tree','-r',$commit))
+            $legacy = $commit -cne $head -and !($rows -cmatch "\t_project/(?:src|tests)/")
+            Test-BuddyTree $rows $legacy
         }
         $scope = "$($commits.Count) commits reachable from local refs"
     }

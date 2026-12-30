@@ -18,6 +18,10 @@ internal sealed class DesktopEvidence
     internal sealed record Window(Effects effects,States states);
     private sealed record Build(string sha256,Dictionary<string,Window> windows);
     private sealed record Report(int version,Dictionary<string,string> inputs,Dictionary<string,Build> builds);
+    private sealed record Interaction(string sha256,Dictionary<string,object> pulldowns,object[] appearance);
+    private sealed record Trace(int version,Dictionary<string,string> inputs,Dictionary<string,Interaction> builds);
+    private const string Plan="Desktop_Interactions.json",First="_build/Interaction_Development.json",
+        Results="_build/Desktop_Interactions.json";
     private const string Inventory="Desktop_Windows.json",Development="_build/Desktop_Development.json",
         Final="_build/Desktop_Controls.json";
     private readonly string stage,executable,identity;
@@ -91,16 +95,40 @@ internal sealed class DesktopEvidence
         counts[window]=counts.GetValueOrDefault(window)+1;
     }
 
+    private Interaction? measured;
+
+    internal void RecordInteractions((Dictionary<string,object> menus,object[] trace) data)
+    {
+        Check(measured==null,"duplicate interaction results");
+        measured=new Interaction(identity,data.menus,data.trace);
+    }
+
     internal void Complete()
     {
         Check(expected.SetEquals(observed.Keys) && counts.Values.All(n=>n==6),"incomplete language/theme matrix");
+        var traces=new Dictionary<string,Interaction>();
+        if(stage=="packaged")
+        {
+            var first=JsonSerializer.Deserialize<Trace>(File.ReadAllBytes(First))
+                ??throw new InvalidDataException("Missing development interactions");
+            Check(first.version==1 && first.inputs[Plan]==Hash(Plan) && first.inputs[Development]==Hash(Development)
+                && first.builds.Count==1 && first.builds["development"].sha256==report.builds["development"].sha256,
+                "stale development interactions");
+            traces.Add("development",first.builds["development"]);
+        }
+        traces.Add(stage,measured ?? throw new InvalidDataException("Missing interaction results"));
         Check(Hash(executable)==identity && report.inputs.All(item=>Hash(item.Key)==item.Value),
             "source or executable changed during verification");
         report.builds.Add(stage,new Build(identity,observed));
         Directory.CreateDirectory("_build");
         string output=stage=="development"?Development:Final;
-        using var file=new FileStream(output,FileMode.CreateNew,FileAccess.Write,FileShare.None);
-        JsonSerializer.Serialize(file,report,new JsonSerializerOptions{WriteIndented=true});
+        var options=new JsonSerializerOptions{WriteIndented=true};
+        using(var file=new FileStream(output,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            JsonSerializer.Serialize(file,report,options);
+        var inputs=new Dictionary<string,string>{{Plan,Hash(Plan)},{output,Hash(output)}};
+        using(var file=new FileStream(stage=="development"?First:Results,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            JsonSerializer.Serialize(file,new Trace(1,inputs,traces),options);
+        Console.WriteLine($"PASS {stage} controller browser menus and live appearance with simulated system changes");
         Console.WriteLine($"PASS {stage} desktop measurements for {string.Join(", ",expected)} in {output}");
     }
 }

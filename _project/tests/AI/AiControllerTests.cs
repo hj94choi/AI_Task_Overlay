@@ -8,6 +8,24 @@ namespace Codex_Buddy;
 
 internal sealed partial class AiController
 {
+    internal static (Dictionary<string,object> menus,object[] trace) MeasureInteractions()
+    {
+        var folder=Directory.CreateTempSubdirectory("Overlay_Interactions_");
+        try
+        {
+            bool dark=false;
+            using var window=new AiController(ControllerSettings.Load(folder.FullName),
+                (_,_)=>throw new InvalidOperationException("Unexpected browser launch during input checks"),
+                true,new PanelAppearance(folder.FullName,()=>dark));
+            window.Show();
+            Application.DoEvents();
+            var trace=window.MeasureAppearance(value=>dark=value,()=>dark);
+            var menus=window.MeasureBrowsers();
+            return (menus,trace);
+        }
+        finally {folder.Delete(true);}
+    }
+
     internal static void TestPreferences()
     {
         var folder=Directory.CreateTempSubdirectory("Buddy_Preferences_");

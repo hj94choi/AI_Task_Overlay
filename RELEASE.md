@@ -36,6 +36,8 @@ Use a signed-in, interactive Windows desktop. The full build includes `--window-
 
 The setup build runs browser and packaging tests, generates the robot icon from code, checks runtime resources and both app builds, and exercises installer extraction. Inspect the robot previews and installer from this run. The packaging command uses the supplied Core tool for desktop and design checks. It scans source history, compares the installer with the tested executables and robot icons, and reads runtime notices from the resolved packages.
 
+Check all three browser selectors and the seven live theme transitions against [Desktop_Interactions.json](Desktop_Interactions.json). Run `python -I -B "$env:AGENT_CORE\Tools\core.py" verify --repo . --desktop-interactions --design` and require both desktop and interaction checks to pass. The fixture sends system theme events to the running test window using an isolated preference source. It leaves the host theme unchanged.
+
 Check minimize, maximize, restore and close for both windows in [Desktop_Windows.json](Desktop_Windows.json). Compare the full windows with [Design_Reference.json](Design_Reference.json). Inspect the product title and folder label manually. The passive character and interactive status panel have no title bar. Windows supplies native file pickers and message boxes. Check all four status panel positions separately.
 
 ## Release archives
@@ -71,7 +73,7 @@ Keep the [MIT license](LICENSE) and copyright notice with the project code. Chec
 | AI controller, Dark | `guide.controller.dark.en.png` | `guide.controller.dark.png` | `guide.controller.dark.ja.png` |
 
 - Inspect the entire title bar, buttons, body and four edges of each app window. Repeat incomplete or blank captures. Exclude other apps and the desktop. Confirm that a copy with erased button symbols fails the check. For hover or restore symbol failures, inspect `*.hover.png` or `*.restore.png` in the same folder.
-- Check that `GuideFrame.cs` follows the window theme. At 100% scaling, each 28 × 28 px button centers a 9 px symbol. Allow 2 px between buttons and 13 px at the right edge. On hover or keyboard focus, only the symbol changes. It darkens on light backgrounds and brightens on dark ones. Check for unwanted borders or background highlights.
+- Check that [GuideFrame.cs](_project/src/UI/GuideFrame.cs) follows the window theme. At 100% scaling, each 28 × 28 px button centers a 9 px symbol. Allow 2 px between buttons and 13 px at the right edge. On hover or keyboard focus, only the symbol changes. It darkens on light backgrounds and brightens on dark ones. Check for unwanted borders or background highlights.
 - Minimize the window, reopen it from the taskbar, maximize it and restore it. Verify the actual state, position, size and symbol. Double-click a blank title bar area to toggle maximization. Drag the title bar and resize from edges and corners. Closing the guide should leave the browser connection intact.
 - Move focus with Tab and Shift+Tab. Activate controls with Enter or Space. Test Esc and Alt+F4 separately. Check accessible names against the table below. When maximized, the middle button changes to Restore.
 - Check 100%, 125%, 150% and 200% scaling and move between displays with different scaling. Confirm that symbols align with hit targets and nothing overlaps or clips. Record visual review and actual input results separately.
