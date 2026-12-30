@@ -21,6 +21,14 @@ def frame(size):
 
 
 class PackageTests(unittest.TestCase):
+    def test_csharp_warning_policy(self):
+        project = release.ET.fromstring(release.read(release.PROJECT))
+        for name, value in (("TreatWarningsAsErrors", "true"), ("Nullable", "enable")):
+            settings = project.findall(f"./PropertyGroup/{name}")
+            self.assertEqual([item.text for item in settings], [value], name)
+            self.assertIsNone(settings[0].get("Condition"), name)
+            self.assertIsNone(project.find(f"./PropertyGroup[{name}]").get("Condition"), name)
+
     def test_csharp_layout(self):
         root = release.ROOT
         project = release.ET.fromstring(release.read(release.PROJECT))

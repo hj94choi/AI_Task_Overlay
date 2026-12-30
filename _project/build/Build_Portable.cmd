@@ -22,8 +22,9 @@ set "TEMP=%CD%\.build\temp"
 set "TMP=%TEMP%"
 if not exist "%TEMP%" mkdir "%TEMP%" || exit /b 1
 set "bundle=-p:StockIcon=true -r win-x64 -p:SelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true"
-dotnet restore Codex_Buddy.csproj --configfile NuGet.Config %bundle% || goto restore_failed
-dotnet publish Codex_Buddy.csproj -c Release --no-restore %bundle% -p:UseSharedCompilation=false -o .build\portable || exit /b 1
+dotnet restore Codex_Buddy.csproj --configfile NuGet.Config %bundle% -warnaserror || goto restore_failed
+dotnet clean Codex_Buddy.csproj -c Release %bundle% -warnaserror -v:q || exit /b 1
+dotnet publish Codex_Buddy.csproj -c Release --no-restore %bundle% -warnaserror -flp:logfile=.build\portable.log -p:UseSharedCompilation=false -o .build\portable || exit /b 1
 if not exist ".build\portable\Codex_Buddy.exe" exit /b 1
 ".build\portable\Codex_Buddy.exe" --test || exit /b 1
 set "BUDDY_DESKTOP_BUILD=packaged"
