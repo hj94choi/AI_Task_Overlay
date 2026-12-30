@@ -91,39 +91,49 @@ internal sealed partial class AiController
                 }
                 return Mark(-3,-1) && Mark(0,2) && Mark(3,-1) && !Mark(0,-2);
             }
+            const int GetCount=0x18b,GetTextLength=0x18a,GetText=0x189,GetItemRect=0x198,GetSelection=0x188;
+            (string[] labels,bool fits) InspectPopup()
+            {
+                int count=(int)SendMessageW(list,GetCount,0,0);
+                Check(count==choice.Items.Count && count==3,$"native option count {count}");
+                Check(GetWindowRect(list,out var popup),"popup bounds");
+                Check(GetClientRect(list,out var client),"popup client bounds");
+                bool fits=Screen.FromControl(choice).WorkingArea.Contains(popup.Bounds);
+                var labels=new string[count];
+                for(int i=0;i<count;i++)
+                {
+                    int length=(int)SendMessageW(list,GetTextLength,i,0);
+                    Check(length>0 && length<128,$"option {i} length {length}");
+                    var text=new StringBuilder(length+1);
+                    Check((int)SendMessageW(list,GetText,i,text)==length,$"option {i} text");
+                    labels[i]=Id(text.ToString());
+                    Check((int)SendMessageW(list,GetItemRect,i,out var row)!=-1,$"option {i} bounds");
+                    var size=TextRenderer.MeasureText(text.ToString(),choice.Font);
+                    fits&=client.Bounds.Contains(row.Bounds) && row.Bounds.Width>=size.Width &&
+                        row.Bounds.Height>=size.Height;
+                }
+                Check(fits && labels.SequenceEqual(Enum.GetNames<SiteBrowser>()),
+                    $"popup {popup.Bounds}, client {client.Bounds}, order {string.Join(",",labels)}");
+                return (labels,fits);
+            }
             var before=Id(choice.Text);
             bool arrow_visible=Arrow(),arrow_open=Click(cx);
             Check(arrow_visible && arrow_open,$"arrow rendered={arrow_visible}, opened={arrow_open}");
+            var arrowItems=InspectPopup();
             Key(Keys.Escape);
             bool field_open=Click(choice.ClientSize.Width/2);
             Check(field_open,"field did not open list");
+            var fieldItems=InspectPopup();
             Key(Keys.Escape);
             Check(Closed(),"field did not dismiss");
             Key(Keys.F4);
             bool keyboard_open=Open();
             Check(keyboard_open,"F4 did not open list");
 
-            const int GetCount=0x18b,GetTextLength=0x18a,GetText=0x189,GetItemRect=0x198,GetSelection=0x188;
-            int count=(int)SendMessageW(list,GetCount,0,0);
-            Check(count==choice.Items.Count && count==3,$"native option count {count}");
-            Check(GetWindowRect(list,out var popup),"popup bounds");
-            Check(GetClientRect(list,out var client),"popup client bounds");
-            bool popup_unclipped=Screen.FromControl(choice).WorkingArea.Contains(popup.Bounds);
-            var items=new string[count];
-            for(int i=0;i<count;i++)
-            {
-                int length=(int)SendMessageW(list,GetTextLength,i,0);
-                Check(length>0 && length<128,$"option {i} length {length}");
-                var text=new StringBuilder(length+1);
-                Check((int)SendMessageW(list,GetText,i,text)==length,$"option {i} text");
-                items[i]=Id(text.ToString());
-                Check((int)SendMessageW(list,GetItemRect,i,out var row)!=-1,$"option {i} bounds");
-                var size=TextRenderer.MeasureText(text.ToString(),choice.Font);
-                popup_unclipped&=client.Bounds.Contains(row.Bounds) && row.Bounds.Width>=size.Width &&
-                    row.Bounds.Height>=size.Height;
-            }
-            Check(popup_unclipped && items.SequenceEqual(Enum.GetNames<SiteBrowser>()),
-                $"popup {popup.Bounds}, client {client.Bounds}, order {string.Join(",",items)}");
+            var (items,keyboardFits)=InspectPopup();
+            bool popup_unclipped=arrowItems.fits && fieldItems.fits && keyboardFits;
+            Check(arrowItems.labels.SequenceEqual(items) && fieldItems.labels.SequenceEqual(items),
+                "browser list changed across opening methods");
             string Current()=>items[(int)SendMessageW(list,GetSelection,0,0)];
             Check(before==SiteBrowser.Default.ToString() && Current()==before,"initial browser");
             Key(Keys.Down);
