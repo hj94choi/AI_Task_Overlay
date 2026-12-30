@@ -86,6 +86,8 @@ The installer keeps the existing folder and executable names, startup shortcut, 
 
 ## Build and verify
 
+The normal Windows build recompiles the application and its self-tests for the bootstrap, development publish and self-contained publish stages. Compiler and MSBuild warnings fail the build. Inspect the current run's private logs in `.build/bootstrap.log`, `.build/publish.log` and `.build/portable.log`. A failure can leave logs from an earlier run for stages that did not start.
+
 The Windows entry point is `_project/src/Program.cs`. Application code in `_project/src/` and self-tests in `_project/tests/` are grouped by feature. Both compile into the same assembly so the tests can exercise private state. The extension in `Browser/` is separate from its Windows integration in `_project/src/Browser/`.
 
 Use Git, .NET 10 SDK, Node.js 22 or later, Python 3.11 or later, Visual Studio Build Tools with x64 C++ and the Windows SDK on an interactive Windows x64 desktop.
