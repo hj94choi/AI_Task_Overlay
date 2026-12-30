@@ -11,7 +11,7 @@ set "TEMP=%CD%\.build\temp"
 set "TMP=%TEMP%"
 if not exist "%TEMP%" mkdir "%TEMP%" || exit /b 1
 set "app=.build\publish\Codex_Buddy.exe"
-for %%F in (Desktop_Controls Desktop_Development Setup_Release Design_Observations) do (
+for %%F in (Desktop_Controls Desktop_Development Desktop_Interactions Interaction_Development Setup_Release Design_Observations) do (
     if exist "_build\%%F.json" del /q "_build\%%F.json"
     if exist "_build\%%F.json" exit /b 1
 )

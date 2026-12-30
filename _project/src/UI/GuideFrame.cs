@@ -71,7 +71,10 @@ internal abstract partial class GuideFrame : Form
         ForeColor=Ink;
         TopMost=pin && !test;
         KeyPreview=true;
-        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Close();};
+        KeyDown+=(_,e)=>{
+            // Let the native list consume Escape before closing its owner.
+            if(e.KeyCode==Keys.Escape && ActiveControl is not ComboBox { DroppedDown:true })Close();
+        };
         DoubleBuffered=true;
         ResizeRedraw=true;
         viewport.Controls.Add(content);

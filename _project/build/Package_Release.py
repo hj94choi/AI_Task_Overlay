@@ -155,8 +155,9 @@ def package(destination, core):
                     "_project/build/Verify_Source.ps1"], cwd=ROOT, check=True)
     if core:
         result = subprocess.check_output([sys.executable, "-I", "-B", str(core.resolve(strict=True)),
-                                          "verify", "--repo", str(ROOT), "--desktop", "--design"], cwd=ROOT)
+                                          "verify", "--repo", str(ROOT), "--desktop-interactions", "--design"], cwd=ROOT)
         checks = json.loads(result)
+        require(checks["desktop"].get("interactions") == "PASS", "Missing browser and appearance checks")
         for scope in ("desktop", "design"):
             require(checks[scope]["status"] == "PASS", f"{scope} verification did not pass")
     setup = read(SETUP)

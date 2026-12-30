@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "pulldowns": {
+    "ChatGPT": ["Default", "Chrome", "Edge"],
+    "Gemini": ["Default", "Chrome", "Edge"],
+    "Claude": ["Default", "Chrome", "Edge"]
+  },
+  "appearance": {
+    "window": {"light": "#F5F5F6", "dark": "#18191B"},
+    "control": {"light": "#FFFFFF", "dark": "#292B2F"}
+  }
+}

@@ -36,6 +36,8 @@ Use a signed-in, interactive Windows desktop. The full build includes `--window-
 
 The setup build runs browser and packaging tests, generates the robot icon from code, checks runtime resources and both app builds, and exercises installer extraction. Inspect the robot previews and installer from this run. The packaging command uses the supplied Core tool for desktop and design checks. It scans source history, compares the installer with the tested executables and robot icons, and reads runtime notices from the resolved packages.
 
+Check all three browser selectors and the seven live theme transitions against [Desktop_Interactions.json](Desktop_Interactions.json). Run `python -I -B "$env:AGENT_CORE\Tools\core.py" verify --repo . --desktop-interactions --design` and require both desktop and interaction checks to pass. The fixture sends system theme events to the running test window using an isolated preference source. It leaves the host theme unchanged.
+
 Check minimize, maximize, restore and close for both windows in [Desktop_Windows.json](Desktop_Windows.json). Compare the full windows with [Design_Reference.json](Design_Reference.json). Inspect the product title and folder label manually. The passive character and interactive status panel have no title bar. Windows supplies native file pickers and message boxes. Check all four status panel positions separately.
 
 ## Release archives

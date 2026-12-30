@@ -30,6 +30,7 @@ set "BUDDY_DESKTOP_BUILD=packaged"
 ".build\portable\Codex_Buddy.exe" --guide-test .build\guide-portable.png || exit /b 1
 set "BUDDY_DESKTOP_BUILD="
 if not exist "_build\Desktop_Controls.json" exit /b 1
+if not exist "_build\Desktop_Interactions.json" exit /b 1
 call "_project\build\Build_Setup.cmd" || exit /b 1
 if not exist ".build\setup\AI_Task_Overlay_Setup.exe" exit /b 1
 ".build\setup\AI_Task_Overlay_Setup.exe" --self-test
