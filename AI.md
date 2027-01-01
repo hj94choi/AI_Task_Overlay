@@ -28,6 +28,14 @@ The Microsoft Store edition of Codex Desktop connects automatically. For the too
 
 ### Status and sounds
 
+**Codex Desktop usage.** A health bar stays above the character on every side of the status panel. The fill shrinks as the reported allowance is consumed. For example, `7d 28% used` leaves 72% of the bar filled. Each reported window has its own bar. Clicks go through to the window underneath. The bar disappears at reset or after an hour without a fresh sample.
+
+When a task finishes, a decrease such as `−2 pp` means that the reported balance fell by two percentage points during the task. Other devices may share the allowance. The overlay does not estimate an individual task's share of an account limit from its token count. It omits the change when the balance stays the same, the window resets, local tasks overlap or the readings are incomplete.
+
+Right-click the **status panel** for the remaining allowance and the last completed task's recorded token count when available. Dismiss the alert to clear the change and token count. The bars remain.
+
+Both readings come from existing local events. The overlay makes no model request, sends no usage data and saves no usage history. Browser and other tool connections continue to report status only.
+
 - A task can open the character automatically. It stays visible for about 30 seconds after the last external task ends, or longer if you opened it yourself or Codex is connected. Other active tasks remain visible when one finishes.
 - Use **Status by AI** to distinguish providers and **Status position** to place the panel on any side. Counts above 99 appear as `99+`.
 - Start, completion and interruption sounds apply to all connected tools. The Codex sound setting affects only Codex's own alerts.

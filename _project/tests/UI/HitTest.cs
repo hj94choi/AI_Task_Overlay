@@ -135,12 +135,22 @@ internal static class HitTest
             Expect(new Point(1, 1), back, "Transparent corner");
             Expect(body, back, "Opaque sprite");
             Expect(pill, overlay.Handle, "Status control");
+            var panel=overlay.LayoutInfo.Panel;
+            int bodyHeight=(int)Math.Round(BadgeLayout.HeightFor(overlay.Current.Rows)*overlay.CharacterBounds.Height/240d);
             if(overlay.Current.Mixed)
             {
-                Rectangle panel=overlay.LayoutInfo.Panel;
                 for(int row=0;row<overlay.Current.Rows;row++)
-                    Expect(new Point(pill.X,panel.Y+(2*row+1)*panel.Height/(2*overlay.Current.Rows)),
+                    Expect(new Point(pill.X,panel.Y+(2*row+1)*bodyHeight/(2*overlay.Current.Rows)),
                         overlay.Handle,"Mixed status row");
+            }
+            var meter=overlay.LayoutInfo.Meter;
+            for(int row=0;row<overlay.Current.UsageRows;row++)
+            {
+                var hp=new Point(meter.Left+meter.Width/2,
+                    meter.Top+(row*40+27)*meter.Height/(40*overlay.Current.UsageRows));
+                if (meter.Bottom>overlay.LayoutInfo.Character.Top || frame.GetPixel(hp.X,hp.Y).A<210 ||
+                    overlay.OnBadge(hp)) throw new InvalidDataException("Missing passive overhead usage bar");
+                Expect(hp,back,"Overhead meter passes clicks through");
             }
             if (overlay.Current.Pose == Pose.Done) Expect(At(187, 53), back, "Completion check");
             await child.StandardInput.WriteLineAsync(FormattableString.Invariant(

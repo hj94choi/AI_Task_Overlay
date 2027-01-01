@@ -38,6 +38,7 @@
     "_project/src/AI/AiController.cs",
     "_project/src/AI/AiHooks.cs",
     "_project/src/AI/AiSignals.cs",
+    "_project/src/AI/CodexUsage.cs",
     "_project/src/AI/SessionMonitor.cs",
     "_project/src/Audio/CharacterSounds.cs",
     "_project/src/Audio/TaskSound.cs",

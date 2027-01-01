@@ -8,7 +8,12 @@ using System.Threading;
 namespace Codex_Buddy;
 
 // Running is a gauge. Completed and Interrupted are deltas, consumed exactly once.
-internal sealed record MonitorSnapshot(int Running, int Completed, int Interrupted, bool Available);
+internal sealed record MonitorSnapshot(int Running, int Completed, int Interrupted, bool Available,
+    Allowance Allowance = default, long? TaskTokens = null, UsageDrop Drop = default)
+{
+    // --observe is a status diagnostic, not a usage export.
+    public override string ToString() => $"MonitorSnapshot {{ Running = {Running}, Completed = {Completed}, Interrupted = {Interrupted}, Available = {Available} }}";
+}
 
 internal sealed class SessionMonitor : IDisposable
 {
@@ -24,6 +29,12 @@ internal sealed class SessionMonitor : IDisposable
     private volatile bool stopped, reset;
     private DateTime started;
     private int completed, interrupted;
+    private DateTime sampledAt;
+    private Allowance allowance;
+    private long? taskTokens;
+    private Tail? sampledRoot, measuring;
+    private DateTime measuringSince;
+    private UsageDrop taskDrop;
 
     private sealed class Tail
     {
@@ -32,6 +43,7 @@ internal sealed class SessionMonitor : IDisposable
         internal string? Turn;
         internal DateTime LastActivity;
         internal bool Deferred;
+        internal readonly CodexUsage Usage = new();
     }
 
     public event Action<MonitorSnapshot>? Changed;
@@ -164,11 +176,20 @@ internal sealed class SessionMonitor : IDisposable
                 // only the visible busy state, retaining the cursor and pending turn.
                 DateTime cutoff = DateTime.UtcNow - SilenceLimit;
                 int running = tails.Values.Count(t => t.Turn != null && t.LastActivity >= cutoff);
+                var live = available && sampledAt >= cutoff
+                    ? allowance.Live(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : default;
+                if (!available) measuring = sampledRoot = null;
                 if (!stopped && (last == null || last.Running != running || last.Available != available ||
-                                 completed > 0 || interrupted > 0))
+                                 live != last.Allowance || completed > 0 || interrupted > 0))
                 {
-                    last = new MonitorSnapshot(running, completed, interrupted, available);
+                    bool single = completed == 1 && interrupted == 0;
+                    last = new MonitorSnapshot(running, completed, interrupted, available, live,
+                        single ? taskTokens : null, single && running == 0
+                            ? new UsageDrop(live.Primary.HasValue ? taskDrop.Primary : null,
+                                            live.Secondary.HasValue ? taskDrop.Secondary : null) : default);
                     completed = interrupted = 0;
+                    taskTokens = null;
+                    taskDrop = default;
                     Changed?.Invoke(last);
                 }
                 lock (gate)
@@ -213,7 +234,11 @@ internal sealed class SessionMonitor : IDisposable
         }
 
         // The cursor advances only past newlines. A split JSONL record is retried on append.
-        if (tail.Offset == 0 || tail.Deferred) tail.Offset = FindBaseline(stream, length, tail);
+        if (tail.Offset == 0 || tail.Deferred)
+        {
+            tail.Offset = FindBaseline(stream, length, tail);
+            if (!tail.Deferred && tail.Offset > 0) SeedCounter(stream, tail);
+        }
         stream.Position = tail.Offset;
         int used = 0;
         while (stream.Position < length && !stopped)
@@ -285,9 +310,30 @@ internal sealed class SessionMonitor : IDisposable
         return 0;
     }
 
-    // Only inspect the envelope and immediate payload fields. Nested tool output and
+    // On a mid-turn launch, recover the previous total from at most one extra
+    // block. A long previous response may hide it. In that case omit the debit.
+    private void SeedCounter(FileStream stream, Tail tail)
+    {
+        int count = (int)Math.Min(block.Length, tail.Offset);
+        if (tail.Offset > count) tail.Usage.Invalidate();
+        stream.Position = tail.Offset - count;
+        stream.ReadExactly(block.AsSpan(0, count));
+        var before = block.AsSpan(0, count - 1);
+        while (!before.IsEmpty)
+        {
+            int start = before.LastIndexOf((byte)'\n') + 1;
+            if (start == 0 && tail.Offset > count) break;
+            var line = before[start..];
+            if (line.IndexOf("\"event_msg\""u8) >= 0 &&
+                ReadMetadata(line[..Math.Min(line.Length,prefix.Length)], tail, false, seed: true)) break;
+            if (start == 0) break;
+            before = before[..(start - 1)];
+        }
+    }
+
+    // Only inspect the envelope, immediate payload fields and usage counters. Nested tool output and
     // quoted event examples are never interpreted as real events or written anywhere.
-    private bool ReadMetadata(ReadOnlySpan<byte> line, Tail tail, bool header, bool locate = false)
+    private bool ReadMetadata(ReadOnlySpan<byte> line, Tail tail, bool header, bool locate = false, bool seed = false)
     {
         string? envelope = null, type = null, turn = null, originator = null, source = null;
         DateTime timestamp = default;
@@ -310,7 +356,7 @@ internal sealed class SessionMonitor : IDisposable
                         reader.TryGetDateTimeOffset(out var time))
                     {
                         timestamp = time.UtcDateTime;
-                        if (!header && timestamp > tail.LastActivity) tail.LastActivity = timestamp;
+                        if (!header && !seed && timestamp > tail.LastActivity) tail.LastActivity = timestamp;
                     }
                     if (key.SequenceEqual("payload"u8)) payload = reader.TokenType == JsonTokenType.StartObject;
                     if (envelope != null && envelope != (header ? "session_meta" : "event_msg")) return false;
@@ -342,18 +388,74 @@ internal sealed class SessionMonitor : IDisposable
                            source == "vscode" && !child;
         if (envelope != "event_msg") return false;
         if (locate) return timestamp < started && type is "task_started" or "turn_started";
+        if (type == "token_count")
+        {
+            if (!seed && turn != null && turn != tail.Turn) return false;
+            if (line.Length >= prefix.Length || timestamp == default || timestamp > DateTime.UtcNow)
+            {
+                tail.Usage.Invalidate();
+                if (sampledRoot == tail) sampledRoot = null;
+                return true;
+            }
+            var sample = tail.Usage.Read(line, !seed && tail.Turn != null);
+            if (measuring != tail || timestamp < measuringSince || timestamp < sampledAt) measuring = null;
+            if (sample.HasValue && timestamp >= sampledAt)
+            {
+                sampledAt = timestamp;
+                allowance = sample.Value;
+                sampledRoot = tail;
+                taskDrop = default;
+            }
+            else if (sampledRoot == tail) sampledRoot = null;
+            return true;
+        }
+        if (seed)
+        {
+            if (type is not ("task_started" or "turn_started")) return false;
+            tail.Usage.Invalidate();
+            return true;
+        }
         if (type is "task_started" or "turn_started")
+        {
+            if (tail.Turn != null && tail.Turn == turn) return true;
+            if (tail.Turn != null) tail.Usage.Invalidate();
+            // Quota is shared. Never borrow another chat's baseline or attribute a
+            // change across concurrent root turns. Consume the baseline only once.
+            bool eligible = sampledRoot == tail && !string.IsNullOrEmpty(turn) &&
+                timestamp >= started && timestamp <= DateTime.UtcNow && timestamp >= sampledAt &&
+                timestamp - sampledAt <= SilenceLimit &&
+                !tails.Values.Any(t => t.Turn != null && t.LastActivity >= timestamp - SilenceLimit);
+            measuring = eligible ? tail : null;
+            measuringSince = timestamp;
+            sampledRoot = null;
+            taskDrop = default;
             tail.Turn = turn ?? "";
+            tail.Usage.Begin(eligible ? allowance : default);
+        }
         else if (tail.Turn != null && (turn == null || tail.Turn == "" || turn == tail.Turn) &&
                  type is "task_complete" or "turn_complete" or "turn_aborted" or "turn_failed" or
                          "task_failed" or "turn_cancelled" or "error")
         {
+            bool matched = turn == tail.Turn;
             tail.Turn = null;
+            var tokens = tail.Usage.Finish(out var drop);
             if (timestamp >= started)
             {
-                if (!failed && type is "task_complete" or "turn_complete") completed++;
-                else interrupted++;
+                if (!failed && type is "task_complete" or "turn_complete")
+                {
+                    completed++;
+                    taskTokens = tokens;
+                    if (matched && measuring == tail && sampledRoot == tail &&
+                        timestamp >= sampledAt && timestamp <= DateTime.UtcNow && timestamp - sampledAt <= SilenceLimit)
+                        taskDrop = drop;
+                }
+                else
+                {
+                    sampledRoot = null;
+                    interrupted++;
+                }
             }
+            if (measuring == tail) measuring = null;
         }
         return true;
     }

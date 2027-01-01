@@ -103,4 +103,76 @@ internal static partial class PetSprites
         Row(Pose.Done,UiLanguage.Done,face.Completed);
         Row(Pose.Stopped,UiLanguage.Stopped,face.Interrupted);
     }
+
+    // The interactive badge is independent of the head-up display. Paint this
+    // on the same click-through bitmap as the character, including previews.
+    private static void DrawUsage(Graphics g, BadgeLayout layout, Face face)
+    {
+        if (layout.Meter.IsEmpty) return;
+        var state=g.Save();
+        Transform(g,layout.Meter.Location,layout.Character.Size);
+        using var font=Label(16);
+        using var dark=new SolidBrush(Dark);
+        using var empty=new SolidBrush(Color.FromArgb(73,78,101));
+        using var heart=new SolidBrush(Color.FromArgb(255,107,123));
+        using var lost=new SolidBrush(Gold);
+        using var gloss=new SolidBrush(Color.FromArgb(85,255,255,255));
+        using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
+        using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
+        using var metrics=StringFormat.GenericTypographic;
+        using var divider=new Pen(Dark,1.3f);
+        float y=0;
+        void Gauge(QuotaWindow window, decimal? decrease)
+        {
+            g.FillRoundedRectangle(dark,new RectangleF(8,y,204,38),new SizeF(7,7));
+            // A small pixel heart, with a notch and a stepped point.
+            g.FillRectangle(heart,18,y+6,6,2);
+            g.FillRectangle(heart,26,y+6,6,2);
+            g.FillRectangle(heart,16,y+8,18,5);
+            for (int i=0;i<4;i++)
+                g.FillRectangle(heart,18+i*2,y+13+i*2,14-i*4,2);
+
+            string period=UiLanguage.WindowLabel(window.Minutes);
+            string used=UiLanguage.Used(window);
+            string delta=decrease is > 0 ? UiLanguage.DropLabel(decrease.Value) : "";
+            float WidthOf(string label)=>g.MeasureString(label,font,PointF.Empty,metrics).Width;
+            float labelLeft=42+WidthOf(period);
+            float labelRight=201-WidthOf(delta);
+            // Prefer an abbreviated time unit to dropping the meaning of the percent.
+            if (delta!="" && WidthOf(used)+8>labelRight-labelLeft)
+            {
+                period=UiLanguage.ShortWindow(window.Minutes);
+                labelLeft=42+WidthOf(period);
+                if (WidthOf(used)+8>labelRight-labelLeft) delta=""; // Full precision stays in the menu.
+            }
+            g.DrawString(period,font,Brushes.White,39,y+12,near);
+            if (delta=="") g.DrawString(used,font,Brushes.White,204,y+12,far);
+            else
+            {
+                g.DrawString(used,font,Brushes.White,(labelLeft+labelRight)/2,y+12,Center);
+                g.DrawString(delta,font,lost,204,y+12,far);
+            }
+
+            // The filled portion is remaining HP. The label is the amount used.
+            using var hp=new SolidBrush(window.Remaining <= 10 ? Color.FromArgb(255,101,114) :
+                window.Remaining <= 25 ? Gold : Color.FromArgb(70,225,148));
+            const float width=188;
+            float filled=width*(float)window.Remaining/100;
+            g.FillRectangle(empty,16,y+23,width,10);
+            if (filled>0)
+            {
+                g.FillRectangle(hp,16,y+23,filled,10);
+                g.FillRectangle(gloss,16,y+23,filled,2);
+            }
+            for (int i=1;i<10;i++)
+            {
+                float x=16+width*i/10;
+                g.DrawLine(divider,x,y+23,x,y+33);
+            }
+            y+=BadgeLayout.UsageHeight;
+        }
+        if (face.Allowance.Primary is { } first) Gauge(first,face.Drop.Primary);
+        if (face.Allowance.Secondary is { } second) Gauge(second,face.Drop.Secondary);
+        g.Restore(state);
+    }
 }

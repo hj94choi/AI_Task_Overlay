@@ -271,8 +271,9 @@ internal sealed class Overlay : Form
         if(status.Running==0 && sample.Running>0 && sample.Completed+sample.Interrupted==0)
             sources.Acknowledge();
         cues.Observe(sample);
+        if (sample.Completed + sample.Interrupted > 0 || sample.Running != status.Running || !sample.Available)
+            partialJump=sample.Completed>0 && sample.Running>0 && sample.Available;
         status.Update(sample);
-        partialJump=sample.Completed>0 && sample.Running>0 && sample.Available;
         RefreshStatus();
     }
     public void Acknowledge() {partialJump=false;sources.Acknowledge();status.Acknowledge();RefreshStatus();}
@@ -287,10 +288,12 @@ internal sealed class Overlay : Form
     {
         displayedLanguage=UiLanguage.Code;
         Face next=sources.Describe(status.Display);
-        if(restart && next!=Current) animation.Restart();
+        if(restart && next != (Current with { Allowance=next.Allowance, TaskTokens=next.TaskTokens, Drop=next.Drop }))
+            animation.Restart();
         Current=next;
         Text=PetSprites.Name+" · AI Task Overlay · "+Current.Text;
         AccessibleName=Text;
+        AccessibleDescription=string.Join(" · ", UiLanguage.UsageDetails(Current));
         if(tray!=null)tray.Text=Text;
         Animate();
     }
@@ -386,6 +389,8 @@ internal sealed class Overlay : Form
             return item;
         }
         Item(PetSprites.Name+"  ·  "+Current.Text,Acknowledge).Enabled=false;
+        foreach (string detail in UiLanguage.UsageDetails(Current))
+            Item(detail,Acknowledge).Enabled=false;
         if(sources.ExternalCount>0 || status.Completed+status.Interrupted>0)
         {
             var breakdown=new ToolStripMenuItem(T("AI별 작업 상태","Status by AI","AI 別のタスク状況"));
