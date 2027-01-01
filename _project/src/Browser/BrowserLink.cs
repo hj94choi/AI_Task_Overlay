@@ -70,7 +70,7 @@ internal static class BrowserLink
     }
 
     // Allow only exact published bytes for this filename. A partial upgrade may
-    // contain a mix of 0.6.0, 0.9.0, 0.10.x, 0.11.0 and the new package.
+    // contain a mix of 0.6.0, 0.9.0, 0.10.x, 0.11.0, 0.12.0 and the new package.
     private static bool Stock(string path,string exe,string? backup=null)
     {
         string name=Path.GetFileName(path);
@@ -86,7 +86,8 @@ internal static class BrowserLink
                                   or "3464030265F2F73BDAD079CA5165AFC2BCB2B8B467080BC1E9A1CE23C6492041"
                                   or "7CA805A9E535972A37AB429D08B8D3BBFC590828B297B18234AAFD19FC0880CE"
                                   or "77C7332F9374C09F0A4641C7D23E8C72C16D62289FE537FBA9A2E58D608452FF"
-                                  or "243F304B7E0BEAC94CDC442F0FB47A8F41C8380E0645608CCE3A48FA8A54D7AA",
+                                  or "243F304B7E0BEAC94CDC442F0FB47A8F41C8380E0645608CCE3A48FA8A54D7AA"
+                                  or "39529F41D64C7946A200CB7383138AAE515C8A4C4BC3F8D9B8EE98D66C22317C",
             "status.js"=>hash is "6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8"
                               or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019"
                               or "99548AA54C23581F59637B600CB338DF80A0003A61071862BBA0639D67294B06"
@@ -369,7 +370,7 @@ internal static class BrowserLink
         // Model a partial upgrade. The historical manifest, popup and host
         // retain the old titles. Current styles and scripts need no replacement.
         byte[] Legacy(string version,string title=LegacyTitle)=>Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(current[manifest]).Replace("0.12.0",version).Replace(Title,title));
+            Encoding.UTF8.GetString(current[manifest]).Replace("0.13.0",version).Replace(Title,title));
         void Reject()
         {
             var before=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
@@ -394,9 +395,12 @@ internal static class BrowserLink
         File.Delete(extra);
         File.WriteAllBytes(manifest,Legacy("0.11.0")); // Wrong product for that version.
         Reject();
-        foreach(string version in new[]{"0.11.0","0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
+        File.WriteAllBytes(manifest,Legacy("0.12.0",Title));
+        File.AppendAllText(manifest," ");
+        Reject();
+        foreach(string version in new[]{"0.12.0","0.11.0","0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
         {
-            string title=version=="0.11.0"?PreviousTitle:LegacyTitle;
+            string title=version switch { "0.12.0"=>Title, "0.11.0"=>PreviousTitle, _=>LegacyTitle };
             File.WriteAllBytes(manifest,Legacy(version,title));
             if(version is "0.11.0" or "0.10.2")
             {
@@ -448,7 +452,7 @@ internal static class BrowserLink
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
                 host.RootElement.GetProperty("description").GetString()!="AI Task Overlay web chat status" ||
                 manifest.GetProperty("name").GetString()!="AI Task Overlay" ||
-                manifest.GetProperty("version").GetString()!="0.12.0" ||
+                manifest.GetProperty("version").GetString()!="0.13.0" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
             TestUpgrade(dir,folder);

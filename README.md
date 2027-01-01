@@ -2,13 +2,13 @@
 
 AI Task Overlay shows the status of your AI tasks on your Windows desktop. Keep working in another app and see when a task finishes or stops.
 
-**[Download for Windows x64 · v0.12.0](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip)** · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256) · [Release notes](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.12.0)
+**[Download for Windows x64 · v0.13.0](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.0/AI_Task_Overlay-v0.13.0-windows-x64.zip)** · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.0/AI_Task_Overlay-v0.13.0-windows-x64.zip.sha256) · [Release notes](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.0)
 
 [한국어](docs/README.ko.md) · [日本語](docs/README.ja.md) · [AI connections](docs/AI.md) · [Browser setup](docs/WEB.md#english) · [Build from source](#build-and-verify)
 
 ![A cream kitten blinks while idle, types on a laptop while working, jumps and waves when done, and shakes its head when stopped.](docs/assets/AI_Task_Overlay.gif)
 
-The cat in the source build types while you wait and jumps twice when a task finishes. A head shake means the task stopped. The v0.12.0 download uses a robot.
+The default kitten types while a task runs, jumps twice and waves when it finishes, and shakes its head if it stops. [Choose from four characters](#customize-the-overlay).
 
 ## Get started
 
@@ -18,7 +18,7 @@ The cat in the source build types while you wait and jumps twice when a task fin
 
 Setup installs the app for your Windows account, includes the .NET runtime and adds a startup shortcut for the helper. Windows may warn you because the installer is unsigned.
 
-If you already use Task Pori 0.11.0, [back up your settings before upgrading](#upgrade-or-remove). Setup leaves a different existing installation in place.
+Already using AI Task Overlay 0.12.0 or Task Pori 0.11.0? [Follow the upgrade steps](#upgrade-or-remove) first. Setup leaves older installations in place.
 
 <details>
 <summary>Verify the download in PowerShell</summary>
@@ -26,7 +26,7 @@ If you already use Task Pori 0.11.0, [back up your settings before upgrading](#u
 Save the ZIP and its SHA-256 file in the same folder. Run this command there before extraction. A result of `True` means the ZIP matches the published checksum.
 
 ```powershell
-$file = 'AI_Task_Overlay-v0.12.0-windows-x64.zip'
+$file = 'AI_Task_Overlay-v0.13.0-windows-x64.zip'
 (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq ((Get-Content -LiteralPath "$file.sha256" -Raw) -split '\s+')[0]
 ```
 
@@ -45,25 +45,33 @@ Browser detection estimates progress from the stop button. The extension sends t
 
 ## Customize the overlay
 
-Click the status panel to clear completed and stopped alerts. Right-click the panel or the notification area icon for settings. Use **Status position** to place the panel above, below or on either side of the character. Adjust **Character size**, **Always on top** and **Reduce motion** independently.
+Right-click the status panel or the notification area icon and choose **Character presets**. New installations start with **A · Cream kitten**. Upgrading keeps your selected custom PNG.
 
-- **Change character…** accepts a transparent PNG sprite sheet you have permission to use. Use 8 columns and 9 or 11 rows of 192 × 208 px cells, up to 20 MiB. Each used cell must contain both visible and transparent pixels. **Restore default character** brings back the character bundled with your version.
+![Four built-in characters, from left to right, a cream kitten, a rabbit with a star clip, a mint robot and a red panda.](docs/assets/Presets.png)
+
+**A · Cream kitten** · **B · Star rabbit** · **C · Mint robot** · **D · Red panda**
+
+Your selection stays in place after you restart. Choose **A** to switch back to the kitten.
+
+Click the status panel to clear completed and stopped alerts. Use **Status position** to place the panel above, below or on either side of the character. Adjust **Character size**, **Always on top** and **Reduce motion** independently.
+
+- **Change character…** accepts a transparent PNG sprite sheet you have permission to use. Use 8 columns and 9 or 11 rows of 192 × 208 px cells, up to 20 MiB. Each used cell must contain both visible and transparent pixels. **Restore default character** brings back the kitten.
 - **Character sounds** lets you pick local WAV or MP3 files for start, completion and interruption. Clips are limited to 16 MiB and play for up to 10 seconds. The starting volume is 25%.
 - **Codex task sounds** controls Codex notifications for completion, questions and approval requests together. Turning it off preserves the banner setting. Restart Codex if the change takes time to apply. If both sound options are enabled, a completion may play twice.
 
 ### Language and theme
 
-Select English, Korean or Japanese. Choose **System**, **Dark** or **White** in the controller. The menu and status panel use the selected language. In source builds, right-click the status panel and choose **Language** to change it. Hover over a folder action in the setup guide or a shortened sound name in the menu to see its full value. The setup guide follows the app. The extension popup saves its own choices for each browser profile. Sign-in stays in the browser.
+Select English, Korean or Japanese. Choose **System**, **Dark** or **White** in the controller. The menu and status panel use the selected language. You can also right-click the status panel and choose **Language**. Hover over a folder action in the setup guide or a shortened sound name in the menu to see its full value. The setup guide follows the app. The extension popup saves its own choices for each browser profile. Sign-in stays in the browser.
 
 ### Settings transfer
 
 On your current PC, choose **Export settings…**. Transfer the `.buddy` file privately. Install the Windows ZIP on the other PC, choose **Import settings…**, review the changes and apply them. A current `.buddy` file carries the character, sound clips, volume, size, pinning, reduced motion, panel position and Codex sound switch. Screen coordinates, language, theme, connections, controller preferences and browser accounts stay on each PC.
 
-Keep exports private. They can contain the original images, audio and file metadata and are unencrypted.
+Use version 0.13.0 or later on both PCs to transfer your chosen preset. Earlier built-in selections open as the kitten. Keep exports private. They can contain the original images, audio and file metadata and are unencrypted.
 
 ## Upgrade or remove
 
-These steps also apply when moving from Task Pori 0.11.0. Export your settings and save drafts first. For a full uninstall, disconnect any hooks you enabled under **AI connections**, follow the [browser removal steps](docs/WEB.md#simple-detection-and-removal) and restore your preferred Codex sound setting.
+Use these steps for AI Task Overlay 0.12.0 and Task Pori 0.11.0. Export your settings and save drafts first. For a full uninstall, disconnect any hooks you enabled under **AI connections**, follow the [browser removal steps](docs/WEB.md#simple-detection-and-removal) and restore your preferred Codex sound setting.
 
 1. Choose **Exit**. Open `%LOCALAPPDATA%\Programs\Codex_Buddy` and run `.\Codex_Buddy_Link.exe --stop` in PowerShell from that folder.
 2. Open `shell:startup` in Windows Run. Remove only `Codex_Buddy_Link.lnk`. Remove `Codex_Buddy.exe` and `Codex_Buddy_Link.exe` from the installation folder. Keep the separate settings folder at `%LOCALAPPDATA%\Codex_Buddy`.
@@ -84,8 +92,8 @@ The installer keeps the existing folder and executable names, startup shortcut, 
 | Version and Windows assembly | `Version` in `Codex_Buddy.csproj`, assembly `Codex_Buddy` |
 | Build and launcher | `Build_AI_Task_Overlay.cmd`, `Open_AI_Task_Overlay.cmd` |
 | Installer | `AI_Task_Overlay_Setup.exe` |
-| Windows release | `AI_Task_Overlay-v0.12.0-windows-x64.zip` |
-| Local review archives | `AI_Task_Overlay-v0.12.0-source.zip`, `AI_Task_Overlay-v0.12.0-extension.zip` |
+| Windows release | `AI_Task_Overlay-v0.13.0-windows-x64.zip` |
+| Local review archives | `AI_Task_Overlay-v0.13.0-source.zip`, `AI_Task_Overlay-v0.13.0-extension.zip` |
 | Private settings export | `AI_Task_Overlay-Settings-yyyyMMdd-HHmmss.buddy` |
 
 </details>

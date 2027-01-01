@@ -21,6 +21,7 @@ PROJECT = "Codex_Buddy.csproj"
 GUIDES = tuple(f"{page}{language}.md" for page in ("README", "AI", "WEB")
                for language in ("", ".ko", ".ja"))
 PREVIEW = "docs/assets/AI_Task_Overlay.gif"
+PRESETS = "docs/assets/Presets.png"
 INVENTORY = "Desktop_Windows.json"
 REPORT = "_build/Desktop_Controls.json"
 STAMP = ROOT / "_build/Setup_Release.json"
@@ -54,12 +55,15 @@ def offline_guides():
     # Preserve the existing flat guide filenames in the Windows kit. Resolve
     # inline links against their original source before moving the pages.
     pages = {name if name == "README.md" else "docs/" + name: name for name in GUIDES}
-    targets = {**pages, "LICENSE": "LICENSE", PREVIEW: PREVIEW}
+    targets = {**pages, "LICENSE": "LICENSE", PREVIEW: PREVIEW, PRESETS: PRESETS}
     preview = read(PREVIEW)
     require(len(preview) <= 2 * 1024 * 1024 and preview.startswith(b"GIF89a")
             and preview.endswith(b";") and preview.count(b"\x21\xf9\x04") >= 2,
             f"Expected a reviewed animated GIF up to 2 MiB: {PREVIEW}")
-    files = {PREVIEW: preview}
+    presets = read(PRESETS)
+    require(len(presets) <= 512 * 1024 and presets.startswith(PNG)
+            and presets.endswith(b"IEND\xaeB`\x82"), f"Expected a reviewed preset PNG: {PRESETS}")
+    files = {PREVIEW: preview, PRESETS: presets}
     for source, name in pages.items():
         def relocate(match):
             link = match.group()
@@ -170,7 +174,7 @@ def source_archive(head):
         for name in paths:
             data = z.read("AI_Task_Overlay/" + name)
             local = read(name)
-            if name != PREVIEW:
+            if name not in (PREVIEW, PRESETS):
                 data, local = data.replace(b"\r\n", b"\n"), local.replace(b"\r\n", b"\n")
             require(data == local, f"Source differs from built checkout: {name}")
     return source

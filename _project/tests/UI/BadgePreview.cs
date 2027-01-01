@@ -22,6 +22,27 @@ internal static class BadgePreview
         return ai.Describe(status.Display);
     }
 
+    // Keep A–D stable in every language. Never load the local sprite sheet.
+    internal static void Presets(string path)
+    {
+        PetSprites.TestBuiltInFrames();
+        using var sheet=PetSprites.Paint(960,244,g=>
+        {
+            g.Clear(Color.FromArgb(241,248,247));
+            using var ink=new SolidBrush(Color.FromArgb(32,34,55));
+            using var font=new Font("Segoe UI",24,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var centered=new StringFormat { Alignment=StringAlignment.Center };
+            foreach(var preset in Enum.GetValues<PetPreset>())
+            {
+                int x=120+(int)preset*240;
+                using var sprite=BuddyArt.Draw(0,0,6,preset);
+                g.DrawImageUnscaled(sprite,x-96,7);
+                g.DrawString(((char)('A'+(int)preset)).ToString(),font,ink,x,198,centered);
+            }
+        });
+        sheet.Save(path,ImageFormat.Png);
+    }
+
     // One vertical strip for encoding, sampled at 10 fps across a full idle cycle.
     // This uses the same frame clock, art and labels as the live overlay.
     internal static void Motion(string path)
@@ -241,8 +262,18 @@ internal static partial class PetSprites
 {
     internal static void TestBuiltInFrames()
     {
+        foreach(var preset in Enum.GetValues<PetPreset>())
+        {
+            using var pet=BuiltIn(PresetName(preset),"builtin",preset);
+            CheckFrames(pet);
+        }
+        Console.WriteLine("PASS four presets, sprite bounds, task motion and reduced motion");
+    }
+
+    private static void CheckFrames(Pet pet)
+    {
         // Inspect the cached cells before shadows, status marks or labels can hide blank artwork.
-        foreach(var (key,cell) in Images)
+        foreach(var (key,cell) in pet.Frames)
         {
             if(cell.Width!=192 || cell.Height!=208)
                 throw new InvalidDataException($"Wrong built-in sprite dimensions at {key}");
@@ -252,7 +283,7 @@ internal static partial class PetSprites
             {
                 byte alpha=cell.GetPixel(x,y).A;
                 if(alpha!=0 && (x==0 || y==0 || x==cell.Width-1 || y==cell.Height-1))
-                    throw new InvalidDataException($"Built-in sprite {key} touches the edge at {x}, {y}");
+                    throw new InvalidDataException($"{pet.Preset} sprite {key} touches the edge at {x}, {y}");
                 if(alpha>=128) visible++;
             }
             if(visible<cell.Width*cell.Height/10)
@@ -262,13 +293,13 @@ internal static partial class PetSprites
         {
             var still=Frame(pose,0,false);
             if(still.nextMs!=0 || still!=Frame(pose,300,false) || still!=Frame(pose,2000,false) ||
-               !Images.ContainsKey((still.row,still.col)))
+               !pet.Frames.ContainsKey((still.row,still.col)))
                 throw new InvalidDataException($"Invalid reduced-motion frame for {pose}");
         }
-        static Bitmap At(Pose pose,int ms)
+        Bitmap At(Pose pose,int ms)
         {
             var frame=Frame(pose,ms,true);
-            return Images[(frame.row,frame.col)];
+            return pet.Frames[(frame.row,frame.col)];
         }
         static void RequireChange(Bitmap a,Bitmap b,string state)
         {
@@ -281,6 +312,5 @@ internal static partial class PetSprites
         foreach(var pose in new[]{Pose.Working,Pose.Done})
             RequireChange(At(pose,0),At(pose,300),pose.ToString());
         RequireChange(At(Pose.Working,0),At(Pose.Done,0),"Working and Done");
-        Console.WriteLine("PASS built-in sprite bounds, task motion and reduced motion");
     }
 }

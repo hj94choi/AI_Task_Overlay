@@ -59,13 +59,16 @@ class PackageTests(unittest.TestCase):
                     for suffix in (".md", ".ko.md", ".ja.md")}
         self.assertCountEqual(release.GUIDES, expected)
         preview = "docs/assets/AI_Task_Overlay.gif"
+        presets = "docs/assets/Presets.png"
         with zipfile.ZipFile(io.BytesIO(release.archive(release.offline_guides()))) as z:
-            self.assertCountEqual(z.namelist(), expected | {preview})
+            self.assertCountEqual(z.namelist(), expected | {preview, presets})
             self.assertEqual(z.read(preview), release.read(preview))
+            self.assertEqual(z.read(presets), release.read(presets))
             guides = {name: z.read(name).decode("utf-8") for name in expected}
         for file in expected:
             text = guides[file]
             if file.startswith("README"):
+                self.assertIn("](" + presets + ")", text)
                 self.assertRegex(text, r"!\[[^\]\n]+\]\(" + re.escape(preview) + r"\)")
             if file.count(".") == 1:
                 self.assertNotRegex(text, r"(?m)^#+ .*[가-힣ぁ-ヺ]")
@@ -74,7 +77,7 @@ class PackageTests(unittest.TestCase):
             for link in re.findall(r"\]\((?!https://)([^)]+)\)", text):
                 target, _, anchor = link.partition("#")
                 target = target or file
-                self.assertIn(target, expected | {"LICENSE", preview}, file)
+                self.assertIn(target, expected | {"LICENSE", preview, presets}, file)
                 if anchor:
                     headings = re.findall(r"(?m)^#+ (.+)$", guides[target])
                     slugs = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
@@ -93,6 +96,13 @@ class PackageTests(unittest.TestCase):
         for content in (b"not a GIF", b"GIF89a\x21\xf9\x04;", b"GIF89a" + b"\x21\xf9\x04" * 700000 + b";"):
             with patch.object(release, "read", return_value=content):
                 with self.assertRaisesRegex(ValueError, "animated GIF"):
+                    release.offline_guides()
+
+    def test_preset_image_rejects_wrong_content(self):
+        read = release.read
+        for content in (b"not a PNG", read(release.PRESETS) + b"trailing data"):
+            with patch.object(release, "read", side_effect=lambda path: content if path == release.PRESETS else read(path)):
+                with self.assertRaisesRegex(ValueError, "preset PNG"):
                     release.offline_guides()
 
     def test_public_entry_points(self):

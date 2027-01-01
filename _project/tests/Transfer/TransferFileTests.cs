@@ -146,6 +146,18 @@ internal sealed class TransferFileTests(string path) : ITransferDialogs
             Reject(damaged,"out-of-range label side",true);
             damaged[^1]=byte.MaxValue;
             Reject(damaged,"0xFF label side",true);
+            // Reserved stock identifiers are valid only for a known, image-free preset.
+            byte[] withPreset=[..versionThree.AsSpan(0,start),12,0,.."preset:robot"u8,..versionThree.AsSpan(offset)];
+            SHA256.HashData(withPreset.AsSpan(start)).CopyTo(withPreset,prefix+1);
+            File.WriteAllBytes(file,withPreset);
+            if(ProfileTransfer.Read(file).Pet.Alternate!=PetPreset.Robot)
+                throw new InvalidDataException("Stable robot identifier rejected");
+            damaged=(byte[])withPreset.Clone();
+            damaged[start+2+11]=(byte)'x';
+            Reject(damaged,"unknown preset",true);
+            int image=start+2+12;
+            damaged=[..withPreset.AsSpan(0,image),1,0,0,0,42,..withPreset.AsSpan(image+4)];
+            Reject(damaged,"preset with image data",true);
             Console.WriteLine("PASS V1/V2 compatibility, V3 four label sides, exact layout, media, overwrite protection, invalid fields and checksums");
         }
         finally {temp.Delete(true);}

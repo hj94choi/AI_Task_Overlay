@@ -371,6 +371,34 @@ internal sealed class Overlay : Form
         BuildMenu(null,new CancelEventArgs());
         return menu;
     }
+
+    private void SelectPreset(PetPreset preset)
+    {
+        string? profile=test ? ProfileTransfer.ActiveDirectory(Path.GetDirectoryName(config)!) : null;
+        if(PetSprites.SelectPreset(preset,profile))RefreshStatus(restart:false);
+    }
+
+    private ToolStripMenuItem PresetMenu()
+    {
+        var presets=new ToolStripMenuItem(T("기본 프리셋","Character presets","キャラクタープリセット"));
+        // Keep the selected check mark separate from the portrait.
+        var list=(ToolStripDropDownMenu)presets.DropDown;
+        list.ShowCheckMargin=true;
+        list.ShowImageMargin=true;
+        list.ImageScalingSize=LogicalToDeviceUnits(new Size(24,26));
+        foreach(var (letter,preset) in new[]{("A",PetPreset.Cat),("B",PetPreset.Rabbit),
+            ("C",PetPreset.Robot),("D",PetPreset.RedPanda)})
+        {
+            var portrait=BuddyArt.Draw(0,0,6,preset);
+            var choice=new ToolStripMenuItem(letter+" · "+PetSprites.PresetName(preset),portrait)
+                {Checked=PetSprites.Preset==preset};
+            choice.Disposed+=(_,_)=>portrait.Dispose();
+            choice.Click+=(_,_)=>Post(()=>SelectPreset(preset));
+            list.Items.Add(choice);
+        }
+        return presets;
+    }
+
     private void BuildMenu(object? sender, CancelEventArgs e)
     {
         // A menu can open between ticks. Keep its labels and check marks consistent.
@@ -420,9 +448,10 @@ internal sealed class Overlay : Form
         menu.Items.Add(sounds);
         Item(AlwaysOnTop,()=>SetPinned(!options.AlwaysOnTop),options.AlwaysOnTop);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(PresetMenu());
         Item(T("캐릭터 바꾸기…","Change character…","キャラクターを変更…"),()=>{if(PetSprites.Pick())RefreshStatus();});
         if(PetSprites.Source=="local")Item(T("기본 캐릭터로 복원","Restore default character","既定のキャラクターに戻す"),
-            ()=>{if(PetSprites.Reset())RefreshStatus();});
+            ()=>SelectPreset(PetPreset.Cat));
         var sizes=new ToolStripMenuItem(PetSize);
         var sizeNames=Sizes;
         for(int i=0;i<Scales.Length;i++)

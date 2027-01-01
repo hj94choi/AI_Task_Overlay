@@ -1,6 +1,6 @@
 # Browser setup
 
-**AI Task Overlay 0.12.0** · **Extension 0.12.0** · Windows x64 · [English](#english) · [한국어](WEB.ko.md) · [日本語](WEB.ja.md) · [Getting started](../README.md#get-started)
+**AI Task Overlay 0.13.0** · **Extension 0.13.0** · Windows x64 · [English](#english) · [한국어](WEB.ko.md) · [日本語](WEB.ja.md) · [Getting started](../README.md#get-started)
 
 ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
@@ -41,8 +41,8 @@ Drag the guide’s title bar or resize it from the edges to put it beside your b
 
 ### Update or check the connection
 
-- If you use **extension 0.6.0, 0.9.0, 0.10.0, 0.10.1, 0.10.2 or 0.11.0**, open **Set up extension…** in AI Task Overlay 0.12.0. AI Task Overlay updates an unmodified extension in place to 0.12.0. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
-- Wait for replies to finish and save your drafts. On the extensions page, click **Reload** once for the existing extension or restart your browser. The old name, Task Pori, may appear until you reload. Check that the version reads 0.12.0, select **Check again** in the popup and refresh existing chat tabs.
+- If you use **extension 0.6.0, 0.9.0, 0.10.0, 0.10.1, 0.10.2, 0.11.0 or 0.12.0**, open **Set up extension…** in AI Task Overlay 0.13.0. AI Task Overlay updates an unmodified extension in place to 0.13.0. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
+- Wait for replies to finish and save your drafts. On the extensions page, click **Reload** once for the existing extension or restart your browser. The old name, Task Pori, may appear until you reload. Check that the version reads 0.13.0, select **Check again** in the popup and refresh existing chat tabs.
 - In the guide, **Desktop ready · Waiting for the extension** means the app is ready. **Extension connected** confirms that an extension reached the app. The extension checks automatically on installation or update. If it says **Connect the desktop app**, reopen the setup guide and click **Check again** in the extension popup. Check each browser separately.
 - If replies don’t appear, check the extension’s site access. Sleeping tabs and site changes can delay or prevent detection. Follow your organization’s policies if Developer mode or local connections are restricted.
 
