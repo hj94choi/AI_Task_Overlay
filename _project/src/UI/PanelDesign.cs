@@ -37,7 +37,7 @@ internal sealed class PanelFonts : IDisposable
 
 internal static class PanelSurface
 {
-    // Keep the outer size fixed when the active button's line gets thicker.
+    // Interaction changes the surface, never the stroke width or content bounds.
     internal static void Draw(Graphics g,Control control,PanelPalette colors,bool hot,bool primary=false,bool pressed=false)=>
         Paint(g,control.ClientSize,control.DeviceDpi,colors,hot,primary,pressed);
 
@@ -46,7 +46,7 @@ internal static class PanelSurface
         g.Clear(colors.Window);
         float scale=dpi/96f;
         // Snap the stroke to device pixels so fractional scaling does not blur the straight edges.
-        float stroke=MathF.Round((primary && hot?2:1)*scale,MidpointRounding.AwayFromZero);
+        float stroke=MathF.Round(scale,MidpointRounding.AwayFromZero);
         float diameter=12*scale-stroke;
         float x=stroke/2,y=stroke/2,w=size.Width-stroke,h=size.Height-stroke;
         if(w<diameter || h<diameter)return;
@@ -59,8 +59,11 @@ internal static class PanelSurface
         var state=g.Save();
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.PixelOffsetMode=PixelOffsetMode.Half;
-        using var fill=new SolidBrush(primary?colors.Primary:pressed?colors.Line:colors.Control);
-        using var edge=new Pen(hot?colors.Muted:primary?colors.Primary:colors.Line,stroke);
+        Color surface=primary
+            ? pressed?colors.Muted:hot?colors.Ink:colors.Primary
+            : pressed?colors.Pressed:hot?colors.Hover:colors.Control;
+        using var fill=new SolidBrush(surface);
+        using var edge=new Pen(primary?surface:colors.Line,stroke);
         g.FillPath(fill,shape);
         g.DrawPath(edge,shape);
         g.Restore(state);
@@ -96,13 +99,21 @@ internal sealed class PanelAction : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         bool focus=Focused && ShowFocusCues;
-        bool down=pressed && over;
+        bool down=Enabled && pressed && over;
         PanelSurface.Draw(e.Graphics,this,colors,Enabled && (over || focus),Enabled && primary,down);
         var rect=ClientRectangle;
         rect.Inflate(-LogicalToDeviceUnits(6),0);
-        if(down)rect.Offset(0,LogicalToDeviceUnits(1));
+
         TextRenderer.DrawText(e.Graphics,Text,Font,rect,Enabled?ForeColor:colors.Disabled,
             TextFormatFlags.NoPrefix|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|
             TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
+        if(focus && Enabled)
+        {
+            // A shape cue remains visible even when hover and focus coincide.
+            int half=Math.Min(rect.Width,TextRenderer.MeasureText(Text,Font).Width)/2;
+            using var pen=new Pen(ForeColor,LogicalToDeviceUnits(1));
+            int y=Height-LogicalToDeviceUnits(5);
+            e.Graphics.DrawLine(pen,Width/2-half,y,Width/2+half,y);
+        }
     }
 }

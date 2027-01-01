@@ -449,7 +449,7 @@ internal sealed class Overlay : Form
         AiHooks.Populate(providers,this);
         BrowserLink.Populate(providers,this,()=>{ if(sources.ClearWeb() is { } snapshot) Observe(snapshot); });
         menu.Items.Add(providers);
-        var languages=new ToolStripMenuItem("언어 / Language / 言語");
+        var languages=new ToolStripMenuItem(T("언어","Language","言語"));
         foreach(var (code,name) in new[]{("ko","한국어"),("en","English"),("ja","日本語")})
         {
             var choice=new ToolStripMenuItem(name){Checked=UiLanguage.Code==code};
@@ -461,6 +461,7 @@ internal sealed class Overlay : Form
         Item(ImportTitle+"…",()=>Transfer(true));
         menu.Items.Add(new ToolStripSeparator());
         Item(T("종료","Exit","終了"), Close);
+        MenuDismissal.Style(menu);
         e.Cancel=false;
     }
 

@@ -48,6 +48,19 @@ class PackageTests(unittest.TestCase):
             paths = json.loads(release.read(plan))["sources"]
             self.assertCountEqual([p for p in paths if p.endswith(".cs")], sources, plan)
 
+    def test_offline_guides(self):
+        expected = {page + suffix for page in ("README", "AI", "WEB")
+                    for suffix in (".md", ".ko.md", ".ja.md")}
+        self.assertCountEqual(release.GUIDES, expected)
+        for file in expected:
+            text = release.read(file).decode("utf-8")
+            if file.count(".") == 1:
+                self.assertNotRegex(text, r"(?m)^#+ .*[가-힣ぁ-ヺ]")
+                for locale in ("ko", "ja"):
+                    self.assertIn("](" + file.replace(".md", f".{locale}.md") + ")", text)
+            for target in re.findall(r"\]\(((?:README|AI|WEB)[\w.]*\.md)(?:#.*?)?\)", text):
+                self.assertIn(target, expected, file)
+
     def test_public_entry_points(self):
         project = release.ET.fromstring(release.read(release.PROJECT))
         title = project.findtext(".//Product")

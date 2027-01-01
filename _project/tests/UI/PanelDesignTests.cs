@@ -18,6 +18,8 @@ internal abstract partial class GuideFrame
         Palette(Colors.Control,dark?0x292b2f:0xffffff,"surface");
         Palette(Colors.Line,dark?0x393b40:0xd0d0d4,"line");
         Palette(Colors.Primary,dark?0xffffff:0x090909,"active");
+        Palette(Colors.Hover,dark?0x404248:0xe6e6e8,"hover");
+        Palette(Colors.Pressed,dark?0x505259:0xdadae0,"pressed");
         Palette(Colors.Ink,dark?0xeeeeee:0x242428,"ink");
         Palette(Colors.Muted,dark?0xa0a0a5:0x606068,"muted");
 
@@ -125,16 +127,18 @@ internal abstract partial class GuideFrame
             using var g=Graphics.FromImage(sample);
             foreach(bool hot in new[]{false,true})
             foreach(bool pressed in new[]{false,true})
+            foreach(bool primary in new[]{false,true})
             {
-                PanelSurface.Paint(g,sample.Size,dpi,colors,hot,false,pressed);
+                PanelSurface.Paint(g,sample.Size,dpi,colors,hot,primary,pressed);
+                Color face=primary
+                    ? pressed?colors.Muted:hot?colors.Ink:colors.Primary
+                    : pressed?colors.Pressed:hot?colors.Hover:colors.Control;
                 var error=SurfaceError(sample,new Rectangle(Point.Empty,sample.Size),colors.Window,
-                    pressed?colors.Line:colors.Control,hot?colors.Muted:colors.Line,dpi,false);
-                Require(error==null,$"ordinary button at {dpi} dpi, hover={hot}, pressed={pressed}: {error}");
+                    face,primary?face:colors.Line,dpi,false);
+                Require(error==null,$"button at {dpi} dpi, primary={primary}, hover={hot}, pressed={pressed}: {error}");
+                Require(sample.GetPixel(sample.Width/2,sample.Height/2).ToArgb()==face.ToArgb(),
+                    $"incorrect interaction fill at {dpi} dpi");
             }
-            PanelSurface.Paint(g,sample.Size,dpi,colors,true,true,false);
-            Require(sample.GetPixel(sample.Width/2,1).ToArgb()==colors.Muted.ToArgb() &&
-                sample.GetPixel(sample.Width/2,ScalePx(3,dpi)).ToArgb()==colors.Primary.ToArgb(),
-                $"primary hover rim and surface at {dpi} dpi");
         }
         Console.WriteLine("PASS control geometry, hover and press at 96, 120, 144 and 192 simulated dpi");
     }

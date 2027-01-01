@@ -319,6 +319,7 @@ internal sealed class CharacterSounds : IDisposable
 
     public void Populate(ToolStripMenuItem root)
     {
+        root.DropDown.ShowItemToolTips=true;
         // Let WinForms finish dismissing the nested menus before opening a dialog.
         void Add(ToolStripMenuItem parent,string text,Action action,bool enabled=true,bool check=false)
         {
@@ -345,7 +346,11 @@ internal sealed class CharacterSounds : IDisposable
             var clip=settings.Clips[(int)cue];
             var name=new StringInfo(clip?.Name ?? None);
             string label=name.LengthInTextElements>20 ? name.SubstringByTextElements(0,19)+"…" : name.String;
-            var submenu=new ToolStripMenuItem(CueLabel((int)cue)+"  ·  "+label.Replace("&","&&"));
+            // Only the menu label uses mnemonic escaping. The profile retains the original
+            // filename, not its source path or the private name of the managed copy.
+            var submenu=new ToolStripMenuItem(CueLabel((int)cue)+"  ·  "+label.Replace("&","&&")) {
+                AutoToolTip=false,ToolTipText=clip?.Name??string.Empty,AccessibleDescription=clip?.Name
+            };
             root.DropDownItems.Add(submenu);
             Add(submenu,T("파일 선택…","Choose file…","ファイルを選択…"),()=>Pick(cue));
             Add(submenu,T("미리 듣기","Preview","試聴"),()=>Play(cue,true),clip!=null && settings.Volume>0);
@@ -383,7 +388,7 @@ internal sealed class CharacterSounds : IDisposable
         if(baseline.ExportSounds() is not {Volume:0,Clips:[null,null,null]})
             throw new InvalidDataException("Silent profile did not persist");
         baseline.Observe(new(1,0,0,true));
-        const string label="완료 & 알림.WAV";
+        const string label="완료 & 알림 long sound name 通知音.WAV";
         var data=new TransferSounds(50,[null,new TransferClip(label,bytes),null]);
         using var ready=PrepareSounds(mapped,true,data);
         int heard=0;
@@ -394,6 +399,19 @@ internal sealed class CharacterSounds : IDisposable
         if(heard!=1) throw new InvalidDataException("Running gauge lost on sound profile swap");
         Reject(()=>PrepareSounds(mapped,true,data).Dispose());
         using var restored=new CharacterSounds(mapped,true);
+        foreach(string code in new[]{"ko","en","ja"})UiLanguage.Preview(code,()=>{
+            using var rootMenu=new ToolStripMenuItem(PetSounds);
+            restored.Populate(rootMenu);
+            var assigned=(ToolStripMenuItem)rootMenu.DropDownItems[1];
+            var unassigned=(ToolStripMenuItem)rootMenu.DropDownItems[0];
+            if(!rootMenu.DropDown.ShowItemToolTips || assigned.ToolTipText!=label ||
+               assigned.AccessibleDescription!=label || assigned.Text is not string caption ||
+               !caption.StartsWith(CueLabel(1)+"  ·  완료 && 알림",StringComparison.Ordinal) ||
+               !caption.EndsWith("…",StringComparison.Ordinal) || !string.IsNullOrEmpty(unassigned.ToolTipText) ||
+               unassigned.Text!=CueLabel(0)+"  ·  "+None ||
+               unassigned.DropDownItems[1].Enabled || unassigned.DropDownItems[2].Enabled)
+                throw new InvalidDataException("Sound menu filename, empty cue or disabled actions: "+code);
+        });
         var copy=restored.ExportSounds();
         if(copy.Volume!=50 || copy.Clips[0]!=null || copy.Clips[2]!=null ||
            copy.Clips[1] is not {Name:label} item || !bytes.AsSpan().SequenceEqual(item.Data))

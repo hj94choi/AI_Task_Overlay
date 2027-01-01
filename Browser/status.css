@@ -2,6 +2,7 @@
   color-scheme: light;
   --page: #f5f5f6; --ink: #242428; --muted: #606068; --active: #090909;
   --surface: #ffffff; --line: #d0d0d4; --disabled: #73737a;
+  --hover: #e6e6e8; --pressed: #dadae0; --focus: #606068;
   --online: #008970; --offline: #ab5c00;
   font: 12px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--page);
 }
@@ -9,6 +10,7 @@
   color-scheme: dark;
   --page: #18191b; --ink: #eeeeee; --muted: #a0a0a5; --active: #ffffff;
   --surface: #292b2f; --line: #393b40; --disabled: #85858a;
+  --hover: #404248; --pressed: #505259; --focus: #909098;
   --online: #5ed7b6; --offline: #ffb66b;
 }
 * { box-sizing: border-box; }
@@ -29,19 +31,24 @@ a, button, select {
 }
 a { text-decoration: none; }
 a[data-recent="true"] {
-  color: var(--page); background: var(--active); border-color: var(--active); font-weight: 600;
+  color: var(--page); background: var(--active); font-weight: 600;
 }
 a small { margin-left: auto; font-size: 11px; font-weight: 400; }
 a span { font-weight: 400; }
 button { margin-left: auto; }
 button:disabled { color: var(--disabled); cursor: default; }
-:is(a, button:enabled, select):is(:hover, :focus-visible) { border-color: var(--muted); }
-a[data-recent="true"]:is(:hover, :focus-visible) { border: 2px solid var(--muted); padding: 4px; }
+a:hover, button:enabled:hover, select:enabled:hover { background: var(--hover); }
+a:active, button:enabled:active, select:enabled:active { background: var(--pressed); }
+a[data-recent="true"]:hover { background: var(--ink); }
+a[data-recent="true"]:active { background: var(--muted); }
 @media (forced-colors: none) {
-  a:focus-visible, button:focus-visible {
-    outline: none; text-decoration: underline 2px; text-underline-offset: 3px;
+  a:focus-visible, a[data-recent="true"]:focus-visible, button:enabled:focus-visible, select:enabled:focus-visible {
+    outline: none; color: var(--page); background: var(--focus);
   }
-  select:focus-visible { outline: 2px solid var(--muted); outline-offset: 1px; }
+  a:focus-visible, button:focus-visible {
+    text-decoration: underline 2px; text-underline-offset: 3px;
+  }
+  option { color: var(--ink); background: var(--surface); }
 }
 #lamp { width: 9px; height: 9px; background: var(--muted); border-radius: 50%; }
 [data-ok="true"] #lamp { background: var(--online); }

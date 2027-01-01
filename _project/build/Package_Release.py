@@ -17,6 +17,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "Codex_Buddy.csproj"
+GUIDES = tuple(f"{page}{language}.md" for page in ("README", "AI", "WEB")
+               for language in ("", ".ko", ".ja"))
 INVENTORY = "Desktop_Windows.json"
 REPORT = "_build/Desktop_Controls.json"
 STAMP = ROOT / "_build/Setup_Release.json"
@@ -167,7 +169,7 @@ def package(destination, core):
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Invalid project version")
     extension = {name: read("Browser/" + name) for name in EXTENSION}
     require(json.loads(extension["manifest.json"])["version"] == version, "Extension version mismatch")
-    kit = {name: read(name) for name in ("LICENSE", "README.md", "AI.md", "WEB.md")}
+    kit = {name: read(name) for name in ("LICENSE", *GUIDES)}
     for name in ("Open_AI_Task_Overlay.cmd", "Invoke_BuddyTask.ps1"):
         kit[name] = read("_project/build/" + name)
     kit["AI_Task_Overlay_Setup.exe"] = setup

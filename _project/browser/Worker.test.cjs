@@ -164,16 +164,21 @@ test('system follows live changes while explicit pop-up themes persist per profi
   assert.equal(invalid.document.documentElement.dataset.theme,'white');
 });
 
-test('theme names and accessible label update immediately without changing active service or theme',async()=>{
+test('both selector labels follow the language without changing the active service or theme',async()=>{
+  const choices=html.match(/<select id="language"[^>]*>([\s\S]*?)<\/select>/)[1];
+  assert.deepEqual(Array.from(choices.matchAll(/<option value="([^"]+)">([^<]+)/g),([,key,text])=>[key,text]),
+    [['ko','한국어'],['en','English'],['ja','日本語']]);
   const storage=new Map([['service','claude'],['theme','dark']]);
   const {fields,document,messages}=await openPopup('en',storage);
-  for(const [language,label,...modes] of [
-    ['ko','테마','시스템','다크','화이트'],
-    ['ja','テーマ','システム','ダーク','ホワイト'],
-    ['en','Theme','System','Dark','White']
+  for(const [language,name,label,...modes] of [
+    ['ko','언어','테마','시스템','다크','화이트'],
+    ['ja','言語','テーマ','システム','ダーク','ホワイト'],
+    ['en','Language','Theme','System','Dark','White']
   ]){
     fields.language.value=language;
     fields.language.change();
+    assert.equal(fields.language['aria-label'],name);
+    assert.equal(fields.language.title,name);
     assert.equal(fields.theme['aria-label'],label);
     assert.equal(fields.theme.title,label);
     assert.deepEqual(fields.theme.options.map(option=>option.textContent),modes);
@@ -181,6 +186,17 @@ test('theme names and accessible label update immediately without changing activ
     assert.equal(document.documentElement.dataset.theme,'dark');
     assert.equal(fields.claude.dataset.recent,'true');
     assert.deepEqual(Object.fromEntries(storage),{language,service:'claude',theme:'dark'});
+    for(const mode of ['system','white','dark']){
+      fields.theme.value=mode;
+      fields.theme.change();
+      const reopened=await openPopup('fr',storage,true);
+      assert.equal(reopened.fields.language['aria-label'],name);
+      assert.equal(reopened.fields.theme['aria-label'],label);
+      assert.equal(reopened.fields.theme.value,mode);
+      assert.equal(reopened.document.documentElement.lang,language);
+      assert.equal(reopened.document.documentElement.dataset.theme,mode==='white'?'white':'dark');
+      assert.equal(reopened.document.activeElement,reopened.fields.claude);
+    }
   }
   assert.deepEqual(messages,[{kind:'ping'}]);
 });
@@ -229,6 +245,23 @@ test('popup shares desktop text roles, button geometry and neutral theme colors'
       padding:'5px','min-height':'28px',background:'var(--surface)'});
   }
   expectStyle('a[data-recent="true"]',{background:'var(--active)',color:'var(--page)','font-weight':'600'});
+  expectStyle(':root',{'--hover':'#e6e6e8','--pressed':'#dadae0','--focus':'#606068'});
+  expectStyle(':root[data-theme="dark"]',{'--hover':'#404248','--pressed':'#505259','--focus':'#909098'});
+  for(const control of ['a','button:enabled','select:enabled']){
+    expectStyle(control+':hover',{background:'var(--hover)'});
+    expectStyle(control+':active',{background:'var(--pressed)'});
+    expectStyle(control+':focus-visible',{background:'var(--focus)',color:'var(--page)'});
+  }
+  expectStyle('a[data-recent="true"]:focus-visible',{background:'var(--focus)',color:'var(--page)'});
+  for(const control of ['a','button'])expectStyle(control+':focus-visible',{'text-decoration':'underline 2px'});
+  for(const [,names,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+    if(/:(hover|active|focus|disabled)|data-recent/.test(names))
+      assert.doesNotMatch(body,/\b(border|padding|margin|box-shadow|transform)\b/,names);
+  }
+  // Native outlines remain available when the system supplies its own palette.
+  const normal=css.match(/@media \(forced-colors: none\)\s*\{(?:[^{}]|\{[^{}]*\})*\}/);
+  assert.ok(normal);
+  assert.doesNotMatch(css.replace(normal[0],''),/outline|forced-color-adjust/);
   expectStyle('h1',{'font-size':'15px','font-weight':'600'});
   expectStyle('p',{'font-size':'11px',color:'var(--muted)'});
 });

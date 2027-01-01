@@ -366,7 +366,8 @@ internal static class BrowserLink
         string extra=Path.Combine(folder,"unexpected.txt");
         string popup=Path.Combine(folder,"status.html");
         string native=Path.Combine(dir,Name+".json");
-        // Reconstruct the exact pre-rename resources, including both titles.
+        // Model a partial upgrade. The historical manifest, popup and host
+        // retain the old titles. Current styles and scripts need no replacement.
         byte[] Legacy(string version,string title=LegacyTitle)=>Encoding.UTF8.GetBytes(
             Encoding.UTF8.GetString(current[manifest]).Replace("0.12.0",version).Replace(Title,title));
         void Reject()
@@ -410,7 +411,11 @@ internal static class BrowserLink
                 {
                     foreach(string path in current.Keys)
                     {
-                        if(!Stock(path,Exe))throw new InvalidDataException("Unknown 0.11.0 resource: "+Path.GetFileName(path));
+                        // Stage skips identical assets. Do not add development hashes to
+                        // the stock list just to simulate a historical package.
+                        bool unchanged=Path.GetFileName(path) is "status.css" or "status.js";
+                        if(!(unchanged?Same(path,current[path]):Stock(path,Exe)))
+                            throw new InvalidDataException("Unexpected upgrade resource: "+Path.GetFileName(path));
                         byte[] original=File.ReadAllBytes(path);
                         File.AppendAllText(path," ");
                         Reject();
