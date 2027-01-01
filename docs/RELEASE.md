@@ -1,6 +1,6 @@
 # AI Task Overlay release checklist
 
-Desktop 0.13.0 · Browser extension 0.13.0 · [Release v0.13.0](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.0)
+Desktop 0.13.1 · Browser extension 0.13.1 · [Release v0.13.1](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.1)
 
 Give Windows users the [Windows ZIP and its SHA-256 file](#release-archives). The app includes the browser extension. The other two archives are for review.
 
@@ -10,10 +10,10 @@ Record the environment, results and skipped checks for each release. Distinguish
 
 Run the [Core public release check](https://github.com/hj94choi/Agent_Core/blob/main/QUICKSTART.md#verify-a-public-application-release) against the final release notes and the directory containing the Windows archive. Supply the actual repository description. Repeat with the published text and downloaded files before closing the release.
 
-    python -I -B <core>/Tools/core.py public-release --repo . --notes <notes.md> --repository hj94choi/AI_Task_Overlay --version v0.13.0 --asset AI_Task_Overlay-v0.13.0-windows-x64.zip --description "<repository description>" --purpose overlay --artifacts <directory>
+    python -I -B <core>/Tools/core.py public-release --repo . --notes <notes.md> --repository hj94choi/AI_Task_Overlay --version v0.13.1 --asset AI_Task_Overlay-v0.13.1-windows-x64.zip --description "<repository description>" --purpose overlay --artifacts <directory>
 
 - Open the repository home page and release page as a new visitor. Check that the description, first steps, download instructions and release notes start in English. Keep translations in labeled language sections or guides. Follow each language link to its intended destination and check the way back.
-- Follow the README download link to the intended release. Compare the `v0.13.0` tag, Windows ZIP name and checksum filename with the actual assets. Verify the downloaded ZIP against its checksum. Check that the installation guide matches the extracted files.
+- Follow the README download link to the intended release. Compare the `v0.13.1` tag, Windows ZIP name and checksum filename with the actual assets. Verify the downloaded ZIP against its checksum. Check that the installation guide matches the extracted files.
 - Follow links to the AI, browser and build guides from the repository. Check that links intended for offline use also work after extraction. Compare localized menu names with the app. Keep the default instructions in one language.
 
 ### Motion preview
@@ -42,7 +42,7 @@ Use a clean, full checkout of the reviewed commit without personal files. Follow
 ~~~powershell
 .\Build_AI_Task_Overlay.cmd --setup
 python -I -B .\_project\build\Check_Design.py
-python -I -B .\_project\build\Package_Release.py ..\AI_Task_Overlay-v0.13.0 --core "$env:AGENT_CORE\Tools\core.py"
+python -I -B .\_project\build\Package_Release.py ..\AI_Task_Overlay-v0.13.1 --core "$env:AGENT_CORE\Tools\core.py"
 ~~~
 
 Use a signed-in, interactive Windows desktop. The full build includes `--window-test`, which checks input received by another process. Moving the entire build to a hidden desktop can cause that check to fail.
@@ -59,7 +59,7 @@ Read the version from the project file and compare the filenames with the README
 
 ### Windows download
 
-Publish only `AI_Task_Overlay-v0.13.0-windows-x64.zip` and `AI_Task_Overlay-v0.13.0-windows-x64.zip.sha256` for ordinary users. Keep the published v0.12.0 archive intact. The Windows ZIP includes 18 files, with all nine guides at the archive root.
+Publish only `AI_Task_Overlay-v0.13.1-windows-x64.zip` and `AI_Task_Overlay-v0.13.1-windows-x64.zip.sha256` for ordinary users. Keep previous releases, including v0.13.0 and v0.12.0, intact. The Windows ZIP includes 18 files, with all nine guides at the archive root.
 
 | Purpose | Files |
 | --- | --- |
@@ -70,8 +70,8 @@ Publish only `AI_Task_Overlay-v0.13.0-windows-x64.zip` and `AI_Task_Overlay-v0.1
 
 ### Review archives
 
-- `AI_Task_Overlay-v0.13.0-extension.zip` contains the six files embedded in the app and a seventh file, the project `LICENSE`. Compare `manifest.json`, `worker.js`, `detect.js`, `status.html`, `status.css` and `status.js` with the embedded copies. Verify version `0.13.0`, extension ID `gdgbjnlanjoaakemigmlkjdilcmnepjj`, host `com.codex_buddy.web`, the host allowlist and the `nativeMessaging` permission. Users load the folder prepared by the app. Keep the review ZIP out of installation instructions and store submissions.
-- `AI_Task_Overlay-v0.13.0-source.zip` comes from `git archive` at the reviewed commit. Compare `Browser/manifest.json`, the version expected by `BrowserLink` and the project version. For any future store submission, recheck the issued extension ID, host allowlist, review requirements and privacy disclosures.
+- `AI_Task_Overlay-v0.13.1-extension.zip` contains the six files embedded in the app and a seventh file, the project `LICENSE`. Compare `manifest.json`, `worker.js`, `detect.js`, `status.html`, `status.css` and `status.js` with the embedded copies. Verify version `0.13.1`, extension ID `gdgbjnlanjoaakemigmlkjdilcmnepjj`, host `com.codex_buddy.web`, the host allowlist and the `nativeMessaging` permission. Users load the folder prepared by the app. Keep the review ZIP out of installation instructions and store submissions.
+- `AI_Task_Overlay-v0.13.1-source.zip` comes from `git archive` at the reviewed commit. Compare `Browser/manifest.json`, the version expected by `BrowserLink` and the project version. For any future store submission, recheck the issued extension ID, host allowlist, review requirements and privacy disclosures.
 
 Keep the [MIT license](../LICENSE) and copyright notice with the project code. Check redistribution terms and include the licenses and third-party notices for the bundled .NET and Windows Desktop versions. Selecting a character in the app grants no redistribution rights. Keep user artwork, audio and settings exports out of Git and all archives. Never upload a loose installer or local build directory.
 
@@ -135,20 +135,21 @@ Test all nine combinations on **each** surface before release. Both language and
 
 - Run the installer with `--test-install-dialog` to display only the prompt. Check that the option starts unchecked. Expected exit codes are 0 for accepted and unchecked, 10 for accepted and checked, 2 for cancel and 3 for prompt failure. In `--self-test`, declining the option preserves existing web settings. Accepting it calls `--browser-enable` once after the helper starts. On success, open `--browser-guide` once after the final prompt even if the character stays closed. If setup or the guide fails, keep the app installed and show manual retry instructions.
 - Compare [the browser guide](WEB.md) with menus in all three languages. Check for clipping at different Windows scales. The Chrome and Edge address buttons copy only `chrome://extensions/` and `edge://extensions/` respectively without opening the browser. In the selected browser, use Ctrl+T, Ctrl+V, Enter. The user enables developer mode and approves loading the extension. Test both dragging the folder and copying its path to Load unpacked. Preserve browser profiles, sign-ins, policies and open chats.
-- `--web-window` must return 2 for all arguments without opening a window or creating a profile. Preserve existing `WebProfiles` data. Upgrade unmodified extension versions 0.6.0, 0.9.0, 0.10.0, 0.10.1, 0.10.2, 0.11.0 and 0.12.0 in place to 0.13.0. Restore originals after failed writes. Preserve edited files, unknown files, links and other host registrations. Reload once or restart the browser. Confirm the original ID, new version and popup recheck result.
+- `--web-window` must return 2 for all arguments without opening a window or creating a profile. Preserve existing `WebProfiles` data. Upgrade unmodified extension versions 0.6.0, 0.9.0, 0.10.0, 0.10.1, 0.10.2, 0.11.0, 0.12.0 and 0.13.0 in place to 0.13.1. Restore originals after failed writes. Preserve edited files, unknown files, links and other host registrations. Reload once or restart the browser. Confirm the original ID, new version and popup recheck result.
 - Verify host registration, actual browser connectivity and task detection separately. Preparing the extension alone must leave simple tracking enabled. Test handover after the automatic install or update check, the manual popup check and the first valid start event. Reject invalid origins, malformed events and completion without a start. Manually enabling simple tracking pauses extension tracking. Disconnecting the local link stops further forwarding.
 - Run `node --test _project/browser/Detect.test.cjs _project/browser/Worker.test.cjs` to check stop buttons by site and language, invalid senders and payloads, and tab closure. In isolated Chrome and Edge profiles, overlap two tasks. Check tab switching, background completion, manual stop, reload, tab closure and duplicate suppression. Allow only top-level pages on the three HTTPS sites. Status messages carry only the service, random ID and state. Exclude chats, URLs, titles, cookies, credentials and browser profiles from test records and archives.
+- In Korean ChatGPT, check that the **생성 중단하기** button starts tracking. Switch to another tab while the response streams. Verify that the overlay shows completion before returning to the chat. Repeat with another app in the foreground.
 - Test simple tracking transitions with the app's `--test` and sign-in startup and shutdown with LinkTest's `--web`. Switching tabs alone must keep tracking active. An accessibility failure alone must never signal completion. Check returning to the tab, closing a tab or window and ending tracking after 30 consecutive minutes hidden. A simulated clock can cover the timeout.
 
 ## Overlay, upgrades and settings
 
 - Check the synthetic `--badge-preview` sheet and run `--window-test` in both builds. For all four status positions, verify that the bar and label show the remaining percentage. When a task finishes, the meter must stay in place with no extra row or percentage change notice. Verify the menu shows window totals and available task tokens. Dismiss the alert and confirm the totals remain and task tokens clear. Check overlaps, resets and the status-only fallback with synthetic sessions in all three languages.
 
-- Check migration from AI Task Overlay 0.12.0 and Task Pori 0.11.0. Preserve the Windows IDs, executable names, startup shortcut, controller preferences, native host and extension key. Back up custom media from the settings menu first. Confirm a selected custom sprite sheet stays active after the upgrade. A new user should see the cream kitten without supplying personal files.
+- Check migration from AI Task Overlay 0.13.0, 0.12.0 and Task Pori 0.11.0. Preserve the Windows IDs, executable names, startup shortcut, controller preferences, native host and extension key. Back up custom media from the settings menu first. Confirm a selected custom sprite sheet stays active after the upgrade. A new user should see the cream kitten without supplying personal files.
 - In both the panel and tray menus, switch among the four presets and check the selection after restart and transfer. Verify a custom PNG still loads and the default restores the kitten. Confirm that switching characters leaves the selected sound clips intact.
 - Run `--test` and `--badge-preview <png>` for the cat and status panel in all three languages. Check left, right, top and bottom placement with one, two and three rows. At small sizes and high scaling, verify readable labels, icons distinguishable by shape and color, unitless counts and `99+` for 100 or more. Check for overlap, clipping, font shrinkage, borders and highlights.
 - Run `--window-test` with active, completed and combined states. Click through opaque character pixels to the underlying window. Only the status panel accepts dragging and menu input. Test submenu clicks, outside clicks, Esc, app switching, reopening and dragging. Check screen-edge correction, anchor restoration after clearing notifications, hiding and showing after unpinning, and placement after restart.
 - Run `.\Build_AI_Task_Overlay.cmd --lifecycle` in a clean session to check startup, replacement and shutdown. The installer's `--self-test` stages installation twice in a temporary location and checks executable bytes and shortcut targets. Record first use on another PC separately.
 - Use disposable transfer fixtures. Remove the sending copies after export, import into a fresh user folder and restart. Damaged files or failed saves must leave existing artwork and sounds intact. Exclude `.buddy` exports from every distribution.
-- Change only coordinates, language, theme or controller settings and compare the exported bytes with the previous export. They should match. V3 files from 0.8.0–0.13.0 restore size, always on top, reduced motion, Codex sound and panel placement. V2 files from 0.5.0–0.7.0 keep the receiving PC's placement. V1 files from 0.4.0 keep all five local choices. For every format, coordinates, language, theme, AI connections, controller and popup settings, browser profiles and sign-ins stay local.
+- Change only coordinates, language, theme or controller settings and compare the exported bytes with the previous export. They should match. V3 files from 0.8.0–0.13.1 restore size, always on top, reduced motion, Codex sound and panel placement. V2 files from 0.5.0–0.7.0 keep the receiving PC's placement. V1 files from 0.4.0 keep all five local choices. For every format, coordinates, language, theme, AI connections, controller and popup settings, browser profiles and sign-ins stay local.
 - Test external AI registration, removal and conflicts with synthetic settings in a test folder. Send example JSON to the executable's standard input and check receipt of each event. Record simulated and live service results separately.
