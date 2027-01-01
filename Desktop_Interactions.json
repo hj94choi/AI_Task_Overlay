@@ -1,6 +1,8 @@
 {
   "version": 1,
   "pulldowns": {
+    "Theme": ["System", "Dark", "White"],
+    "Language": ["ko", "en", "ja"],
     "ChatGPT": ["Default", "Chrome", "Edge"],
     "Gemini": ["Default", "Chrome", "Edge"],
     "Claude": ["Default", "Chrome", "Edge"]

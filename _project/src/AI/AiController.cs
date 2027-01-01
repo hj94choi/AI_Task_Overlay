@@ -34,6 +34,8 @@ internal sealed partial class AiController : GuideFrame
     {
         this.settings=settings;
         this.launch=launch;
+        theme.Choice.Name="Theme";
+        language.Choice.Name="Language";
         content.Controls.Add(theme);
         content.Controls.Add(language);
         theme.SelectedOption+=i=>ChangePreference(appearance.Select((PanelTheme)i));
@@ -49,7 +51,7 @@ internal sealed partial class AiController : GuideFrame
             Line(()=>site.ToString(),y,19,true).Width=148;
             var host=Line(()=>new Uri(ControllerSettings.Url(site)).Host,y+19,18,muted:true);
             host.Width=148;
-            var choice=new BrowserChoice {Bounds=new Rectangle(172,y+4,115,30)};
+            var choice=new BrowserChoice {Name=site.ToString(),Bounds=new Rectangle(172,y+4,115,30)};
             choice.Items.AddRange(new object[]{"","Chrome","Edge"});
             browsers.Add(site,choice);
             content.Controls.Add(choice);

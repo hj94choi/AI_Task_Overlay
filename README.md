@@ -2,7 +2,7 @@
 
 AI Task Overlay shows the status of your AI tasks on your Windows desktop. Keep working in another app and see when a task finishes or stops.
 
-**[Download for Windows x64 · v0.13.1](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.1/AI_Task_Overlay-v0.13.1-windows-x64.zip)** · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.1/AI_Task_Overlay-v0.13.1-windows-x64.zip.sha256) · [Release notes](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.1)
+**[Download for Windows x64 · v0.13.2](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.2/AI_Task_Overlay-v0.13.2-windows-x64.zip)** · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.2/AI_Task_Overlay-v0.13.2-windows-x64.zip.sha256) · [Release notes](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.2)
 
 [한국어](docs/README.ko.md) · [日本語](docs/README.ja.md) · [AI connections](docs/AI.md) · [Browser setup](docs/WEB.md#english) · [Build from source](#build-and-verify)
 
@@ -18,7 +18,7 @@ The default kitten types while a task runs, jumps twice and waves when it finish
 
 Setup installs the app for your Windows account, includes the .NET runtime and adds a startup shortcut for the helper. Windows may warn you because the installer is unsigned.
 
-Already using AI Task Overlay 0.13.0, 0.12.0 or Task Pori 0.11.0? [Follow the upgrade steps](#upgrade-or-remove) first. Setup leaves older installations in place.
+Already using AI Task Overlay 0.13.1, 0.13.0, 0.12.0 or Task Pori 0.11.0? [Follow the upgrade steps](#upgrade-or-remove) first. Setup leaves older installations in place.
 
 <details>
 <summary>Verify the download in PowerShell</summary>
@@ -26,7 +26,7 @@ Already using AI Task Overlay 0.13.0, 0.12.0 or Task Pori 0.11.0? [Follow the up
 Save the ZIP and its SHA-256 file in the same folder. Run this command there before extraction. A result of `True` means the ZIP matches the published checksum.
 
 ```powershell
-$file = 'AI_Task_Overlay-v0.13.1-windows-x64.zip'
+$file = 'AI_Task_Overlay-v0.13.2-windows-x64.zip'
 (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq ((Get-Content -LiteralPath "$file.sha256" -Raw) -split '\s+')[0]
 ```
 
@@ -61,7 +61,7 @@ Click the status panel to clear completed and stopped alerts. Use **Status posit
 
 ### Language and theme
 
-Select English, Korean or Japanese. Choose **System**, **Dark** or **White** in the controller. The menu and status panel use the selected language. You can also right-click the status panel and choose **Language**. Hover over a folder action in the setup guide or a shortened sound name in the menu to see its full value. The setup guide follows the app. The extension popup saves its own choices for each browser profile. Sign-in stays in the browser.
+The **AI controller** and **extension popup** each show two dropdowns. **Theme** comes first (System, Dark or White), followed by **Language** (Korean, English or Japanese). The menu and status panel use the selected language. You can also right-click the status panel and choose **Language**. Hover over a folder action in the setup guide or a shortened sound name in the menu to see its full value. The setup guide follows the app. Each browser profile saves its popup settings separately from the desktop app. Sign-in stays in the browser.
 
 ### Settings transfer
 
@@ -71,7 +71,7 @@ Use version 0.13.0 or later on both PCs to transfer your chosen preset. Earlier 
 
 ## Upgrade or remove
 
-Use these steps for AI Task Overlay 0.13.0, 0.12.0 and Task Pori 0.11.0. Export your settings and save drafts first. For a full uninstall, disconnect any hooks you enabled under **AI connections**, follow the [browser removal steps](docs/WEB.md#simple-detection-and-removal) and restore your preferred Codex sound setting.
+Use these steps for AI Task Overlay 0.13.1, 0.13.0, 0.12.0 and Task Pori 0.11.0. Export your settings and save drafts first. For a full uninstall, disconnect any hooks you enabled under **AI connections**, follow the [browser removal steps](docs/WEB.md#simple-detection-and-removal) and restore your preferred Codex sound setting.
 
 1. Choose **Exit**. Open `%LOCALAPPDATA%\Programs\Codex_Buddy` and run `.\Codex_Buddy_Link.exe --stop` in PowerShell from that folder.
 2. Open `shell:startup` in Windows Run. Remove only `Codex_Buddy_Link.lnk`. Remove `Codex_Buddy.exe` and `Codex_Buddy_Link.exe` from the installation folder. Keep the separate settings folder at `%LOCALAPPDATA%\Codex_Buddy`.
@@ -92,8 +92,8 @@ The installer keeps the existing folder and executable names, startup shortcut, 
 | Version and Windows assembly | `Version` in `Codex_Buddy.csproj`, assembly `Codex_Buddy` |
 | Build and launcher | `Build_AI_Task_Overlay.cmd`, `Open_AI_Task_Overlay.cmd` |
 | Installer | `AI_Task_Overlay_Setup.exe` |
-| Windows release | `AI_Task_Overlay-v0.13.1-windows-x64.zip` |
-| Local review archives | `AI_Task_Overlay-v0.13.1-source.zip`, `AI_Task_Overlay-v0.13.1-extension.zip` |
+| Windows release | `AI_Task_Overlay-v0.13.2-windows-x64.zip` |
+| Local review archives | `AI_Task_Overlay-v0.13.2-source.zip`, `AI_Task_Overlay-v0.13.2-extension.zip` |
 | Private settings export | `AI_Task_Overlay-Settings-yyyyMMdd-HHmmss.buddy` |
 
 </details>

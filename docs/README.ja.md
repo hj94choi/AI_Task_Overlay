@@ -4,7 +4,7 @@
 
 AI Task Overlay は AI の作業状況をデスクトップに表示する Windows 用アプリです。作業中・完了・中断の件数を確認でき、通知音も個別に設定できます。
 
-[Windows x64 版をダウンロード · v0.13.1](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.1/AI_Task_Overlay-v0.13.1-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.1/AI_Task_Overlay-v0.13.1-windows-x64.zip.sha256) · [リリースノート](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.1) · [AI 連携](AI.ja.md#日本語) · [ブラウザー連携](WEB.ja.md#日本語) · [English](../README.md) · [한국어](README.ko.md)
+[Windows x64 版をダウンロード · v0.13.2](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.2/AI_Task_Overlay-v0.13.2-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.2/AI_Task_Overlay-v0.13.2-windows-x64.zip.sha256) · [リリースノート](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.2) · [AI 連携](AI.ja.md#日本語) · [ブラウザー連携](WEB.ja.md#日本語) · [English](../README.md) · [한국어](README.ko.md)
 
 ![左から待機中にまばたきする猫、作業中にキーを打つ猫、完了時に跳ねて手を振る猫、中断時に首を振る猫。](assets/AI_Task_Overlay.gif)
 
@@ -16,7 +16,7 @@ AI Task Overlay は AI の作業状況をデスクトップに表示する Windo
 
 既にインストールしている場合は、先に[更新手順](#更新と設定の移行)を確認してください。セットアップは旧版を上書きしません。
 
-**AI コントローラー…** で言語とテーマを変更できます。ステータスパネルを右クリックして **言語** からも変更できます。設定ガイドのフォルダーボタンや省略された通知音名にポインターを合わせると、パスやファイル名の全体を確認できます。ブラウザーの拡張機能はプロファイルごとに設定を保存します。
+AI コントローラーと拡張機能のポップアップには、**テーマ**、**言語** の順にプルダウンメニューが並びます。アプリの言語はステータスパネルを右クリックし、**言語** からも変更できます。設定ガイドのフォルダーボタンや省略された通知音名にポインターを合わせると、パスやファイル名の全体を確認できます。拡張機能の設定はアプリとは別に、ブラウザーのプロファイルごとに保存されます。
 
 ### キャラクターを選ぶ
 
@@ -30,6 +30,6 @@ AI Task Overlay は AI の作業状況をデスクトップに表示する Windo
 
 ### 更新と設定の移行
 
-AI Task Overlay 0.13.0、0.12.0 または Task Pori 0.11.0 から更新する場合は、先に設定を書き出してください。アプリを終了し、インストール先の `%LOCALAPPDATA%\Programs\Codex_Buddy` で PowerShell から `.\Codex_Buddy_Link.exe --stop` を実行します。`shell:startup` の `Codex_Buddy_Link.lnk` とインストール先の `Codex_Buddy.exe`、`Codex_Buddy_Link.exe` だけを削除し、設定フォルダー `%LOCALAPPDATA%\Codex_Buddy` は残します。新版をインストールして、必要に応じて[拡張機能を再読み込み](WEB.ja.md#更新と接続確認)します。
+AI Task Overlay 0.13.1、0.13.0、0.12.0 または Task Pori 0.11.0 から更新する場合は、先に設定を書き出してください。アプリを終了し、インストール先の `%LOCALAPPDATA%\Programs\Codex_Buddy` で PowerShell から `.\Codex_Buddy_Link.exe --stop` を実行します。`shell:startup` の `Codex_Buddy_Link.lnk` とインストール先の `Codex_Buddy.exe`、`Codex_Buddy_Link.exe` だけを削除し、設定フォルダー `%LOCALAPPDATA%\Codex_Buddy` は残します。新版をインストールして、必要に応じて[拡張機能を再読み込み](WEB.ja.md#更新と接続確認)します。
 
 別の PC に移す場合は **設定を書き出す** を選び、移行先で **設定を読み込む** を選びます。プリセットを移すには両方の PC で 0.13.0 以降を使用してください。旧版の既定のキャラクターは子猫として読み込まれます。画面上の座標は移行しません。設定ファイルには選んだ画像や音声が含まれるため、公開しないでください。

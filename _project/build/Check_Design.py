@@ -1,6 +1,7 @@
 """Compare the two native Windows builds to reviewed 96 DPI desktop fixtures.
 
-The reference records RGB digests from the accepted 0.10.2 captures. The
+The reference includes the 0.13.2 controller dropdowns and the original
+0.10.2 guide and caption regions. The
 product title and folder drag label changed. Compare the caption actions
 separately and split the guide around the text of that button. Inspect both
 renamed labels in the full captures. Never refresh expectations on test runs.

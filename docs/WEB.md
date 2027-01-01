@@ -1,6 +1,6 @@
 # Browser setup
 
-**AI Task Overlay 0.13.1** · **Extension 0.13.1** · Windows x64 · [English](#english) · [한국어](WEB.ko.md) · [日本語](WEB.ja.md) · [Getting started](../README.md#get-started)
+**AI Task Overlay 0.13.2** · **Extension 0.13.2** · Windows x64 · [English](#english) · [한국어](WEB.ko.md) · [日本語](WEB.ja.md) · [Getting started](../README.md#get-started)
 
 ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
@@ -20,7 +20,7 @@ You can also open any of the three sites from the **extension popup**. It uses t
 
 ### Choose a language and theme
 
-The **AI controller** and **extension popup** each have their own language and theme selectors. Korean, English and Japanese each support **System**, **Dark** and **White**. The default, **System**, follows changes between light and dark mode. Choose **Dark** or **White** to keep a fixed theme.
+Both the **AI controller** and the **extension popup** show the **Theme** dropdown first, followed by **Language**. Choose Korean, English or Japanese. The default, **System**, follows changes between light and dark mode. Choose **Dark** or **White** to keep a fixed theme.
 
 - The **desktop app** shares its language across the status panel, menus, controller and setup guide. The theme applies to the controller and guide. The app saves the language in `language.txt` and the theme in `appearance.txt`. Changing site choices in `controller.json` leaves both intact.
 - The **popup** remembers its language, theme and last site in the current browser profile. Changes leave the app and other profiles untouched. The `.buddy` file excludes language and theme choices for both the app and popup.
@@ -41,8 +41,8 @@ Drag the guide’s title bar or resize it from the edges to put it beside your b
 
 ### Update or check the connection
 
-- If you use **extension 0.6.0, 0.9.0, 0.10.0, 0.10.1, 0.10.2, 0.11.0, 0.12.0 or 0.13.0**, open **Set up extension…** in AI Task Overlay 0.13.1. AI Task Overlay updates an unmodified extension in place to 0.13.1. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
-- Wait for replies to finish and save your drafts. On the extensions page, click **Reload** once for the existing extension or restart your browser. The old name, Task Pori, may appear until you reload. Check that the version reads 0.13.1, select **Check again** in the popup and refresh existing chat tabs.
+- If you use **extension 0.6.0, 0.9.0, 0.10.0, 0.10.1, 0.10.2, 0.11.0, 0.12.0, 0.13.0 or 0.13.1**, open **Set up extension…** in AI Task Overlay 0.13.2. AI Task Overlay updates an unmodified extension in place to 0.13.2. It preserves modified or unfamiliar files. Back up the folder and check for conflicts if the update stops.
+- Wait for replies to finish and save your drafts. On the extensions page, click **Reload** once for the existing extension or restart your browser. The old name, Task Pori, may appear until you reload. Check that the version reads 0.13.2, select **Check again** in the popup and refresh existing chat tabs.
 - In the guide, **Desktop ready · Waiting for the extension** means the app is ready. **Extension connected** confirms that an extension reached the app. The extension checks automatically on installation or update. If it says **Connect the desktop app**, reopen the setup guide and click **Check again** in the extension popup. Check each browser separately.
 - To test background detection, start a long reply in a new chat and switch to another tab. Watch the character change from working to complete before you return. Repeat with another app in front.
 - If replies don’t appear, check the extension’s site access. Sleeping tabs and site changes can delay or prevent detection. Follow your organization’s policies if Developer mode or local connections are restricted.
