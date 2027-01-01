@@ -1,7 +1,26 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 
 namespace Codex_Buddy;
+
+internal sealed record DamageLine(QuotaWindow Window,decimal Points,string? Title,bool Estimated)
+{
+    internal string Hint => (Title ?? UiLanguage.T("Codex 작업","Codex task","Codex タスク")) +
+        "\n" + UiLanguage.WindowLabel(Window.Minutes) + "  ·  " +
+        (Estimated ? UiLanguage.T("토큰 비중으로 추정","Estimated by token share","トークン比率による推定") :
+                     UiLanguage.T("작업 중 한도 변동","Balance change during task","作業中の残量変化"));
+    public override string ToString() => "Usage change";
+
+    internal static IEnumerable<DamageLine> Lines(Allowance allowance,UsageNotice notice)
+    {
+        if(allowance.Primary is { } first && notice.Drop.Primary is > 0)
+            yield return new(first,notice.Drop.Primary.Value,notice.Title,notice.Estimated);
+        if(allowance.Secondary is { } second && notice.Drop.Secondary is > 0)
+            yield return new(second,notice.Drop.Secondary.Value,notice.Title,notice.Estimated);
+    }
+}
 
 internal static partial class PetSprites
 {
@@ -106,23 +125,59 @@ internal static partial class PetSprites
 
     // The interactive badge is independent of the head-up display. Paint this
     // on the same click-through bitmap as the character, including previews.
-    private static void DrawUsage(Graphics g, BadgeLayout layout, Face face)
+    // The same measured outline bounds drive hover detection on the passive sprite.
+    internal static GraphicsPath DamagePath(decimal points)
+    {
+        var path=new GraphicsPath();
+        using var font=new Font("Arial Black",26,FontStyle.Regular,GraphicsUnit.Pixel);
+        using var family=font.FontFamily;
+        using var format=StringFormat.GenericTypographic;
+        path.AddString(UiLanguage.DamagePercent(points),family,(int)font.Style,26,PointF.Empty,format);
+        var bounds=path.GetBounds();
+        using var center=new Matrix();
+        center.Translate((Width-bounds.Width)/2-bounds.Left,19-bounds.Height/2-bounds.Top);
+        path.Transform(center);
+        return path;
+    }
+
+    private static void DrawDamage(Graphics g,BadgeLayout layout,Face face,IReadOnlyList<DamageLine>? losses)
+    {
+        if (layout.Damage.IsEmpty) return;
+        var state=g.Save();
+        Transform(g,layout.Damage.Location,layout.Character.Size);
+        using var outline=new Pen(Dark,5){LineJoin=LineJoin.Round};
+        using var edge=new Pen(Color.FromArgb(255,249,236),2){LineJoin=LineJoin.Round};
+        using var coral=new SolidBrush(Color.FromArgb(255,99,94));
+        foreach(var line in losses ?? DamageLine.Lines(face.Allowance,new(face.Drop,null,false)))
+        {
+            using var path=DamagePath(line.Points);
+            g.TranslateTransform(0,1);
+            g.DrawPath(outline,path);
+            g.TranslateTransform(0,-1);
+            g.DrawPath(outline,path);
+            g.DrawPath(edge,path);
+            g.FillPath(coral,path);
+            g.TranslateTransform(0,BadgeLayout.DamageHeight);
+        }
+        g.Restore(state);
+    }
+
+    private static void DrawUsage(Graphics g, BadgeLayout layout, Face face,IReadOnlyList<DamageLine>? losses=null)
     {
         if (layout.Meter.IsEmpty) return;
+        DrawDamage(g,layout,face,losses);
         var state=g.Save();
         Transform(g,layout.Meter.Location,layout.Character.Size);
         using var font=Label(16);
         using var dark=new SolidBrush(Dark);
         using var empty=new SolidBrush(Color.FromArgb(73,78,101));
         using var heart=new SolidBrush(Color.FromArgb(255,107,123));
-        using var lost=new SolidBrush(Gold);
         using var gloss=new SolidBrush(Color.FromArgb(85,255,255,255));
         using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
         using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
-        using var metrics=StringFormat.GenericTypographic;
         using var divider=new Pen(Dark,1.3f);
         float y=0;
-        void Gauge(QuotaWindow window, decimal? decrease)
+        void Gauge(QuotaWindow window)
         {
             g.FillRoundedRectangle(dark,new RectangleF(8,y,204,38),new SizeF(7,7));
             // A small pixel heart, with a notch and a stepped point.
@@ -133,27 +188,10 @@ internal static partial class PetSprites
                 g.FillRectangle(heart,18+i*2,y+13+i*2,14-i*4,2);
 
             string period=UiLanguage.WindowLabel(window.Minutes);
-            string used=UiLanguage.Used(window);
-            string delta=decrease is > 0 ? UiLanguage.DropLabel(decrease.Value) : "";
-            float WidthOf(string label)=>g.MeasureString(label,font,PointF.Empty,metrics).Width;
-            float labelLeft=42+WidthOf(period);
-            float labelRight=201-WidthOf(delta);
-            // Prefer an abbreviated time unit to dropping the meaning of the percent.
-            if (delta!="" && WidthOf(used)+8>labelRight-labelLeft)
-            {
-                period=UiLanguage.ShortWindow(window.Minutes);
-                labelLeft=42+WidthOf(period);
-                if (WidthOf(used)+8>labelRight-labelLeft) delta=""; // Full precision stays in the menu.
-            }
             g.DrawString(period,font,Brushes.White,39,y+12,near);
-            if (delta=="") g.DrawString(used,font,Brushes.White,204,y+12,far);
-            else
-            {
-                g.DrawString(used,font,Brushes.White,(labelLeft+labelRight)/2,y+12,Center);
-                g.DrawString(delta,font,lost,204,y+12,far);
-            }
+            g.DrawString(UiLanguage.Percent(window.Remaining),font,Brushes.White,204,y+12,far);
 
-            // The filled portion is remaining HP. The label is the amount used.
+            // The number and the fill both represent remaining HP.
             using var hp=new SolidBrush(window.Remaining <= 10 ? Color.FromArgb(255,101,114) :
                 window.Remaining <= 25 ? Gold : Color.FromArgb(70,225,148));
             const float width=188;
@@ -171,8 +209,8 @@ internal static partial class PetSprites
             }
             y+=BadgeLayout.UsageHeight;
         }
-        if (face.Allowance.Primary is { } first) Gauge(first,face.Drop.Primary);
-        if (face.Allowance.Secondary is { } second) Gauge(second,face.Drop.Secondary);
+        if (face.Allowance.Primary is { } first) Gauge(first);
+        if (face.Allowance.Secondary is { } second) Gauge(second);
         g.Restore(state);
     }
 }

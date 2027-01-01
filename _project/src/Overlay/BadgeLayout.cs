@@ -5,7 +5,7 @@ namespace Codex_Buddy;
 
 // The old 220 x 240 character canvas is the persistent coordinate system.
 // The meter belongs to the passive character layer. Only Panel accepts input.
-internal readonly record struct BadgeLayout(Size Canvas,Rectangle Character,Rectangle Panel,int Position,Rectangle Meter)
+internal readonly record struct BadgeLayout(Size Canvas,Rectangle Character,Rectangle Panel,int Position,Rectangle Meter,Rectangle Damage)
 {
     public Point HandlePoint=>new(Panel.Left+Panel.Width/2,Panel.Top+Panel.Height/2);
     public Point BodyPoint(int x,int y)=>new(Character.X+x*Character.Width/PetSprites.Width,
@@ -13,16 +13,19 @@ internal readonly record struct BadgeLayout(Size Canvas,Rectangle Character,Rect
     public static int HeightFor(int rows)=>rows==1?40:rows*36+16;
     public const int UsageHeight = 40;
 
-    public static BadgeLayout Create(Size character,Face face,int position)
+    public const int DamageHeight=42;
+    public static BadgeLayout Create(Size character,Face face,int position,int? damageRows=null)
     {
         int Y(int value)=>(int)Math.Round(value*character.Height/(double)PetSprites.Height);
         int height=Y(HeightFor(face.Rows));
         int w=character.Width,h=character.Height;
         int top=position==3 ? height+Y(7) : 0;
         int meterHeight=Y(face.UsageRows*UsageHeight);
-        int headroom=meterHeight==0 ? 0 : meterHeight+Y(4);
+        int damageHeight=meterHeight==0 ? 0 : Y(DamageHeight*(damageRows ?? face.DamageRows));
+        int headroom=meterHeight==0 ? 0 : damageHeight+meterHeight+Y(4);
         var art=new Rectangle(position==1 ? w : 0,top+headroom,w,h);
-        var meter=meterHeight==0 ? Rectangle.Empty : new Rectangle(art.X,top,w,meterHeight);
+        var damage=damageHeight==0 ? Rectangle.Empty : new Rectangle(art.X,top,w,damageHeight);
+        var meter=meterHeight==0 ? Rectangle.Empty : new Rectangle(art.X,top+damageHeight,w,meterHeight);
         int canvasWidth=position is 1 or 2 ? 2*w : w;
         int canvasHeight=art.Bottom+(position==0 ? height-Y(40) : 0);
         int panelY=position switch
@@ -31,7 +34,7 @@ internal readonly record struct BadgeLayout(Size Canvas,Rectangle Character,Rect
             3=>Y(2),
             _=>art.Top+Y(194)
         };
-        return new(new(canvasWidth,canvasHeight),art,new(position==2 ? w : 0,panelY,w,height),position,meter);
+        return new(new(canvasWidth,canvasHeight),art,new(position==2 ? w : 0,panelY,w,height),position,meter,damage);
     }
 
     // Clamp only the live rectangle. A temporary third row must never become

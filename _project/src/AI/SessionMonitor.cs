@@ -7,10 +7,17 @@ using System.Threading;
 
 namespace Codex_Buddy;
 
+// Titles belong only to the local, transient hover label.
+internal sealed record UsageNotice(UsageDrop Drop, string? Title, bool Estimated)
+{
+    public override string ToString() => nameof(UsageNotice);
+}
+
 // Running is a gauge. Completed and Interrupted are deltas, consumed exactly once.
 internal sealed record MonitorSnapshot(int Running, int Completed, int Interrupted, bool Available,
     Allowance Allowance = default, long? TaskTokens = null, UsageDrop Drop = default)
 {
+    internal UsageNotice[] Notices { get; init; } = [];
     // --observe is a status diagnostic, not a usage export.
     public override string ToString() => $"MonitorSnapshot {{ Running = {Running}, Completed = {Completed}, Interrupted = {Interrupted}, Available = {Available} }}";
 }
@@ -35,15 +42,136 @@ internal sealed class SessionMonitor : IDisposable
     private Tail? sampledRoot, measuring;
     private DateTime measuringSince;
     private UsageDrop taskDrop;
+    private Guid? completedSession;
+    private readonly SharedAllowance shared = new();
 
     private sealed class Tail
     {
+        internal Guid? Session;
         internal long Offset, Length;
         internal bool? Desktop;
         internal string? Turn;
         internal DateTime LastActivity;
         internal bool Deferred;
         internal readonly CodexUsage Usage = new();
+    }
+
+    private enum Change { Start, Reading, Finish }
+
+    // Files can be scanned in either order. Replay only bounded metadata for the
+    // current scan, and keep the overlap estimate out of the exact balance field.
+    private sealed class SharedAllowance
+    {
+        private readonly List<(Tail Tail, DateTime At, Change Kind, Allowance Balance, long? Tokens, UsageDrop Direct)> batch = [];
+        private readonly Dictionary<Tail, long?> active = [];
+        private DateTime sampled, lastEvent;
+        private Allowance initial, previous;
+        private decimal paidPrimary, paidSecondary;
+        private bool overlap, invalid;
+        public bool Overlapped { get; private set; }
+
+        public void Seed(DateTime at, Allowance balance) => (sampled, previous) = (at, balance);
+        public void Invalidate() => invalid = true;
+
+        public void Add(Tail tail, DateTime at, Change kind, Allowance balance = default,
+            long? tokens = null, UsageDrop direct = default)
+        {
+            if (batch.Count >= 4096 || at > DateTime.UtcNow || (kind == Change.Start && tail.Turn == ""))
+                invalid = true;
+            if (!invalid) batch.Add((tail, at, kind, balance, tokens, direct));
+        }
+
+        private static QuotaWindow? Keep(QuotaWindow? start, QuotaWindow? before, QuotaWindow? after) =>
+            before is { } a && after is { } b && a.Minutes == b.Minutes && a.Reset == b.Reset &&
+            a.Remaining >= b.Remaining ? start : null;
+
+        public UsageNotice[] Flush(string root, bool available, int running, Allowance live)
+        {
+            Overlapped = overlap;
+            if (batch.Count == 0 && !invalid && available && active.Count == running) return [];
+            var notices = new List<UsageNotice>();
+            invalid |= !available;
+            foreach (var item in batch.OrderBy(e => e.At))
+            {
+                if (invalid || item.At < lastEvent) { invalid = true; break; }
+                lastEvent = item.At;
+                var tail = item.Tail;
+                if (item.Kind == Change.Start)
+                {
+                    if (active.Count == 0)
+                    {
+                        initial = item.At - sampled <= SilenceLimit ? previous : default;
+                        paidPrimary = paidSecondary = 0;
+                    }
+                    else Overlapped = overlap = true;
+                    if (!active.TryAdd(tail, null)) invalid = true;
+                }
+                else if (item.Kind == Change.Reading)
+                {
+                    if (active.Count > 0)
+                    {
+                        if (!active.ContainsKey(tail)) initial = default;
+                        else active[tail] = item.Tokens;
+                        initial = new(Keep(initial.Primary, previous.Primary, item.Balance.Primary),
+                                      Keep(initial.Secondary, previous.Secondary, item.Balance.Secondary));
+                    }
+                    sampled = item.At;
+                    previous = item.Balance;
+                }
+                else
+                {
+                    if (!active.ContainsKey(tail)) { invalid = true; break; }
+                    active[tail] = item.Tokens;
+                    // Freeze each share at the finish event. Later readings in the
+                    // same scan must not change an already completed task's weight.
+                    Settle(tail,item.Direct);
+                    active.Remove(tail);
+                    if (active.Count == 0) overlap = false;
+                }
+            }
+            batch.Clear();
+            if (invalid || active.Count != running)
+            {
+                active.Clear();
+                previous = default;
+                lastEvent = sampled = default;
+                overlap = invalid = false;
+                return [];
+            }
+            return notices.ToArray();
+
+            // A finished task gets its share once. Keep the undistributed balance
+            // for the still-running sessions, including their earlier token counts.
+            void Settle(Tail member,UsageDrop direct)
+            {
+                static bool Same(QuotaWindow? a,QuotaWindow? b) =>
+                    a is { } first && b is { } second && first.Reset==second.Reset && first.Minutes==second.Minutes;
+                if(!overlap)
+                {
+                    var measured=new UsageDrop(Same(previous.Primary,live.Primary) ? direct.Primary : null,
+                                               Same(previous.Secondary,live.Secondary) ? direct.Secondary : null);
+                    if(measured!=default)notices.Add(new(measured,UsageTitle.Lookup(root,member.Session),false));
+                    return;
+                }
+                if (active.Values.Any(n => n is not > 0) || lastEvent - sampled > SilenceLimit)
+                    initial = previous = default;
+                if (initial != default)
+                {
+                    decimal total = active.Values.Sum(n => (decimal)n.GetValueOrDefault());
+                    decimal? Unpaid(QuotaWindow? start, QuotaWindow? end, QuotaWindow? current, decimal paid) =>
+                        Same(end,current) &&
+                        start?.Remaining - end?.Remaining - paid is decimal left && left > 0 ? left : null;
+                    decimal? primary = Unpaid(initial.Primary, previous.Primary, live.Primary, paidPrimary);
+                    decimal? secondary = Unpaid(initial.Secondary, previous.Secondary, live.Secondary, paidSecondary);
+                    decimal tokens = active[member].GetValueOrDefault();
+                    var drop = new UsageDrop(primary * tokens / total, secondary * tokens / total);
+                    if (drop == default) return;
+                    notices.Add(new(drop, UsageTitle.Lookup(root, member.Session), true));
+                    paidPrimary += drop.Primary ?? 0;
+                    paidSecondary += drop.Secondary ?? 0;
+                }
+            }
+        }
     }
 
     public event Action<MonitorSnapshot>? Changed;
@@ -179,18 +307,26 @@ internal sealed class SessionMonitor : IDisposable
                 var live = available && sampledAt >= cutoff
                     ? allowance.Live(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : default;
                 if (!available) measuring = sampledRoot = null;
+                var notices = shared.Flush(root, available && interrupted == 0, running, live);
+                if (last == null && running == 0 && sampledRoot != null && sampledAt < started)
+                    shared.Seed(sampledAt, live);
                 if (!stopped && (last == null || last.Running != running || last.Available != available ||
                                  live != last.Allowance || completed > 0 || interrupted > 0))
                 {
                     bool single = completed == 1 && interrupted == 0;
+                    var exact = single && running == 0 && !shared.Overlapped
+                        ? new UsageDrop(live.Primary.HasValue ? taskDrop.Primary : null,
+                                        live.Secondary.HasValue ? taskDrop.Secondary : null) : default;
+                    if (exact != default && notices.Length==0)
+                        notices = [new(exact, UsageTitle.Lookup(root, completedSession), false)];
+                    // Keep titles out of the cached snapshot between notifications.
                     last = new MonitorSnapshot(running, completed, interrupted, available, live,
-                        single ? taskTokens : null, single && running == 0
-                            ? new UsageDrop(live.Primary.HasValue ? taskDrop.Primary : null,
-                                            live.Secondary.HasValue ? taskDrop.Secondary : null) : default);
+                        single ? taskTokens : null, exact);
                     completed = interrupted = 0;
+                    completedSession = null;
                     taskTokens = null;
                     taskDrop = default;
-                    Changed?.Invoke(last);
+                    Changed?.Invoke(notices.Length == 0 ? last : last with { Notices = notices });
                 }
                 lock (gate)
                 {
@@ -365,6 +501,8 @@ internal sealed class SessionMonitor : IDisposable
                 {
                     if (header)
                     {
+                        if (key.SequenceEqual("id"u8) && reader.TokenType == JsonTokenType.String &&
+                            reader.TryGetGuid(out var session)) tail.Session = session;
                         if (key.SequenceEqual("originator"u8)) originator = reader.GetString();
                         if (key.SequenceEqual("source"u8) && reader.TokenType == JsonTokenType.String)
                             source = reader.GetString();
@@ -393,11 +531,14 @@ internal sealed class SessionMonitor : IDisposable
             if (!seed && turn != null && turn != tail.Turn) return false;
             if (line.Length >= prefix.Length || timestamp == default || timestamp > DateTime.UtcNow)
             {
+                if (!seed) shared.Invalidate();
                 tail.Usage.Invalidate();
                 if (sampledRoot == tail) sampledRoot = null;
                 return true;
             }
             var sample = tail.Usage.Read(line, !seed && tail.Turn != null);
+            if (!seed && timestamp >= started)
+                shared.Add(tail, timestamp, Change.Reading, sample ?? default, tail.Usage.ActiveTokens);
             if (measuring != tail || timestamp < measuringSince || timestamp < sampledAt) measuring = null;
             if (sample.HasValue && timestamp >= sampledAt)
             {
@@ -431,6 +572,8 @@ internal sealed class SessionMonitor : IDisposable
             taskDrop = default;
             tail.Turn = turn ?? "";
             tail.Usage.Begin(eligible ? allowance : default);
+            if (timestamp >= started)
+                shared.Add(tail, timestamp, Change.Start);
         }
         else if (tail.Turn != null && (turn == null || tail.Turn == "" || turn == tail.Turn) &&
                  type is "task_complete" or "turn_complete" or "turn_aborted" or "turn_failed" or
@@ -444,10 +587,13 @@ internal sealed class SessionMonitor : IDisposable
                 if (!failed && type is "task_complete" or "turn_complete")
                 {
                     completed++;
+                    completedSession = tail.Session;
                     taskTokens = tokens;
-                    if (matched && measuring == tail && sampledRoot == tail &&
-                        timestamp >= sampledAt && timestamp <= DateTime.UtcNow && timestamp - sampledAt <= SilenceLimit)
-                        taskDrop = drop;
+                    taskDrop = matched && measuring == tail && sampledRoot == tail &&
+                        timestamp >= sampledAt && timestamp <= DateTime.UtcNow && timestamp - sampledAt <= SilenceLimit
+                        ? drop : default;
+                    if (matched) shared.Add(tail, timestamp, Change.Finish, tokens: tokens, direct: taskDrop);
+                    else shared.Invalidate();
                 }
                 else
                 {

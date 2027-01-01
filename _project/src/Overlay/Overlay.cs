@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -48,6 +49,15 @@ internal sealed class Overlay : Form
     private Point start;
     private bool moved,ready,soundChanged;
     private bool partialJump,canAnimate;
+    private long damageUntil;
+    private readonly Queue<DamageLine> waitingLosses=new();
+    private readonly List<DamageLine> losses=new();
+    private readonly ToolTip lossTip=new() { ShowAlways=true,UseAnimation=false,UseFading=false };
+    private DamageLine? hoveredLoss;
+    internal string? LossHint=>hoveredLoss?.Hint;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Point? TestLossPointer { get; set; }
+    internal int LossPopups { get; private set; }
     private OverlayOptions options;
     private Bitmap? badge;
     private volatile bool closing;
@@ -69,6 +79,9 @@ internal sealed class Overlay : Form
     private const int ExStyle=-20, NoActivate=0x08000000, ToolWindow=0x80, Transparent=0x20, Layered=0x80000;
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")]
     private static extern int GetWindowLong(IntPtr hwnd,int index);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window,uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window,uint command);
     [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]
     private static extern bool ReadPreference(uint action,uint parameter,out int value,uint flags);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
@@ -146,6 +159,7 @@ internal sealed class Overlay : Form
         Place(options.Right,options.Bottom);
         monitor=new SessionMonitor(path);
         monitor.Changed+=Receive;
+        if(test)lossTip.Popup+=(_,_)=>LossPopups++;
         clock.Tick+=(_,_)=>Animate();
         menu.Opening+=BuildMenu;
         LocationChanged+=(_,_)=>AlignArtwork();
@@ -180,12 +194,13 @@ internal sealed class Overlay : Form
         VisibleChanged+=(_,_)=>{
             if(!ready || closing || Artwork.IsDisposed) return;
             if(Visible) {AlignArtwork(); Artwork.Show(this);ApplyPin();Animate();}
-            else {dismissal.Dismiss();clock.Stop(); Artwork.Hide();}
+            else {ClearLosses();dismissal.Dismiss();clock.Stop(); Artwork.Hide();}
         };
         FormClosed+=(_,_)=>{
             closing=true;
             sourceClock.Stop();sourceClock.Dispose();
             clock.Stop();clock.Dispose();
+            lossTip.Dispose();
             monitor.Changed-=Receive; monitor.Dispose();
             if(!test)
             {
@@ -241,8 +256,16 @@ internal sealed class Overlay : Form
         try {BeginInvoke((Action)(()=>{if(!closing)callback();}));}
         catch(InvalidOperationException) when (closing || !IsHandleCreated) { }
     }
-    private void Receive(MonitorSnapshot sample) => Post(()=>
-        Observe(sources.Desktop(sample,externalOnly || independent)));
+    internal void Receive(MonitorSnapshot sample) => Post(()=>
+    {
+        if(Visible)
+        {
+            foreach(var notice in sample.Notices)
+            foreach(var line in DamageLine.Lines(sample.Allowance,notice))
+                if(waitingLosses.Count<64) waitingLosses.Enqueue(line);
+        }
+        Observe(sources.Desktop(sample,externalOnly || independent));
+    });
 
     internal void PostSignal(AiSignal incoming)=>Post(()=>ReceiveExternal(incoming));
     internal void ReceiveExternal(AiSignal incoming)
@@ -276,7 +299,7 @@ internal sealed class Overlay : Form
         status.Update(sample);
         RefreshStatus();
     }
-    public void Acknowledge() {partialJump=false;sources.Acknowledge();status.Acknowledge();RefreshStatus();}
+    public void Acknowledge() {ClearLosses();partialJump=false;sources.Acknowledge();status.Acknowledge();RefreshStatus();}
     private void RefreshLanguage()
     {
         UiLanguage.RefreshFromDisk(Path.GetDirectoryName(config)!);
@@ -291,12 +314,90 @@ internal sealed class Overlay : Form
         if(restart && next != (Current with { Allowance=next.Allowance, TaskTokens=next.TaskTokens, Drop=next.Drop }))
             animation.Restart();
         Current=next;
+        if(next.UsageRows==0 || next.Completed==0) ClearLosses();
         Text=PetSprites.Name+" · AI Task Overlay · "+Current.Text;
         AccessibleName=Text;
         AccessibleDescription=string.Join(" · ", UiLanguage.UsageDetails(Current));
         if(tray!=null)tray.Text=Text;
         Animate();
     }
+
+    private void ClearLosses()
+    {
+        if(hoveredLoss!=null) lossTip.Hide(this);
+        hoveredLoss=null;
+        losses.Clear();
+        waitingLosses.Clear();
+    }
+
+    // The sprite is click-through, so hit testing normally finds the window below
+    // it. Never expose a title when the pointer is over a window above the sprite.
+    internal bool LossIsVisible(Point screen)
+    {
+        const uint root=2, previous=3;
+        IntPtr target=GetAncestor(WindowFromPoint(screen),root);
+        if(target==IntPtr.Zero)return false;
+        if(target==Artwork.Handle || target==Handle)return true;
+        IntPtr above=Artwork.Handle;
+        for(int i=0;i<512;i++)
+        {
+            above=GetWindow(above,previous);
+            if(above==IntPtr.Zero)return true;
+            if(above==target)return false;
+        }
+        return false;
+    }
+
+    // Poll only during the short notice. Neither the percentage nor its tooltip
+    // needs to capture mouse input or activate the window behind the sprite.
+    private void UpdateLosses()
+    {
+        if(losses.Count==0 && waitingLosses.Count==0)return;
+        long now=Environment.TickCount64;
+        bool Live(DamageLine line) =>
+            Matches(Current.Allowance.Primary,line.Window) || Matches(Current.Allowance.Secondary,line.Window);
+        static bool Matches(QuotaWindow? live,QuotaWindow before) =>
+            live is { } current && current.Minutes==before.Minutes && current.Reset==before.Reset;
+        DamageLine? hit=null;
+        var area=layout.Damage;
+        Point pointer=test ? TestLossPointer ?? new Point(-1,-1) : PointToClient(Cursor.Position);
+        if(!menu.Visible && down==null && losses.Count>0 && area.Contains(pointer) &&
+            (test || LossIsVisible(PointToScreen(pointer))))
+        {
+            float y=(pointer.Y-area.Top)*PetSprites.Height/(float)layout.Character.Height;
+            int row=(int)y/BadgeLayout.DamageHeight;
+            if(row<losses.Count && Live(losses[row]))
+            {
+                using var path=PetSprites.DamagePath(losses[row].Points);
+                var bounds=path.GetBounds();
+                bounds.Inflate(5,5);
+                if(bounds.Contains((pointer.X-area.Left)*PetSprites.Width/(float)layout.Character.Width,
+                        y-row*BadgeLayout.DamageHeight))hit=losses[row];
+            }
+        }
+        if(!ReferenceEquals(hoveredLoss,hit))
+        {
+            if(hoveredLoss!=null) lossTip.Hide(this);
+            hoveredLoss=hit;
+            if(hit!=null) lossTip.Show(hit.Hint,this,pointer.X+12,pointer.Y+18);
+        }
+        if(hit!=null)damageUntil=Math.Max(damageUntil,now+500);
+        if(now>=damageUntil) losses.Clear();
+        else losses.RemoveAll(line=>!Live(line));
+        // Keep each task separate, including completions delivered in the same read.
+        while(hoveredLoss==null && losses.Count<3 && waitingLosses.Count>0)
+        {
+            if(losses.Count>0 && BadgeLayout.Create(characterSize,Current,options.BadgePosition,
+                losses.Count+1).Canvas.Height>Screen.FromControl(this).WorkingArea.Height)break;
+            var next=waitingLosses.Dequeue();
+            if(!Live(next))continue;
+            losses.Add(next);
+            damageUntil=now+(losses.Count>1 || next.Estimated ? 4000 : 1500);
+        }
+    }
+
+    private BadgeLayout CurrentLayout() =>
+        BadgeLayout.Create(characterSize,Current,options.BadgePosition,losses.Count);
 
     private void Animate()
     {
@@ -307,7 +408,8 @@ internal sealed class Overlay : Form
         bool motion=MotionEnabled;
         bool jump=partialJump && elapsed<1680 && motion;
         var f=PetSprites.Frame(jump?Pose.Done:Current.Pose,elapsed,motion);
-        var next=BadgeLayout.Create(characterSize,Current,options.BadgePosition);
+        UpdateLosses();
+        var next=CurrentLayout();
         if(layout!=next)
         {
             if(down!=null)
@@ -318,7 +420,7 @@ internal sealed class Overlay : Form
             }
             else Place(options.Right,options.Bottom);
         }
-        var image=PetSprites.RenderSprite(layout,Current,f.row,f.col,status.Completed>0);
+        var image=PetSprites.RenderSprite(layout,Current,f.row,f.col,status.Completed>0,losses);
         var label=PetSprites.RenderBadge(layout,Current,f.col);
         try
         {
@@ -338,7 +440,14 @@ internal sealed class Overlay : Form
         LastFrame?.Dispose();
         LastFrame=image; Row=f.row;
         PresentedFrames++;
-        if(f.nextMs>0){clock.Interval=Math.Max(24,f.nextMs);clock.Start();}
+        int delay=f.nextMs;
+        // The damage number expires even when motion is disabled or a pose has stopped.
+        if(!layout.Damage.IsEmpty)
+        {
+            int timeout=(int)Math.Clamp(damageUntil-Environment.TickCount64,1,80);
+            delay=delay>0 ? Math.Min(delay,timeout) : timeout;
+        }
+        if(delay>0){clock.Interval=Math.Max(24,delay);clock.Start();}
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -586,7 +695,7 @@ internal sealed class Overlay : Form
         int y=Math.Clamp((bottom??area.Bottom-20)-characterSize.Height,area.Top,Math.Max(area.Top,area.Bottom-characterSize.Height));
         var anchor=new Point(x+characterSize.Width,y+characterSize.Height);
         options=options with {Right=anchor.X,Bottom=anchor.Y};
-        layout=BadgeLayout.Create(characterSize,Current,options.BadgePosition);
+        layout=CurrentLayout();
         Bounds=layout.Place(area,anchor);
     }
     private void Save()
