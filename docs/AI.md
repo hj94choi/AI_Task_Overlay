@@ -1,6 +1,6 @@
 # AI connections
 
-**AI Task Overlay 0.12.0** · Windows x64 · [English](#english) · [한국어](AI.ko.md) · [日本語](AI.ja.md) · [Getting started](../README.md#get-started)
+**AI Task Overlay 0.13.0** · Windows x64 · [English](#english) · [한국어](AI.ko.md) · [日本語](AI.ja.md) · [Getting started](../README.md#get-started)
 
 ## English
 

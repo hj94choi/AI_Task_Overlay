@@ -23,7 +23,7 @@ internal static partial class PetSprites
 
     private const int MaxBytes = 20 * 1024 * 1024;
     private sealed record Pet(Dictionary<(int,int),Bitmap> Frames, string Name, string Source,
-        string? Key = null, byte[]? Png = null) : IDisposable
+        string? Key = null, byte[]? Png = null, PetPreset? Preset = null) : IDisposable
     {
         public void Dispose()
         {
@@ -38,7 +38,9 @@ internal static partial class PetSprites
     private static readonly SolidBrush Shadow = new(Color.FromArgb(48,28,32,54));
     private static readonly StringFormat Center = new()
         { Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center, FormatFlags=StringFormatFlags.NoWrap };
-    public static string Name => active?.Name ?? "Buddy";
+    public static PetPreset? Preset => active?.Preset;
+    public static string Name => active is { Preset: PetPreset preset } pet &&
+        (preset!=PetPreset.Cat || pet.Source=="builtin") ? PresetName(preset) : active?.Name ?? "Buddy";
     public static string Source => active?.Source ?? "builtin";
 
     // Tests, icon generation and public preview builds never depend on a user's
@@ -61,14 +63,14 @@ internal static partial class PetSprites
 
     private static Pet Bundled()=>BuiltIn("Buddy","builtin");
 
-    private static Pet BuiltIn(string name, string source)
+    private static Pet BuiltIn(string name, string source, PetPreset preset=PetPreset.Cat)
     {
-        var pet = new Pet(new(), name, source);
+        var pet = new Pet(new(), name, source, Preset:preset);
         try
         {
             foreach (var (row, delays) in Durations)
             for (int col=0; col<delays.Length; col++)
-                pet.Frames.Add((row,col), BuddyArt.Draw(row, col, delays.Length));
+                pet.Frames.Add((row,col), BuddyArt.Draw(row, col, delays.Length, preset));
             return pet;
         }
         catch { pet.Dispose(); throw; }
@@ -288,10 +290,10 @@ internal static partial class PetSprites
     }
 
     // Comparison sheets always use the built-in cat, regardless of the user selection.
-    internal static Bitmap RenderBuiltIn(Face face,long milliseconds,int position)
+    internal static Bitmap RenderBuiltIn(Face face,long milliseconds,int position,PetPreset preset=PetPreset.Cat)
     {
         var f=Frame(face.Pose,milliseconds,true);
-        using var stock=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length);
+        using var stock=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length,preset);
         var layout=BadgeLayout.Create(new Size(Width,Height),face,position);
         return Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
             DrawUsage(g,layout,face);

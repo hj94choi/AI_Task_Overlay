@@ -16,7 +16,7 @@ internal static class ProfileTransferTests
 
     private static void CheckPet(TransferPet expected,TransferPet actual)
     {
-        Check(actual.Name==expected.Name,"character name");
+        Check(actual.Identifier==expected.Identifier && actual.Name==expected.Name,"character identity");
         Check(expected.Png==null ? actual.Png==null :
             actual.Png!=null && expected.Png.AsSpan().SequenceEqual(actual.Png),"character PNG");
     }
@@ -104,6 +104,58 @@ internal static class ProfileTransferTests
         CheckPet(pet,bundle.Pet);
         CheckSounds(sounds,bundle.Sounds);
         return bundle;
+    }
+
+    private static void CheckPresets(string root,string archive,TransferBundle custom)
+    {
+        using var previous=Reopen(root);
+        using var cues=ProfileTransfer.Import(root,true,custom,previous);
+        string source=Active(root);
+        string pet=Path.Combine(source,"pet");
+        Check(PetSprites.Preset==null,"imported PNG reported a preset");
+        using(var locked=File.Open(Path.Combine(pet,"selection.txt"),FileMode.Open,FileAccess.Read,FileShare.Read))
+        {
+            try
+            {
+                PetSprites.SelectPreset(PetPreset.Rabbit,source);
+                throw new InvalidOperationException("Locked preset selection was overwritten.");
+            }
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException) { }
+        }
+        CheckLive(custom,cues);
+        using(var reopened=Reopen(root))CheckLive(custom,reopened);
+        Check(Directory.GetFiles(pet,"*.tmp").Length==0,"failed preset save left a temporary file");
+
+        foreach(var preset in new[]{PetPreset.Rabbit,PetPreset.Robot,PetPreset.RedPanda,PetPreset.Cat})
+        {
+            string directory=Active(root);
+            using var current=Reopen(root);
+            Check(PetSprites.SelectPreset(preset,directory) && PetSprites.Preset==preset &&
+                  !PetSprites.SelectPreset(preset,directory),"preset selection or duplicate switch");
+            using var restarted=Reopen(root);
+            Check(PetSprites.Preset==preset,"preset after restart");
+            CheckSounds(custom.Sounds,restarted.ExportSounds());
+            ProfileTransfer.Export(archive,restarted,replace:true,options:new TransferOptions(2,true,false,false,1));
+            var saved=ProfileTransfer.Read(archive);
+            Check(saved.Pet.Png==null && (saved.Pet.Alternate??PetPreset.Cat)==preset,"preset export");
+            PetSprites.Load(allowOverride:false,directory:directory);
+            using var imported=ProfileTransfer.Import(root,true,saved,restarted);
+            CheckLive(saved,imported);
+            using var loaded=Reopen(root);
+            Check(PetSprites.Preset==preset,"preset after transfer and restart");
+            CheckLive(saved,loaded);
+        }
+        string[] retained=Directory.GetFiles(Path.Combine(pet,"imports"),"*.png");
+        Check(retained.Length==1 && File.ReadAllBytes(retained[0]).AsSpan().SequenceEqual(custom.Pet.Png),
+            "switching presets removed the previous PNG");
+
+        // A legacy label matching a translated preset name is still a label.
+        using var before=Reopen(root);
+        using var named=ProfileTransfer.Import(root,true,
+            custom with {Pet=new TransferPet("Star rabbit",null)},before);
+        using var legacy=Reopen(root);
+        Check(PetSprites.Preset==PetPreset.Cat && PetSprites.Name=="Star rabbit","legacy built-in name");
+        Console.WriteLine("PASS four presets, failed switch rollback, PNG retention, sound and selection transfer");
     }
 
     public static void Run()
@@ -202,6 +254,7 @@ internal static class ProfileTransferTests
                 using var restarted=Reopen(target);
                 CheckLive(replacement,restarted);
             }
+            CheckPresets(target,archive,bundle);
         }
         finally
         {

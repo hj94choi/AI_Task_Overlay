@@ -11,9 +11,13 @@ try {
     }
     $allowed = '^(?:\.gitignore|\.gitattributes|(?:AGENTS|README|SECURITY)\.md|_project/(?:src/Program|(?:src|tests)/(?:[A-Za-z][A-Za-z0-9_]*/)+[A-Za-z][A-Za-z0-9_]*)\.cs|Codex_Buddy\.csproj|Build_(?:AI_Task_Overlay|Task_Pori|Codex_Buddy)\.cmd|LICENSE|(?:Desktop_Windows|Desktop_Interactions|Design_Reference)\.json|_project/build/(?:Check_Design|Package_Release|Test_Package)\.py|app\.manifest|NuGet\.Config|Browser/(?:manifest\.json|(?:detect|worker|status)\.js|status\.(?:css|html))|_project/browser/[A-Za-z]+\.test\.cjs|_project/build/[a-zA-Z0-9_]+\.(?:cmd|ps1)|_project/(?:link|setup)/[a-zA-Z0-9_]+\.(?:cpp|rc|h))$'
     $guide = '^(?:RELEASE|(?:AI|WEB)(?:\.(?:ko|ja))?|README\.(?:ko|ja))\.md$'
-    # Only the reviewed public demo is binary. Keep previous reviewed blob IDs
+    # Only the reviewed public previews are binary. Keep previous reviewed blob IDs
     # when adding a replacement so older reachable commits remain auditable.
-    $previewIds = @('7fdccf02745e6150f40f1fb568700df2a28e8935')
+    $previewIds = @{
+        'docs/assets/AI_Task_Overlay.gif' = @('7fdccf02745e6150f40f1fb568700df2a28e8935')
+        'docs/assets/Presets.png' = @('2ac09a315ee403ff8eaee584ca0feaa7b83a98bc')
+    }
+    $reviewedIds = @($previewIds.Values | ForEach-Object { $_ })
     # Keep the patterns independent. Commas between concatenations make
     # PowerShell coerce the list into one long, ineffective expression.
     $deny = @(
@@ -35,8 +39,9 @@ try {
             $oid,$path = $Matches[1],$Matches[2]
             if ($seen[$path]) { throw "Colliding source path $path" }
             $seen[$path] = $true
-            $preview = $path -ceq 'docs/assets/AI_Task_Overlay.gif'
-            if ($preview -ne ($oid -cin $previewIds)) { throw "Unreviewed preview or misplaced binary in $path" }
+            $preview = $path -cin $previewIds.Keys
+            if ($preview -and $oid -cnotin $previewIds[$path]) { throw "Unreviewed preview in $path" }
+            if (!$preview -and $oid -cin $reviewedIds) { throw "Misplaced binary in $path" }
             $source = $oldSource -and $path -cmatch '^[a-zA-Z][a-zA-Z0-9_]*\.cs$'
             $document = ($path -cmatch '^docs/(.+)$' -and $Matches[1] -cmatch $guide) -or ($oldGuides -and $path -cmatch $guide)
             if (!$preview -and !$source -and !$document -and $path -cnotmatch $allowed) { throw "Unexpected source path $path" }

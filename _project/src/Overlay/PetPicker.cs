@@ -57,16 +57,48 @@ internal static partial class PetSprites
         }
     }
 
-    public static bool Reset()
+    public static string PresetName(PetPreset preset) => preset switch
     {
-        if (Source != "local") return false;
-        try { return Restore(LocalFolder(), ref active); }
+        PetPreset.Cat => T("크림색 고양이","Cream kitten","クリーム色の子猫"),
+        PetPreset.Rabbit => T("별핀 토끼","Star rabbit","星飾りのウサギ"),
+        PetPreset.Robot => T("민트 로봇","Mint robot","ミントロボット"),
+        PetPreset.RedPanda => T("레서판다","Red panda","レッサーパンダ"),
+        _ => throw new InvalidDataException("Unknown character preset.")
+    };
+
+    // A colon cannot occur in a legacy pet label or Windows filename. Keep
+    // the default marker and never infer a preset from a translated name.
+    internal static string PresetId(PetPreset preset) => preset switch
+    {
+        PetPreset.Cat => "bundled",
+        PetPreset.Rabbit => "preset:rabbit",
+        PetPreset.Robot => "preset:robot",
+        PetPreset.RedPanda => "preset:red-panda",
+        _ => throw new InvalidDataException("Unknown character preset.")
+    };
+
+    internal static PetPreset? AlternatePreset(string marker) => marker switch
+    {
+        "preset:rabbit" => PetPreset.Rabbit,
+        "preset:robot" => PetPreset.Robot,
+        "preset:red-panda" => PetPreset.RedPanda,
+        _ => null
+    };
+
+    public static bool SelectPreset(PetPreset preset,string? directory=null)
+    {
+        try
+        {
+            string folder=directory==null ? LocalFolder() : Path.Combine(directory,"pet");
+            return Select(folder,preset,ref active);
+        }
         catch (Exception error) when (PetError(error))
         {
-            MessageBox.Show(T("기본 펫으로 변경하지 못했습니다. 앱 파일과 사용자 앱 데이터 폴더의 접근 권한을 확인해 주세요.",
-                    "Couldn’t restore the default pet. Check the app files and access to the app data folder.",
-                    "既定のペットに戻せませんでした。アプリのファイルとアプリデータフォルダーのアクセス権を確認してください。"),
-                T("기본 펫으로 복원","Restore default pet","既定のペットに戻す"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if(directory!=null)throw;
+            MessageBox.Show(T("캐릭터를 저장하지 못했습니다. 앱 데이터 폴더의 접근 권한과 남은 공간을 확인해 주세요.",
+                    "Couldn’t save the character. Check access to the app data folder and available space.",
+                    "キャラクターを保存できませんでした。アプリデータフォルダーのアクセス権と空き容量を確認してください。"),
+                T("캐릭터 선택","Choose a character","キャラクターを選択"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
     }
@@ -86,6 +118,8 @@ internal static partial class PetSprites
         if (new FileInfo(marker).Length > 256) throw new InvalidDataException("Invalid pet selection.");
         string[] lines = File.ReadAllLines(marker);
         if (lines.Length == 1 && lines[0] == "bundled") return null;
+        if (lines.Length == 1 && AlternatePreset(lines[0]) is PetPreset preset)
+            return BuiltIn(PresetName(preset),"local",preset);
         if ((lines.Length is 1 or 2) && lines[0] == "builtin")
             return BuiltIn(lines.Length == 2 ? SafeName(lines[1]) : "Buddy", "local");
         if (lines.Length != 2 || lines[0].Length != 64 || !Array.TrueForAll(lines[0].ToCharArray(), Uri.IsHexDigit))
@@ -137,14 +171,14 @@ internal static partial class PetSprites
         return next;
     }
 
-    private static bool Restore(string folder, ref Pet? current)
+    private static bool Select(string folder, PetPreset preset, ref Pet? current)
     {
-        if (current?.Source != "local") return false;
-        var next = Bundled();
+        if (current?.Preset == preset && (preset!=PetPreset.Cat || current.Source=="builtin")) return false;
+        var next = preset==PetPreset.Cat ? Bundled() : BuiltIn(PresetName(preset),"local",preset);
         try
         {
             Directory.CreateDirectory(folder);
-            WriteAtomic(Path.Combine(folder, Selection), "bundled"u8, replace: true);
+            WriteAtomic(Path.Combine(folder, Selection), Encoding.UTF8.GetBytes(PresetId(preset)), replace: true);
         }
         catch { next.Dispose(); throw; }
         Swap(next, ref current);
@@ -209,7 +243,7 @@ internal static partial class PetSprites
                 !original.AsSpan().SequenceEqual(selected.Png) || !original.AsSpan().SequenceEqual(reopened?.Png) ||
                 selected.Frames[(7,0)].GetPixel(96,108).A != 255 || Import(folder, source, ref current))
                 throw new InvalidDataException("Invalid or duplicate selection changed the active pet.");
-            if (!Restore(folder, ref current) || current?.Source!="builtin" ||
+            if (!Select(folder, PetPreset.Cat, ref current) || current?.Source!="builtin" ||
                 ReadLocal(folder) != null || !File.Exists(source) || !File.Exists(manual) ||
                 !File.Exists(Path.Combine(folder, "imports", selected.Key + ".png")))
                 throw new InvalidDataException("Restore did not preserve the supplied pet.");

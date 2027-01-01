@@ -5,7 +5,13 @@ using System.Text;
 
 namespace Codex_Buddy;
 
-internal sealed record TransferPet(string Name, byte[]? Png);
+// Keep the V1–V3 layout. The image-free name slot can carry an alternate
+// preset ID. The default and all legacy display names retain their exact bytes.
+internal sealed record TransferPet(string Identifier, byte[]? Png)
+{
+    public PetPreset? Alternate => PetSprites.AlternatePreset(Identifier);
+    public string Name => Alternate is PetPreset preset ? PetSprites.PresetName(preset) : Identifier;
+}
 internal sealed record TransferClip(string Name, byte[] Data);
 internal sealed record TransferSounds(int Volume, TransferClip?[] Clips);
 // Deliberately a separate allowlist from the local preferences (no coordinates).
@@ -72,7 +78,7 @@ internal static class ProfileTransfer
                 writer.Write(Magic);
                 writer.Write((byte)(options==null?1:options.BadgePosition==null?2:3));
                 file.Position+=DigestSize;
-                Name(pet.Name);
+                Name(pet.Identifier);
                 writer.Write(pet.Png?.Length??0);
                 if(pet.Png!=null)writer.Write(pet.Png);
                 writer.Write((byte)sound.Volume);
@@ -118,9 +124,10 @@ internal static class ProfileTransfer
             stream.ReadExactly(bytes);
             return bytes;
         }
-        string Name(int limit)
+        string Name(int limit,bool allowPreset=false)
         {
             string s=Utf8.GetString(Bytes(reader.ReadUInt16(),1024));
+            if(allowPreset && PetSprites.AlternatePreset(s)!=null)return s;
             if(s.Length>limit || string.IsNullOrWhiteSpace(s) || s.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
                 throw Invalid();
             return s;
@@ -133,8 +140,9 @@ internal static class ProfileTransfer
             var expected=Bytes(DigestSize,DigestSize);
             if(!SHA256.HashData(stream).AsSpan().SequenceEqual(expected))throw Invalid();
             stream.Position=HeaderLength+DigestSize;
-            string name=Name(24);
+            string name=Name(24,allowPreset:true);
             int imageLength=reader.ReadInt32();
+            if(imageLength!=0 && PetSprites.AlternatePreset(name)!=null)throw Invalid();
             var pet=new TransferPet(name,imageLength==0?null:Bytes(imageLength,20*MiB));
             int volume=reader.ReadByte();
             if(volume is not (0 or 10 or 25 or 50 or 75 or 100))throw Invalid();

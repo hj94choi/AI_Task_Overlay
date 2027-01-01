@@ -122,6 +122,7 @@ internal static class Program
                 return selected=="unsupported"?1:0;
             case "--icon": PetSprites.MakeIcon(args[1]); return 0;
             case "--preview": PetSprites.Preview(args[1]);return 0;
+            case "--preset-preview": BadgePreview.Presets(args[1]);return 0;
             case "--motion-preview": BadgePreview.Motion(args[1]);return 0;
             case "--badge-preview": BadgePreview.Save(args[1]);return 0;
             case "--test":

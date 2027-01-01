@@ -12,7 +12,8 @@ internal static partial class PetSprites
     public static TransferPet ExportPet()
     {
         var pet = active ?? throw new InvalidOperationException("Load a pet before export.");
-        return new TransferPet(pet.Name, pet.Png == null ? null : (byte[])pet.Png.Clone());
+        string id = pet.Preset is PetPreset p && p!=PetPreset.Cat ? PresetId(p) : pet.Name;
+        return new TransferPet(id, pet.Png == null ? null : (byte[])pet.Png.Clone());
     }
 
     public static PreparedPet PreparePet(string directory, TransferPet data) => new(directory, data);
@@ -28,7 +29,8 @@ internal static partial class PetSprites
             string folder = Path.Combine(directory, "pet");
             if (Directory.Exists(folder) || File.Exists(folder))
                 throw new IOException("The staging pet directory must be new.");
-            if (data == null || string.IsNullOrWhiteSpace(data.Name) || SafeName(data.Name) != data.Name)
+            if (data == null || string.IsNullOrWhiteSpace(data.Identifier) ||
+                (data.Alternate!=null ? data.Png!=null : SafeName(data.Name)!=data.Name))
                 throw new InvalidDataException("Invalid pet name.");
 
             if (data.Png != null)
@@ -42,11 +44,12 @@ internal static partial class PetSprites
             }
 
             // Keep the built-in selection and its local display name in older transfers.
-            var stock = BuiltIn(data.Name, "local");
+            var stock = BuiltIn(data.Name, "local", data.Alternate ?? PetPreset.Cat);
             try
             {
                 Directory.CreateDirectory(folder);
-                string marker = data.Name == "Buddy" ? "builtin" : "builtin\n" + data.Name;
+                string marker = data.Alternate!=null ? data.Identifier :
+                    data.Name == "Buddy" ? "builtin" : "builtin\n" + data.Name;
                 WriteAtomic(Path.Combine(folder, Selection), Encoding.UTF8.GetBytes(marker), replace: false);
                 pending = stock;
             }

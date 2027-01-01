@@ -26,6 +26,7 @@
 !/docs/RELEASE.md
 !/docs/assets/
 !/docs/assets/AI_Task_Overlay.gif
+!/docs/assets/Presets.png
 # Surface stray root files so the layout checks can report them.
 !/*.cs
 !/Codex_Buddy.csproj

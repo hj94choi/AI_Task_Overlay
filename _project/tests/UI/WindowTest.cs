@@ -135,6 +135,7 @@ internal static class WindowTest
             await Switch("English");
             Check(overlay.Current is {Pose:Pose.Working,Text:"Working",Running:1} && Language("English").Checked &&
                 !Choice("Codex · 7d 28% used · remaining 72%").Enabled && overlay.AccessibleDescription=="Codex · 7d 28% used · remaining 72%" &&
+                Choice("Character presets").DropDownItems[1].Text=="B · Star rabbit" &&
                 Choice("AI controller…").Enabled && Choice("Always on top").Checked && Choice("Character sounds").DropDownItems[0].Text=="Task started  ·  None"
                 && File.ReadAllText(language)=="en","live English status, menu and sound labels");
             using(var locked=File.Open(language,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -144,6 +145,7 @@ internal static class WindowTest
             await Switch("日本語");
             Check(overlay.Current is {Pose:Pose.Working,Text:"作業中",Running:1} && Language("日本語").Checked &&
                 !Choice("Codex · 7日 28% 使用 · 残り 72%").Enabled && overlay.AccessibleDescription=="Codex · 7日 28% 使用 · 残り 72%" &&
+                Choice("キャラクタープリセット").DropDownItems[2].Text=="C · ミントロボット" &&
                 Choice("AI コントローラー…").Enabled && Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
                 && File.ReadAllText(language)=="ja","live Japanese status, menu and size labels");
             Check(UiLanguage.TryWritePreference(temp.FullName,"language.txt","en") && UiLanguage.Code=="ja",
@@ -176,30 +178,35 @@ internal static class WindowTest
 
         void TestMenu()
         {
+            void CheckFill(ToolStrip strip,ToolStripItem item)
+            {
+                if(SystemInformation.HighContrast)return;
+                item.Select();
+                using var sample=new Bitmap(item.Width,item.Height);
+                using var g=Graphics.FromImage(sample);
+                strip.Renderer.DrawMenuItemBackground(new ToolStripItemRenderEventArgs(g,item));
+                int expected=item.Pressed?0xdadae0:0xe6e6e8;
+                bool Filled(int x,int y)=>(sample.GetPixel(x,y).ToArgb()&0xffffff)==expected;
+                Check(Filled(0,0) && Filled(item.Width/2,item.Height/2)
+                    && Filled(item.Width-1,item.Height-1),"menu selection uses a uniform fill");
+            }
             var badge=overlay.BadgePoint;
             var popup=overlay.Popup;
             overlay.ShowMenuAt(overlay.LayoutInfo.BodyPoint(110,106));
             Check(!popup.Visible,"artwork cannot open menu");
             overlay.ShowMenuAt(badge);
             Check(popup.Visible,"badge opens live menu");
+            var presets=popup.Strip.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="기본 프리셋");
+            presets.ShowDropDown();
+            Check(presets.DropDown is ToolStripDropDownMenu {Visible:true, ShowCheckMargin:true, ShowImageMargin:true}
+                && presets.DropDownItems.Cast<ToolStripItem>().All(item=>item.Height>=presets.DropDown.ImageScalingSize.Height),
+                "preset menu reserves separate space for checks and portraits");
+            CheckFill(presets.DropDown,presets.DropDownItems[0]);
+            presets.HideDropDown();
             var sizes=popup.Strip.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="캐릭터 크기");
             sizes.ShowDropDown();
-            if(!SystemInformation.HighContrast)
-            {
-                void CheckFill(ToolStrip strip,ToolStripItem item)
-                {
-                    item.Select();
-                    using var sample=new Bitmap(item.Width,item.Height);
-                    using var g=Graphics.FromImage(sample);
-                    strip.Renderer.DrawMenuItemBackground(new ToolStripItemRenderEventArgs(g,item));
-                    int expected=item.Pressed?0xdadae0:0xe6e6e8;
-                    bool Filled(int x,int y)=>(sample.GetPixel(x,y).ToArgb()&0xffffff)==expected;
-                    Check(Filled(0,0) && Filled(item.Width/2,item.Height/2)
-                        && Filled(item.Width-1,item.Height-1),"menu selection uses a uniform fill");
-                }
-                CheckFill(popup.Strip,sizes);
-                CheckFill(sizes.DropDown,sizes.DropDownItems[0]);
-            }
+            CheckFill(popup.Strip,sizes);
+            CheckFill(sizes.DropDown,sizes.DropDownItems[0]);
             var nested=sizes.DropDown.Bounds;
             popup.CheckInput(new Point(nested.Left+6,nested.Top+8),true,false,false);
             Check(popup.Visible && sizes.DropDown.Visible,"submenu stays open for inside click");
@@ -242,6 +249,41 @@ internal static class WindowTest
                 }
             }
             throw new InvalidDataException("No movement in working frames");
+        }
+        async Task TestPresets()
+        {
+            // Freeze motion so only the menu action can change the displayed character.
+            await Choose(still);
+            string[] labels=["A · 크림색 고양이","B · 별핀 토끼","C · 민트 로봇","D · 레서판다"];
+            PetPreset[] presets=[PetPreset.Cat,PetPreset.Rabbit,PetPreset.Robot,PetPreset.RedPanda];
+            ToolStripMenuItem[] Rows()=>Choice("기본 프리셋").DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+            var rows=Rows();
+            Check(overlay.ReducedMotion && rows.Select(x=>x.Text).SequenceEqual(labels) &&
+                rows.All(x=>x.Enabled && x.Image!=null) && rows[0].Checked && rows.Count(x=>x.Checked)==1,
+                "four portrait choices with cream kitten selected by default");
+            var bounds=overlay.Bounds;
+            var initial=Sample();
+            foreach(int index in new[]{1,2,3,0})
+            {
+                var before=Sample();
+                rows[index].PerformClick();
+                await Task.Delay(100);
+                var after=Sample();
+                Check(!before.SequenceEqual(after) && initial.SequenceEqual(after)==(index==0) &&
+                    PetSprites.Preset==presets[index] && overlay.Bounds==bounds && overlay.Current is {Pose:Pose.Working,Running:1} &&
+                    overlay.ReducedMotion && overlay.TransparentClicks && File.ReadAllText(settings)==original,
+                    "preset redraws immediately without changing task, placement, motion or sound "+labels[index]);
+                PetSprites.Load(true,temp.FullName);
+                rows=Rows();
+                Check(PetSprites.Preset==presets[index] && rows[index].Checked && rows.Count(x=>x.Checked)==1,
+                    "one checked preset after reloading isolated settings "+labels[index]);
+            }
+            rows[1].PerformClick();
+            await Task.Delay(100);
+            await Choose("기본 캐릭터로 복원");
+            Check(PetSprites.Preset==PetPreset.Cat && initial.SequenceEqual(Sample()) && Rows()[0].Checked,
+                "restore default character returns to the cream kitten");
+            await Choose(still);
         }
         async Task Wait(Pose pose,int row)
         {
@@ -387,6 +429,7 @@ internal static class WindowTest
                     overlay.AccessibleDescription=="Codex · 7일 28% 사용 · 잔여 72%" && !Choice("Codex · 7일 28% 사용 · 잔여 72%").Enabled,
                     "live Codex remaining allowance without a guessed task cost");
                 await TestLanguages();
+                await TestPresets();
                 await HitTest.Check(overlay);
                 TestMenu();
                 TestDrag();
