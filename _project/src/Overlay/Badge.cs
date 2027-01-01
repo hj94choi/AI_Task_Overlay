@@ -53,6 +53,13 @@ internal static partial class PetSprites
     private static void DrawBadge(Graphics g,Face face,int col,int position)
     {
         using var font=Label(BadgeFont);
+        float width=face.UsageRows > 0 ? 204 : 196;
+        float left=PanelLeft(width,position);
+        if (face.UsageRows > 0)
+        {
+            Panel(g,left,width,BadgeLayout.HeightFor(face),14);
+            DrawUsage(g,face,left,width);
+        }
         if(face.Rows==1)
         {
             string text=face.Text;
@@ -70,19 +77,18 @@ internal static partial class PetSprites
                 int n=Math.Max(face.Running,Math.Max(face.Completed,face.Interrupted));
                 if(n>1)text+=" "+Face.CountLabel(n);
             }
-            float w=Math.Clamp(g.MeasureString(text,font).Width+50,116,216);
+            float w=face.UsageRows > 0 ? width : Math.Clamp(g.MeasureString(text,font).Width+50,116,216);
             float x=PanelLeft(w,position);
-            Panel(g,x,w,40,20);
-            Symbol(g,face.Pose,x+21,20,col);
+            if (face.UsageRows == 0) Panel(g,x,w,40,20);
+            float symbolX = face.UsageRows == 0 ? x+21 : Math.Max(x+18,x+w/2-g.MeasureString(text,font).Width/2-5);
+            Symbol(g,face.Pose,symbolX,20,col);
             g.DrawString(text,font,Brushes.White,new PointF(x+w/2+11,19),Center);
             return;
         }
 
         // Each state has an icon, a full localized label and a right-aligned
         // quantity. Keep both columns stable as tasks start and finish.
-        const float width=196;
-        float left=PanelLeft(width,position);
-        Panel(g,left,width,BadgeLayout.HeightFor(face.Rows),16);
+        if (face.UsageRows == 0) Panel(g,left,width,BadgeLayout.HeightFor(face.Rows),16);
         using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
         using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
         float y=26;
@@ -102,5 +108,53 @@ internal static partial class PetSprites
         Row(Pose.Working,UiLanguage.Working,face.Running);
         Row(Pose.Done,UiLanguage.Done,face.Completed);
         Row(Pose.Stopped,UiLanguage.Stopped,face.Interrupted);
+    }
+
+    private static void DrawUsage(Graphics g, Face face, float left, float width)
+    {
+        using var font=Label(16);
+        using var track=new SolidBrush(Color.FromArgb(74,78,104));
+        using var quiet=new SolidBrush(Color.FromArgb(210,219,241));
+        using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
+        using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
+        float y=BadgeLayout.HeightFor(face.Rows)+7;
+        float start=left+62, end=left+width-58;
+        void Reserve(QuotaWindow window)
+        {
+            start=Math.Max(start,left+12+g.MeasureString(UiLanguage.WindowLabel(window.Minutes),font).Width);
+            end=Math.Min(end,left+width-12-g.MeasureString(UiLanguage.Percent(window.Remaining),font).Width);
+        }
+        if (face.Allowance.Primary is { } primary) Reserve(primary);
+        if (face.Allowance.Secondary is { } secondary) Reserve(secondary);
+        void Gauge(QuotaWindow window)
+        {
+            string period=UiLanguage.WindowLabel(window.Minutes);
+            string value=UiLanguage.Percent(window.Remaining);
+            g.DrawString(period,font,quiet,left+12,y,near);
+            g.DrawString(value,font,Brushes.White,left+width-12,y,far);
+            using var ink=new SolidBrush(window.Remaining <= 10 ? Color.FromArgb(255,140,140) :
+                window.Remaining <= 25 ? Gold : Mint);
+            float filled=(end-start)*(float)window.Remaining/100;
+            g.FillRectangle(track,start,y-4,end-start,9);
+            if (filled > 0) g.FillRectangle(ink,start,y-4,filled,9);
+            using var divider=new Pen(Dark,1.5f);
+            for (int i=1;i<5;i++)
+            {
+                float x=start+(end-start)*i/5;
+                g.DrawLine(divider,x,y-4,x,y+5);
+            }
+            y+=BadgeLayout.UsageHeight;
+        }
+        if (face.Allowance.Primary is { } first) Gauge(first);
+        if (face.Allowance.Secondary is { } second) Gauge(second);
+        if (face.TaskTokens is long tokens)
+        {
+            string label=UiLanguage.Debit(tokens);
+            if (g.MeasureString(label,font).Width > width-16)
+                label="−"+tokens.ToString("0.##E+0",System.Globalization.CultureInfo.InvariantCulture)+
+                    UiLanguage.T(" 토큰"," tokens"," トークン");
+            using var ink=new SolidBrush(Gold);
+            g.DrawString(label,font,ink,left+width/2,y,Center);
+        }
     }
 }

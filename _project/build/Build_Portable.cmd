@@ -27,6 +27,7 @@ dotnet clean Codex_Buddy.csproj -c Release %bundle% -warnaserror -v:q || exit /b
 dotnet publish Codex_Buddy.csproj -c Release --no-restore %bundle% -warnaserror -flp:logfile=.build\portable.log -p:UseSharedCompilation=false -o .build\portable || exit /b 1
 if not exist ".build\portable\Codex_Buddy.exe" exit /b 1
 ".build\portable\Codex_Buddy.exe" --test || exit /b 1
+".build\portable\Codex_Buddy.exe" --window-test || exit /b 1
 set "BUDDY_DESKTOP_BUILD=packaged"
 ".build\portable\Codex_Buddy.exe" --guide-test .build\guide-portable.png || exit /b 1
 set "BUDDY_DESKTOP_BUILD="

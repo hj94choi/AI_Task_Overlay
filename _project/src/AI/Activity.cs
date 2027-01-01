@@ -9,8 +9,11 @@ internal enum Pose { Idle, Working, Done, Stopped, Offline }
 // Text is the complete readable status for the tray, menu and accessibility.
 // The painted badge uses numeric fields directly, independent of localization.
 internal readonly record struct Face(Pose Pose, string Text,
-    int Running=0, int Completed=0, int Interrupted=0, string? Provider=null)
+    int Running=0, int Completed=0, int Interrupted=0, string? Provider=null,
+    Allowance Allowance=default, long? TaskTokens=null)
 {
+    public int UsageRows => (Allowance.Primary.HasValue ? 1 : 0) +
+        (Allowance.Secondary.HasValue ? 1 : 0) + (TaskTokens.HasValue ? 1 : 0);
     public static Face Idle => new(Pose.Idle, T("대기 중","Idle","待機中"));
     public static Face Checking => new(Pose.Offline, T("확인 중","Checking","確認中"));
     public bool Mixed => (Running>0 && (Completed>0 || Interrupted>0)) || (Completed>0 && Interrupted>0);

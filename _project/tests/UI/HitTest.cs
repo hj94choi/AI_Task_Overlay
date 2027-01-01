@@ -135,13 +135,17 @@ internal static class HitTest
             Expect(new Point(1, 1), back, "Transparent corner");
             Expect(body, back, "Opaque sprite");
             Expect(pill, overlay.Handle, "Status control");
+            var panel=overlay.LayoutInfo.Panel;
+            int bodyHeight=(int)Math.Round(BadgeLayout.HeightFor(overlay.Current.Rows)*overlay.CharacterBounds.Height/240d);
             if(overlay.Current.Mixed)
             {
-                Rectangle panel=overlay.LayoutInfo.Panel;
                 for(int row=0;row<overlay.Current.Rows;row++)
-                    Expect(new Point(pill.X,panel.Y+(2*row+1)*panel.Height/(2*overlay.Current.Rows)),
+                    Expect(new Point(pill.X,panel.Y+(2*row+1)*bodyHeight/(2*overlay.Current.Rows)),
                         overlay.Handle,"Mixed status row");
             }
+            for(int row=0;row<overlay.Current.UsageRows;row++)
+                Expect(new Point(pill.X,panel.Y+bodyHeight+(2*row+1)*(panel.Height-bodyHeight)/(2*overlay.Current.UsageRows)),
+                    overlay.Handle,"Usage row");
             if (overlay.Current.Pose == Pose.Done) Expect(At(187, 53), back, "Completion check");
             await child.StandardInput.WriteLineAsync(FormattableString.Invariant(
                 $"{overlay.Handle.ToInt64()} {body.X} {body.Y} {pill.X} {pill.Y}"));

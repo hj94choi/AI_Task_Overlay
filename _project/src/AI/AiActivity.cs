@@ -14,11 +14,18 @@ internal sealed class AiActivity
     private readonly HashSet<string> notices=new();
     private int native;
     private bool available;
+    private Allowance allowance;
+    private long? taskTokens;
     internal int ExternalCount=>tasks.Count;
     internal const long MaxAge=6*60*60*1000L;
 
     internal MonitorSnapshot Desktop(MonitorSnapshot sample,bool standalone)
     {
+        allowance = sample.Available ? sample.Allowance : default;
+        if (!sample.Available || sample.Interrupted > 0 || sample.Running > native)
+            taskTokens = null;
+        if (sample.Completed > 0)
+            taskTokens = sample.Completed == 1 && sample.Interrupted == 0 ? sample.TaskTokens : null;
         native=sample.Available?sample.Running:0;
         available=sample.Available || standalone;
         return Publish("codex",sample.Completed,sample.Interrupted);
@@ -63,7 +70,11 @@ internal sealed class AiActivity
         return count==0?null:Publish("",0,count);
     }
 
-    internal void Acknowledge()=>notices.Clear();
+    internal void Acknowledge()
+    {
+        notices.Clear();
+        taskTokens = null;
+    }
     internal static string Label(string source)=>source switch {
         "chatgpt-web"=>"ChatGPT", "claude" or "claude-web"=>"Claude",
         "gemini" or "gemini-web"=>"Gemini", "copilot"=>"Copilot",
@@ -82,6 +93,11 @@ internal sealed class AiActivity
 
     internal Face Describe(Face face)
     {
+        // These counters belong to Codex Desktop only. Never attribute them
+        // to another provider or to a combined task count.
+        if (tasks.Count == 0 && (notices.Count == 0 || (notices.Count == 1 && notices.Contains("codex"))) &&
+            face.Pose != Pose.Offline)
+            return face with { Allowance = allowance, TaskTokens = face.Completed > 0 ? taskTokens : null };
         if(native>0 || face.Pose is Pose.Idle or Pose.Offline || face.Mixed)return face;
         var sources=tasks.Keys.Select(s=>s.Provider).Concat(notices).Distinct().Take(2).ToArray();
         if(sources.Length!=1 || sources[0] is "" or "codex")return face;

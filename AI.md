@@ -28,6 +28,12 @@ The Microsoft Store edition of Codex Desktop connects automatically. For the too
 
 ### Status and sounds
 
+**Codex Desktop usage.** The segmented bar shows the remaining allowance for each reported window. For example, `7d 72%` means 72% remains in the seven-day window. Right-click the panel for details. The bar disappears at reset or after an hour without a fresh sample. An empty bar means the reported allowance is exhausted.
+
+After a task finishes, `−12,345 tokens` shows the difference in the root session's cumulative token count. This number includes the tokens recorded by Codex for that turn. It cannot predict the change in an account limit or the billed amount. Dismiss the alert to clear it. Missing baselines, counter resets, interruptions, simultaneous completions and mixed providers can suppress the number.
+
+Both readings come from existing local events. The overlay makes no model request, sends no usage data and saves no usage history. Browser and other tool connections continue to report status only.
+
 - A task can open the character automatically. It stays visible for about 30 seconds after the last external task ends, or longer if you opened it yourself or Codex is connected. Other active tasks remain visible when one finishes.
 - Use **Status by AI** to distinguish providers and **Status position** to place the panel on any side. Counts above 99 appear as `99+`.
 - Start, completion and interruption sounds apply to all connected tools. The Codex sound setting affects only Codex's own alerts.

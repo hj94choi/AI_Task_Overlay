@@ -30,6 +30,7 @@ internal static class MonitorTests
 
     public static void Run()
     {
+        CheckUsage();
         CheckOpenWriterWithoutEvents();
         var folder = Directory.CreateTempSubdirectory("Codex_Buddy_");
         try
@@ -107,6 +108,109 @@ internal static class MonitorTests
             });
             File.AppendAllText(stale, longFinish + "\n", new UTF8Encoding(false));
             Expect(0, 1, 0, "large completion across I/O buffers");
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    private static void CheckUsage()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string Count(long total, long last, bool expired = false, bool nested = false, bool invalid = false)
+        {
+            var usage = new
+            {
+                type = "token_count",
+                info = new { total_token_usage = new { total_tokens = total },
+                             last_token_usage = new { total_tokens = last } },
+                rate_limits = new
+                {
+                    limit_id = "codex",
+                    primary = new { used_percent = invalid ? 101 : 23.5m, window_minutes = 300, resets_at = now + (expired ? -60 : 3600) },
+                    secondary = new { used_percent = invalid ? -1 : 38, window_minutes = 10080, resets_at = now + (expired ? -60 : 86400) }
+                }
+            };
+            object payload = nested ? new { type = "item_completed", item = usage } : usage;
+            return JsonSerializer.Serialize(new { timestamp = DateTime.UtcNow, type = "event_msg", payload }) + "\n";
+        }
+
+        var folder = Directory.CreateTempSubdirectory("Buddy_Usage_");
+        try
+        {
+            string root = Path.Combine(folder.FullName, "rollout-main.jsonl");
+            string other = Path.Combine(folder.FullName, "rollout-other.jsonl");
+            string resumed = Path.Combine(folder.FullName, "rollout-resumed.jsonl");
+            string gap = Path.Combine(folder.FullName, "rollout-gap.jsonl");
+            File.WriteAllText(gap, Header() + Event("task_started","old") + Count(100,100,expired:true) +
+                Event("task_complete","old",new string('x',70000)) + Event("task_started","live") +
+                Count(100,100,expired:true) + Count(140,40,expired:true));
+            File.WriteAllText(resumed, Header() + Event("task_started", "previous") + Count(400, 400, expired: true) +
+                Event("task_complete", "previous") + Event("task_started", "resumed") + Count(445, 45, expired: true));
+            File.WriteAllText(root, Header() + Event("task_started", "first") + Count(100, 100, expired: true) +
+                Count(999, 999, nested: true));
+            File.WriteAllText(other, Header());
+            File.WriteAllText(Path.Combine(folder.FullName, "rollout-child.jsonl"),
+                Header(true) + Event("task_started", "child") + Count(999, 999));
+            using var events = new BlockingCollection<MonitorSnapshot>();
+            using var monitor = new SessionMonitor(folder.FullName);
+            monitor.Changed += events.Add;
+            MonitorSnapshot Expect(string check, int running, int completed = 0, int stopped = 0, long? tokens = null)
+            {
+                if (!events.TryTake(out var sample, 6000) || !sample.Available || sample.Running != running ||
+                    sample.Completed != completed || sample.Interrupted != stopped || sample.TaskTokens != tokens)
+                    throw new InvalidOperationException($"Usage {check}: unexpected snapshot {sample}");
+                return sample;
+            }
+
+            monitor.Start();
+            if (Expect("cold start", 3).Allowance is { Primary: not null } or { Secondary: not null })
+                throw new InvalidOperationException("Expired, nested or child allowance leaked");
+            File.AppendAllText(gap, Event("task_complete","live"));
+            Expect("replayed total after missing pre-launch baseline",2,completed:1);
+            File.AppendAllText(resumed, Event("task_complete", "resumed"));
+            Expect("pre-launch baseline", 1, completed: 1, tokens: 45);
+            string refresh = Count(160, 60);
+            File.AppendAllText(root, refresh[..^1]);
+            if (events.TryTake(out _, 120)) throw new InvalidOperationException("Unterminated usage record");
+            File.AppendAllText(root, "\n");
+            if (Expect("live refresh", 1).Allowance is not
+                { Primary: { Minutes: 300, Remaining: 76.5m }, Secondary: { Minutes: 10080, Remaining: 62m } })
+                throw new InvalidOperationException("Incorrect remaining quota");
+            File.AppendAllText(root, refresh + Event("task_complete", "first"));
+            Expect("duplicate counter", 0, completed: 1, tokens: 160);
+
+            File.AppendAllText(root, Event("task_started", "next"));
+            Expect("no replay", 1);
+            File.AppendAllText(other, Event("task_started", "unknown") + Count(850, 25));
+            Expect("parallel chat", 2);
+            File.AppendAllText(other, Event("task_complete", "unknown"));
+            Expect("missing baseline", 1, completed: 1);
+            File.AppendAllText(root, Count(240, 80) + Count(260, 20) + Event("task_complete", "next"));
+            Expect("per-chat difference", 0, completed: 1, tokens: 100);
+
+            File.AppendAllText(root, Event("task_started", "cancel"));
+            Expect("cancel start", 1);
+            File.AppendAllText(root, Count(280, 20) + Event("turn_aborted", "cancel"));
+            Expect("aborted", 0, stopped: 1);
+            File.AppendAllText(root, Event("task_started", "reset"));
+            Expect("reset start", 1);
+            File.AppendAllText(root, Count(4, 4) + Event("task_complete", "reset"));
+            Expect("counter rollback", 0, completed: 1);
+            File.AppendAllText(root, Count(4, 4, invalid:true));
+            if (Expect("invalid percentages", 0).Allowance != default)
+                throw new InvalidOperationException("Out-of-range quota shown");
+
+            // An unreadable final count makes both the debit and the next baseline unknown.
+            string oversized=Count(60, 40, expired:true).TrimEnd() + new string(' ',5000) + "\n";
+            File.AppendAllText(root, Event("task_started","partial") + Count(20,16,expired:true) +
+                oversized + Event("task_complete","partial"));
+            Expect("oversized final reading",0,completed:1);
+            File.AppendAllText(root, Event("task_started","replay") + Count(60,60,expired:true) +
+                Count(80,20,expired:true) + Event("task_complete","replay"));
+            Expect("unknown counter cannot imply zero",0,completed:1);
+            File.AppendAllText(root, Event("task_started","recover") + Count(95,15,expired:true) +
+                Event("task_complete","recover"));
+            Expect("new known baseline",0,completed:1,tokens:15);
+            Console.WriteLine("PASS local Codex quota, per-session token differences, duplicate and rollback protection");
         }
         finally { folder.Delete(recursive: true); }
     }

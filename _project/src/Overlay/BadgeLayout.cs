@@ -11,11 +11,13 @@ internal readonly record struct BadgeLayout(Size Canvas,Rectangle Character,Rect
     public Point BodyPoint(int x,int y)=>new(Character.X+x*Character.Width/PetSprites.Width,
                                            Character.Y+y*Character.Height/PetSprites.Height);
     public static int HeightFor(int rows)=>rows==1?40:rows*36+16;
+    public const int UsageHeight = 22;
+    public static int HeightFor(Face face) => HeightFor(face.Rows) + face.UsageRows * UsageHeight;
 
     public static BadgeLayout Create(Size character,Face face,int position)
     {
         int Y(int value)=>(int)Math.Round(value*character.Height/(double)PetSprites.Height);
-        int height=Y(HeightFor(face.Rows));
+        int height=Y(HeightFor(face));
         int w=character.Width,h=character.Height;
         int center=(Y(194)-height)/2;
         return position switch

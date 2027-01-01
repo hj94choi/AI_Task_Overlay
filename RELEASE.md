@@ -128,6 +128,8 @@ Test all nine combinations on **each** surface before release. Both language and
 
 ## Overlay, upgrades and settings
 
+- Check the synthetic `--badge-preview` sheet and run `--window-test` in both builds. Verify the period, remaining fill and percent, one completed task's token debit, dismissal and the unchanged status-only fallback. Check the menu description in all three languages. Use only synthetic session fixtures. A quota movement must never supply a task cost.
+
 - Check migration from Task Pori 0.11.0. Preserve the Windows IDs, executable names, startup shortcut, controller preferences, native host and extension key. Back up custom media from the settings menu first. After upgrading, import personal settings or select a local sprite sheet in the character menu. A new user should see the built-in robot. Building requires no personal files.
 - Run `--test` and `--badge-preview <png>` for the robot and status panel in all three languages. Check left, right, top and bottom placement with one, two and three rows. At small sizes and high scaling, verify readable labels, icons distinguishable by shape and color, unitless counts and `99+` for 100 or more. Check for overlap, clipping, font shrinkage, borders and highlights.
 - Run `--window-test` with active, completed and combined states. Click through opaque character pixels to the underlying window. Only the status panel accepts dragging and menu input. Test submenu clicks, outside clicks, Esc, app switching, reopening and dragging. Check screen-edge correction, anchor restoration after clearing notifications, hiding and showing after unpinning, and placement after restart.

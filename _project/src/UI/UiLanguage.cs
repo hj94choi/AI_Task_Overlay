@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
@@ -16,6 +17,31 @@ internal static class UiLanguage
     internal static string Working => T("작업 중","Working","作業中");
     internal static string Done => T("완료","Done","完了");
     internal static string Stopped => T("중단","Stopped","中断");
+    internal static string WindowLabel(int minutes) => minutes switch
+    {
+        _ when minutes % 1440 == 0 => minutes / 1440 + T("일","d","日"),
+        _ when minutes % 60 == 0 => minutes / 60 + T("시간","h","時間"),
+        _ => minutes + T("분","m","分")
+    };
+
+    internal static string Percent(decimal remaining) => remaining switch
+    {
+        > 0 and < 0.1m => "<0.1%",
+        > 99.9m and < 100 => ">99.9%",
+        _ => remaining.ToString("0.#", CultureInfo.InvariantCulture) + "%"
+    };
+
+    internal static string Debit(long tokens) =>
+        "−" + tokens.ToString("N0", CultureInfo.InvariantCulture) + T(" 토큰", tokens == 1 ? " token" : " tokens", " トークン");
+
+    internal static IEnumerable<string> UsageDetails(Face face)
+    {
+        foreach (var window in new[] { face.Allowance.Primary, face.Allowance.Secondary })
+            if (window is { } w)
+                yield return $"Codex · {WindowLabel(w.Minutes)} " + T("잔여", "remaining", "残り") + " " + Percent(w.Remaining);
+        if (face.TaskTokens is long tokens)
+            yield return "Codex · " + T("최근 완료 작업", "Last completed task", "直近の完了タスク") + " " + Debit(tokens);
+    }
     internal static string AlwaysOnTop => T("항상 위에 표시","Always on top","常に手前に表示");
     internal static string ReduceMotion => T("동작 줄이기","Reduce motion","動きを減らす");
     internal static string PetSize => T("캐릭터 크기","Character size","キャラクターのサイズ");
