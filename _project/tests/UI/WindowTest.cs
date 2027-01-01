@@ -132,7 +132,7 @@ internal static class WindowTest
             Check(Language("한국어").Checked && Choice("AI 컨트롤러…").Enabled,"Korean test default and controller");
             await Switch("English");
             Check(overlay.Current is {Pose:Pose.Working,Text:"Working",Running:1} && Language("English").Checked &&
-                !Choice("Codex · 7d remaining 72%").Enabled && overlay.AccessibleDescription=="Codex · 7d remaining 72%" &&
+                !Choice("Codex · 7d 28% used · remaining 72%").Enabled && overlay.AccessibleDescription=="Codex · 7d 28% used · remaining 72%" &&
                 Choice("AI controller…").Enabled && Choice("Always on top").Checked && Choice("Character sounds").DropDownItems[0].Text=="Task started  ·  None"
                 && File.ReadAllText(language)=="en","live English status, menu and sound labels");
             using(var locked=File.Open(language,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -141,7 +141,7 @@ internal static class WindowTest
                 File.ReadAllText(language)=="en","language write failure leaves UI and file unchanged");
             await Switch("日本語");
             Check(overlay.Current is {Pose:Pose.Working,Text:"作業中",Running:1} && Language("日本語").Checked &&
-                !Choice("Codex · 7日 残り 72%").Enabled && overlay.AccessibleDescription=="Codex · 7日 残り 72%" &&
+                !Choice("Codex · 7日 28% 使用 · 残り 72%").Enabled && overlay.AccessibleDescription=="Codex · 7日 28% 使用 · 残り 72%" &&
                 Choice("AI コントローラー…").Enabled && Choice("常に手前に表示").Checked && Choice("キャラクターのサイズ").DropDownItems[3].Text=="特大"
                 && File.ReadAllText(language)=="ja","live Japanese status, menu and size labels");
             Check(UiLanguage.TryWritePreference(temp.FullName,"language.txt","en") && UiLanguage.Code=="ja",
@@ -287,7 +287,7 @@ internal static class WindowTest
                     (!audible || text==original),"preserve destination banners and local classic selection");
                 using var reloaded=new Overlay(temp.FullName,true);
                 // A newly constructed overlay has no live samples. Its saved character
-                // size and anchor must survive without persisting the usage footer.
+                // size and anchor must survive without persisting the head bar.
                 var initial=BadgeLayout.Create(overlay.CharacterBounds.Size,Face.Checking,overlay.LayoutInfo.Position);
                 Check(reloaded.TopMost==pinned && reloaded.Artwork.TopMost==pinned &&
                     reloaded.ReducedMotion==reduced && reloaded.MotionEnabled!=reduced &&
@@ -358,14 +358,15 @@ internal static class WindowTest
                 Add("task_started");await Wait(Pose.Working,7);
                 await CheckMotion();
                 long reset=DateTimeOffset.UtcNow.ToUnixTimeSeconds()+3600;
-                File.AppendAllText(file,JsonSerializer.Serialize(new{
+                void Reading(int used,int total) => File.AppendAllText(file,JsonSerializer.Serialize(new{
                     timestamp=DateTime.UtcNow,type="event_msg", payload=new{
-                        type="token_count", info=new{total_token_usage=new{total_tokens=12345},last_token_usage=new{total_tokens=12345}},
-                        rate_limits=new{limit_id="codex", primary=new{window_minutes=10080,used_percent=28,resets_at=reset}}
+                        type="token_count", info=new{total_token_usage=new{total_tokens=total},last_token_usage=new{total_tokens=12345}},
+                        rate_limits=new{limit_id="codex", primary=new{window_minutes=10080,used_percent=used,resets_at=reset}}
                     }})+"\n");
+                Reading(28,12345);
                 for(int i=0;i<120 && overlay.Current.UsageRows==0;i++)await Task.Delay(50);
                 Check(overlay.Current is {UsageRows:1,TaskTokens:null,Allowance.Primary.Remaining:72} &&
-                    overlay.AccessibleDescription=="Codex · 7일 잔여 72%" && !Choice("Codex · 7일 잔여 72%").Enabled,
+                    overlay.AccessibleDescription=="Codex · 7일 28% 사용 · 잔여 72%" && !Choice("Codex · 7일 28% 사용 · 잔여 72%").Enabled,
                     "live Codex remaining allowance without a guessed task cost");
                 await TestLanguages();
                 await HitTest.Check(overlay);
@@ -417,9 +418,9 @@ internal static class WindowTest
                 Check(!overlay.Current.Mixed && overlay.CharacterBounds==portrait,
                     "click clears notice and restores the original character anchor");
                 Add("task_complete");await Wait(Pose.Done,4);
-                Check(overlay.Current is {UsageRows:2,TaskTokens:12345} &&
+                Check(overlay.Current is {UsageRows:1,TaskTokens:12345} &&
                       !Choice("Codex · 최근 완료 작업 −12,345 토큰").Enabled,
-                      "one completed task shows the local token debit");
+                      "raw token debit stays in the menu without taking a meter row");
                 TestMenu();
                 TestDrag();
                 await HitTest.Check(overlay);
@@ -427,6 +428,15 @@ internal static class WindowTest
                 overlay.Acknowledge();await Wait(Pose.Idle,0);
                 Check(overlay.Current is {UsageRows:1,TaskTokens:null},
                     "acknowledging clears the debit but preserves remaining allowance");
+                Reading(28,12345);
+                Add("task_started");await Wait(Pose.Working,7);
+                Reading(30,24690);
+                Add("task_complete");await Wait(Pose.Done,4);
+                Check(overlay.Current is {UsageRows:1,Drop.Primary:2,Allowance.Primary.Remaining:70} &&
+                    !Choice("Codex · 7일 작업 중 잔여 한도 변동 −2%p").Enabled,
+                    "confirmed window change appears as percentage points above the character");
+                overlay.Acknowledge();await Wait(Pose.Idle,0);
+                Check(overlay.Current is {UsageRows:1,Drop.Primary:null},"dismiss percentage change without losing HP");
                 int small=Frame().Width;
                 Check(overlay.TransparentClicks,"sprite passes through and badge interactive");
                 overlay.Hide();Check(!overlay.Visible,"hide");

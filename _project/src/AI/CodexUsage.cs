@@ -4,6 +4,7 @@ using System.Text.Json;
 namespace Codex_Buddy;
 
 internal readonly record struct QuotaWindow(int Minutes, decimal Remaining, long Reset);
+internal readonly record struct UsageDrop(decimal? Primary, decimal? Secondary);
 
 // A single account snapshot. Never combine windows from different events or chats.
 internal readonly record struct Allowance(QuotaWindow? Primary, QuotaWindow? Secondary)
@@ -18,24 +19,42 @@ internal sealed class CodexUsage
 {
     private long? total, baseline;
     private bool measured, firstTurn = true;
+    private Allowance initial, previous;
 
-    public void Begin()
+    public void Begin(Allowance before)
     {
         baseline = total;
         measured = false;
+        initial = previous = before;
     }
 
     public void Invalidate()
     {
         firstTurn = false;
         baseline = total = null;
+        initial = default;
     }
 
-    public long? Finish()
+    public long? Finish(out UsageDrop drop)
     {
         firstTurn = false;
         if (!measured) total = null;
+        static decimal? Difference(QuotaWindow? start, QuotaWindow? end) =>
+            start?.Remaining - end?.Remaining is decimal delta && delta > 0 ? delta : null;
+        drop = new(Difference(initial.Primary, previous.Primary), Difference(initial.Secondary, previous.Secondary));
         return measured && total > baseline ? total - baseline : null;
+    }
+
+    // Reject a discontinuity even if a later update appears to resume the old window.
+    // The other window may still have an uninterrupted sequence of readings.
+    private void Observe(Allowance next)
+    {
+        static bool Continuous(QuotaWindow? a, QuotaWindow? b) =>
+            a is { } old && b is { } current && old.Minutes == current.Minutes &&
+            old.Reset == current.Reset && old.Remaining >= current.Remaining;
+        initial = new(Continuous(previous.Primary, next.Primary) ? initial.Primary : null,
+                      Continuous(previous.Secondary, next.Secondary) ? initial.Secondary : null);
+        previous = next;
     }
 
     private static JsonElement Field(JsonElement obj, string key) =>
@@ -75,7 +94,11 @@ internal sealed class CodexUsage
                 if (firstTurn && !measured && total == null &&
                     next == Number(Field(info, "last_token_usage"), "total_tokens"))
                     baseline = 0;
-                if (next < total) baseline = null;
+                if (next < total)
+                {
+                    baseline = null;
+                    initial = default;
+                }
                 measured = true;
             }
             total = next;
@@ -84,7 +107,9 @@ internal sealed class CodexUsage
 
         var limits = Field(payload, "rate_limits");
         var id = Field(limits, "limit_id");
-        if (id.ValueKind != JsonValueKind.String || !id.ValueEquals("codex"u8)) return null;
-        return new Allowance(Window(limits, "primary"), Window(limits, "secondary"));
+        Allowance? sample = id.ValueKind == JsonValueKind.String && id.ValueEquals("codex"u8)
+            ? new Allowance(Window(limits, "primary"), Window(limits, "secondary")) : null;
+        if (active) Observe(sample ?? default);
+        return sample;
     }
 }

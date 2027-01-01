@@ -53,13 +53,6 @@ internal static partial class PetSprites
     private static void DrawBadge(Graphics g,Face face,int col,int position)
     {
         using var font=Label(BadgeFont);
-        float width=face.UsageRows > 0 ? 204 : 196;
-        float left=PanelLeft(width,position);
-        if (face.UsageRows > 0)
-        {
-            Panel(g,left,width,BadgeLayout.HeightFor(face),14);
-            DrawUsage(g,face,left,width);
-        }
         if(face.Rows==1)
         {
             string text=face.Text;
@@ -77,18 +70,19 @@ internal static partial class PetSprites
                 int n=Math.Max(face.Running,Math.Max(face.Completed,face.Interrupted));
                 if(n>1)text+=" "+Face.CountLabel(n);
             }
-            float w=face.UsageRows > 0 ? width : Math.Clamp(g.MeasureString(text,font).Width+50,116,216);
+            float w=Math.Clamp(g.MeasureString(text,font).Width+50,116,216);
             float x=PanelLeft(w,position);
-            if (face.UsageRows == 0) Panel(g,x,w,40,20);
-            float symbolX = face.UsageRows == 0 ? x+21 : Math.Max(x+18,x+w/2-g.MeasureString(text,font).Width/2-5);
-            Symbol(g,face.Pose,symbolX,20,col);
+            Panel(g,x,w,40,20);
+            Symbol(g,face.Pose,x+21,20,col);
             g.DrawString(text,font,Brushes.White,new PointF(x+w/2+11,19),Center);
             return;
         }
 
         // Each state has an icon, a full localized label and a right-aligned
         // quantity. Keep both columns stable as tasks start and finish.
-        if (face.UsageRows == 0) Panel(g,left,width,BadgeLayout.HeightFor(face.Rows),16);
+        const float width=196;
+        float left=PanelLeft(width,position);
+        Panel(g,left,width,BadgeLayout.HeightFor(face.Rows),16);
         using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
         using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
         float y=26;
@@ -110,51 +104,75 @@ internal static partial class PetSprites
         Row(Pose.Stopped,UiLanguage.Stopped,face.Interrupted);
     }
 
-    private static void DrawUsage(Graphics g, Face face, float left, float width)
+    // The interactive badge is independent of the head-up display. Paint this
+    // on the same click-through bitmap as the character, including previews.
+    private static void DrawUsage(Graphics g, BadgeLayout layout, Face face)
     {
+        if (layout.Meter.IsEmpty) return;
+        var state=g.Save();
+        Transform(g,layout.Meter.Location,layout.Character.Size);
         using var font=Label(16);
-        using var track=new SolidBrush(Color.FromArgb(74,78,104));
-        using var quiet=new SolidBrush(Color.FromArgb(210,219,241));
+        using var dark=new SolidBrush(Dark);
+        using var empty=new SolidBrush(Color.FromArgb(73,78,101));
+        using var heart=new SolidBrush(Color.FromArgb(255,107,123));
+        using var lost=new SolidBrush(Gold);
+        using var gloss=new SolidBrush(Color.FromArgb(85,255,255,255));
         using var near=new StringFormat(Center){Alignment=StringAlignment.Near};
         using var far=new StringFormat(Center){Alignment=StringAlignment.Far};
-        float y=BadgeLayout.HeightFor(face.Rows)+7;
-        float start=left+62, end=left+width-58;
-        void Reserve(QuotaWindow window)
+        using var metrics=StringFormat.GenericTypographic;
+        using var divider=new Pen(Dark,1.3f);
+        float y=0;
+        void Gauge(QuotaWindow window, decimal? decrease)
         {
-            start=Math.Max(start,left+12+g.MeasureString(UiLanguage.WindowLabel(window.Minutes),font).Width);
-            end=Math.Min(end,left+width-12-g.MeasureString(UiLanguage.Percent(window.Remaining),font).Width);
-        }
-        if (face.Allowance.Primary is { } primary) Reserve(primary);
-        if (face.Allowance.Secondary is { } secondary) Reserve(secondary);
-        void Gauge(QuotaWindow window)
-        {
+            g.FillRoundedRectangle(dark,new RectangleF(8,y,204,38),new SizeF(7,7));
+            // A small pixel heart, with a notch and a stepped point.
+            g.FillRectangle(heart,18,y+6,6,2);
+            g.FillRectangle(heart,26,y+6,6,2);
+            g.FillRectangle(heart,16,y+8,18,5);
+            for (int i=0;i<4;i++)
+                g.FillRectangle(heart,18+i*2,y+13+i*2,14-i*4,2);
+
             string period=UiLanguage.WindowLabel(window.Minutes);
-            string value=UiLanguage.Percent(window.Remaining);
-            g.DrawString(period,font,quiet,left+12,y,near);
-            g.DrawString(value,font,Brushes.White,left+width-12,y,far);
-            using var ink=new SolidBrush(window.Remaining <= 10 ? Color.FromArgb(255,140,140) :
-                window.Remaining <= 25 ? Gold : Mint);
-            float filled=(end-start)*(float)window.Remaining/100;
-            g.FillRectangle(track,start,y-4,end-start,9);
-            if (filled > 0) g.FillRectangle(ink,start,y-4,filled,9);
-            using var divider=new Pen(Dark,1.5f);
-            for (int i=1;i<5;i++)
+            string used=UiLanguage.Used(window);
+            string delta=decrease is > 0 ? UiLanguage.DropLabel(decrease.Value) : "";
+            float WidthOf(string label)=>g.MeasureString(label,font,PointF.Empty,metrics).Width;
+            float labelLeft=42+WidthOf(period);
+            float labelRight=201-WidthOf(delta);
+            // Prefer an abbreviated time unit to dropping the meaning of the percent.
+            if (delta!="" && WidthOf(used)+8>labelRight-labelLeft)
             {
-                float x=start+(end-start)*i/5;
-                g.DrawLine(divider,x,y-4,x,y+5);
+                period=UiLanguage.ShortWindow(window.Minutes);
+                labelLeft=42+WidthOf(period);
+                if (WidthOf(used)+8>labelRight-labelLeft) delta=""; // Full precision stays in the menu.
+            }
+            g.DrawString(period,font,Brushes.White,39,y+12,near);
+            if (delta=="") g.DrawString(used,font,Brushes.White,204,y+12,far);
+            else
+            {
+                g.DrawString(used,font,Brushes.White,(labelLeft+labelRight)/2,y+12,Center);
+                g.DrawString(delta,font,lost,204,y+12,far);
+            }
+
+            // The filled portion is remaining HP. The label is the amount used.
+            using var hp=new SolidBrush(window.Remaining <= 10 ? Color.FromArgb(255,101,114) :
+                window.Remaining <= 25 ? Gold : Color.FromArgb(70,225,148));
+            const float width=188;
+            float filled=width*(float)window.Remaining/100;
+            g.FillRectangle(empty,16,y+23,width,10);
+            if (filled>0)
+            {
+                g.FillRectangle(hp,16,y+23,filled,10);
+                g.FillRectangle(gloss,16,y+23,filled,2);
+            }
+            for (int i=1;i<10;i++)
+            {
+                float x=16+width*i/10;
+                g.DrawLine(divider,x,y+23,x,y+33);
             }
             y+=BadgeLayout.UsageHeight;
         }
-        if (face.Allowance.Primary is { } first) Gauge(first);
-        if (face.Allowance.Secondary is { } second) Gauge(second);
-        if (face.TaskTokens is long tokens)
-        {
-            string label=UiLanguage.Debit(tokens);
-            if (g.MeasureString(label,font).Width > width-16)
-                label="−"+tokens.ToString("0.##E+0",System.Globalization.CultureInfo.InvariantCulture)+
-                    UiLanguage.T(" 토큰"," tokens"," トークン");
-            using var ink=new SolidBrush(Gold);
-            g.DrawString(label,font,ink,left+width/2,y,Center);
-        }
+        if (face.Allowance.Primary is { } first) Gauge(first,face.Drop.Primary);
+        if (face.Allowance.Secondary is { } second) Gauge(second,face.Drop.Secondary);
+        g.Restore(state);
     }
 }

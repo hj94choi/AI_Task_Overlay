@@ -24,7 +24,7 @@ internal static class BadgePreview
 
     internal static void Save(string path)
     {
-        const int width=1440,height=848;
+        const int width=1440,height=958;
         using var page=PetSprites.Paint(width,height,g=>
         {
             using var background=new LinearGradientBrush(new Rectangle(0,0,width,height),
@@ -35,7 +35,7 @@ internal static class BadgePreview
             using var heading=new Font("Malgun Gothic",30,FontStyle.Bold,GraphicsUnit.Pixel);
             using var caption=new Font("Malgun Gothic",21,FontStyle.Bold,GraphicsUnit.Pixel);
             using var centered=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-            g.DrawString("AI Task Overlay   ·   상태 표시 위치",heading,dark,43,24);
+            g.DrawString("AI Task Overlay   ·   사용량 체력바",heading,dark,43,24);
             UiLanguage.Preview("ko",()=>
             {
                 void Example(int side,int x,int center,Face face,long time)
@@ -45,9 +45,9 @@ internal static class BadgePreview
                     g.DrawString(Overlay.BadgePositionName(side),caption,muted,new PointF(x,462),centered);
                 }
                 Example(1,250,279,Sample(1,0,0) with {Allowance=Week},160);
-                Example(3,600,276,Sample(0,1,0) with {Allowance=Week,TaskTokens=12345},340);
-                Example(0,840,262,Sample(0,1,0) with {Allowance=Both,TaskTokens=876},640);
-                Example(2,1190,279,Sample(4,0,2),430);
+                Example(3,600,276,Sample(0,1,0) with {Allowance=Week,Drop=new(2,null)},340);
+                Example(0,840,262,Sample(0,1,0) with {Allowance=Both,Drop=new(3,1)},640);
+                Example(2,1190,279,Sample(4,0,2) with {Allowance=new(new(10080,8,0),null)},430);
             });
             using var rule=new Pen(Color.FromArgb(201,213,228),1);
             g.DrawLine(rule,45,515,width-45,515);
@@ -59,10 +59,9 @@ internal static class BadgePreview
                     using var language=new Font(UiLanguage.T("Malgun Gothic","Segoe UI","Yu Gothic UI"),
                         23,FontStyle.Bold,GraphicsUnit.Pixel);
                     g.DrawString(UiLanguage.T("한국어","English","日本語"),language,dark,new PointF(x,567),centered);
-                    var face=Sample(12,102,3) with {Allowance=Both,TaskTokens=12345};
-                    var layout=BadgeLayout.Create(new Size(220,240),face,0);
-                    using var badge=PetSprites.RenderBadge(layout,face,1);
-                    g.DrawImageUnscaled(badge,x-layout.HandlePoint.X,711-layout.HandlePoint.Y);
+                    var face=Sample(0,1,0) with {Allowance=Week,Drop=new(2,null)};
+                    using var robot=PetSprites.RenderRobot(face,340,0);
+                    g.DrawImageUnscaled(robot,x-robot.Width/2,618);
                 });
             }
         });
@@ -98,14 +97,14 @@ internal static class BadgePreview
                     Inspect(size,Sample(0,8,0),side,2);
                     Inspect(size,Sample(1,0,0) with {Allowance=Week},side,1);
                     Inspect(size,Sample(0,1,0) with {TaskTokens=12345},side,2);
-                    Inspect(size,Sample(2,1,1) with {Allowance=Both,TaskTokens=12345},side,7);
+                    Inspect(size,Sample(2,1,1) with {Allowance=Both,TaskTokens=12345,Drop=new(3,1)},side,7);
                     Inspect(size,Sample(0,1,0) with {
                         Allowance=new(new(300,0,0),new(10080,100,0)),TaskTokens=long.MaxValue},side,2);
                 }
             });
         if(previous!=UiLanguage.Code)throw new InvalidDataException("Badge tests changed UI language");
         Console.WriteLine("PASS labeled status rows, four positions, three languages, screen edges and fixed type size");
-        Console.WriteLine("PASS allowance fill, empty and full gauges, localized token cost and compact badge bounds");
+        Console.WriteLine("PASS overhead HP meter placement, empty and full fill, percent labels and passive artwork");
     }
 
     private static int Inspect(Size size,Face face,int side,int expected)
@@ -118,9 +117,8 @@ internal static class BadgePreview
             3=>panel.Bottom<=art.Top,_=>panel.Top>=layout.BodyPoint(0,193).Y
         };
         var area=new Rectangle(-2000,0,2000,1600);
-        // At 224% the tallest above-character stack needs 979 px of headroom.
         // Exercise both clamped edges separately from the free anchor.
-        var center=new Point(-820,1020);
+        var center=new Point(-820,1100);
         var placed=layout.Place(area,center);
         if(!positioned || art.Size!=size || placed.X+art.Right!=center.X || placed.Y+art.Bottom!=center.Y ||
             !area.Contains(layout.Place(area,new Point(area.Right,area.Bottom))) ||
@@ -130,7 +128,9 @@ internal static class BadgePreview
         // Inspect the real rendered rows. A colored icon and a bare count without
         // the localized label must not pass the multi-status checks.
         using var badge=PetSprites.RenderBadge(layout,face,1);
-        int statusHeight=(int)Math.Round(BadgeLayout.HeightFor(face.Rows)*size.Height/240d);
+        int statusHeight=(int)Math.Round((face.Rows==1 ? 40 : face.Rows*36+16)*size.Height/240d);
+        if(panel.Height!=statusHeight || layout.Meter.IsEmpty!=(face.UsageRows==0))
+            throw new InvalidDataException("Usage must not resize the status panel or create an empty bar");
         if (face.UsageRows > 0) InspectUsage(badge,layout,face);
         int colors=0,firstHeight=0;
         for(int row=0;row<face.Rows;row++)
@@ -139,8 +139,6 @@ internal static class BadgePreview
             bool words=false,count=false;
             int start=panel.Y+statusHeight*row/face.Rows;
             int end=panel.Y+statusHeight*(row+1)/face.Rows;
-            // Exclude the bottom padding adjacent to the first usage label.
-            if (face.UsageRows>0 && row==face.Rows-1) end-=(int)Math.Ceiling(size.Height*5/240d);
             for(int y=start;y<end;y++)
             for(int x=panel.Left;x<panel.Right;x++)
             {
@@ -167,43 +165,44 @@ internal static class BadgePreview
         return firstHeight;
     }
 
-    // Sample the rendered badge independently of the gauge's drawing code.
     private static void InspectUsage(Bitmap badge, BadgeLayout layout, Face face)
     {
-        var panel=layout.Panel;
-        if (!new Rectangle(Point.Empty,badge.Size).Contains(panel))
-            throw new InvalidDataException("Usage footer outside canvas");
-        float scale=layout.Character.Height/240f;
-        float center=panel.Left+panel.Width*(layout.Position switch {1=>116,2=>104,_=>110})/220f;
-        int y=face.Rows==1 ? 47 : face.Rows*36+23;
-        foreach (var value in new[]{face.Allowance.Primary,face.Allowance.Secondary})
+        var art=layout.Character;
+        var meter=layout.Meter;
+        if (meter.X!=art.X || meter.Width!=art.Width || meter.Bottom>art.Top ||
+            meter.IntersectsWith(layout.Panel) || !new Rectangle(Point.Empty,layout.Canvas).Contains(meter))
+            throw new InvalidDataException("HP bar must sit directly above the character, clear of the status panel");
+        using var sprite=PetSprites.RenderSprite(layout,face,0,0,false);
+        int row=0;
+        foreach(var (window,drop) in new[]{(face.Allowance.Primary,face.Drop.Primary),
+                                          (face.Allowance.Secondary,face.Drop.Secondary)})
         {
-            if (value is not { } window) continue;
-            int filled=0,track=0;
-            for(int dx=-40;dx<44;dx++)
+            if (window is not { } w) continue;
+            Color Pixel(int x,int y) => sprite.GetPixel(meter.Left+x*art.Width/220,
+                meter.Top+(row*40+y)*art.Height/240);
+            int filled=0;
+            for(int x=18;x<202;x++)
             {
-                int x=(int)(center+dx*panel.Width/220f);
-                var p=badge.GetPixel(x,panel.Top+(int)(y*scale));
-                if(p.G>135 || p.R>160)filled++;
-                else if(p.B>80)track++;
+                var p=Pixel(x,28);
+                if (p.A<225) throw new InvalidDataException("HP track missing from sprite");
+                if (p.G>127 || p.R>153) filled++;
             }
-            if(filled+track<53 || Math.Abs(100.0*filled/(filled+track)-(double)window.Remaining)>9)
-                throw new InvalidDataException($"Usage fill {filled}/{track} for {window.Remaining}% at {scale}");
-            if (!HasInk(-94,-48) || !HasInk(42,94)) throw new InvalidDataException("Missing window or percent");
-            y+=22;
-        }
-        if(face.TaskTokens!=null && (!HasInk(-90,0) || !HasInk(0,90)))
-            throw new InvalidDataException("Missing token debit or unit");
-
-        bool HasInk(int left,int right)
-        {
-            for(int dy=-8;dy<=8;dy++)
-            for(int dx=left;dx<right;dx++)
+            // Allow for the dark separators, accounting for their coverage at each scale.
+            if (Math.Abs(filled/1.72-(double)w.Remaining)>10 ||
+                badge.GetPixel(meter.Left+meter.Width/2,meter.Top+meter.Height/2).A!=0)
+                throw new InvalidDataException($"Wrong HP fill or interactive meter: {filled} for {w.Remaining}% at {art.Size}");
+            bool heart=false, percent=false, change=false;
+            for(int y=4;y<21;y++)
+            for(int x=14;x<205;x++)
             {
-                var p=badge.GetPixel((int)(center+dx*panel.Width/220f),panel.Top+(int)((y+dy)*scale));
-                if(p.R>145 && p.G>136)return true;
+                var p=Pixel(x,y);
+                heart|=x<35 && p.R>190 && p.G<155;
+                percent|=x>80 && p.R>145 && p.G>145 && p.B>145;
+                change|=x>135 && p.R>160 && p.G>132 && p.B<150;
             }
-            return false;
+            if(!heart || !percent || change!=drop.HasValue)
+                throw new InvalidDataException($"Missing heart or incorrect percent label at {art.Size} {UiLanguage.Code}, {heart}/{percent}/{change}");
+            row++;
         }
     }
 }

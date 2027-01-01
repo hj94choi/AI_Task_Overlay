@@ -24,21 +24,41 @@ internal static class UiLanguage
         _ => minutes + T("분","m","分")
     };
 
-    internal static string Percent(decimal remaining) => remaining switch
+    internal static string ShortWindow(int minutes) => minutes switch
+    {
+        _ when minutes % 1440 == 0 => minutes / 1440 + "d",
+        _ when minutes % 60 == 0 => minutes / 60 + "h",
+        _ => minutes + "m"
+    };
+
+    internal static string Percent(decimal value) => value switch
     {
         > 0 and < 0.1m => "<0.1%",
         > 99.9m and < 100 => ">99.9%",
-        _ => remaining.ToString("0.#", CultureInfo.InvariantCulture) + "%"
+        _ => value.ToString("0.#", CultureInfo.InvariantCulture) + "%"
     };
+
+    internal static string Used(QuotaWindow window) =>
+        Percent(100-window.Remaining) + T(" 사용"," used"," 使用");
+
+    internal static string DropLabel(decimal points) =>
+        (points < 0.01m ? "<0.01" : "−" + points.ToString("0.##",CultureInfo.InvariantCulture)) + T("%p"," pp","pt");
 
     internal static string Debit(long tokens) =>
         "−" + tokens.ToString("N0", CultureInfo.InvariantCulture) + T(" 토큰", tokens == 1 ? " token" : " tokens", " トークン");
 
     internal static IEnumerable<string> UsageDetails(Face face)
     {
-        foreach (var window in new[] { face.Allowance.Primary, face.Allowance.Secondary })
+        foreach (var (window,delta) in new[] { (face.Allowance.Primary,face.Drop.Primary),
+                                              (face.Allowance.Secondary,face.Drop.Secondary) })
             if (window is { } w)
-                yield return $"Codex · {WindowLabel(w.Minutes)} " + T("잔여", "remaining", "残り") + " " + Percent(w.Remaining);
+            {
+                var period = $"Codex · {WindowLabel(w.Minutes)} ";
+                yield return period + Used(w) + " · " + T("잔여", "remaining", "残り") + " " + Percent(w.Remaining);
+                if (delta is > 0)
+                    yield return period + T("작업 중 잔여 한도 변동","Balance change during task","作業中の残量変化") +
+                        " " + DropLabel(delta.Value);
+            }
         if (face.TaskTokens is long tokens)
             yield return "Codex · " + T("최근 완료 작업", "Last completed task", "直近の完了タスク") + " " + Debit(tokens);
     }

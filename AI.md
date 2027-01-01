@@ -28,9 +28,11 @@ The Microsoft Store edition of Codex Desktop connects automatically. For the too
 
 ### Status and sounds
 
-**Codex Desktop usage.** The segmented bar shows the remaining allowance for each reported window. For example, `7d 72%` means 72% remains in the seven-day window. Right-click the panel for details. The bar disappears at reset or after an hour without a fresh sample. An empty bar means the reported allowance is exhausted.
+**Codex Desktop usage.** A health bar stays above the character on every side of the status panel. The fill shrinks as the reported allowance is consumed. For example, `7d 28% used` leaves 72% of the bar filled. Each reported window has its own bar. Clicks go through to the window underneath. The bar disappears at reset or after an hour without a fresh sample.
 
-After a task finishes, `−12,345 tokens` shows the difference in the root session's cumulative token count. This number includes the tokens recorded by Codex for that turn. It cannot predict the change in an account limit or the billed amount. Dismiss the alert to clear it. Missing baselines, counter resets, interruptions, simultaneous completions and mixed providers can suppress the number.
+When a task finishes, a decrease such as `−2 pp` means that the reported balance fell by two percentage points during the task. Other devices may share the allowance. The overlay does not estimate an individual task's share of an account limit from its token count. It omits the change when the balance stays the same, the window resets, local tasks overlap or the readings are incomplete.
+
+Right-click the **status panel** for the remaining allowance and the last completed task's recorded token count when available. Dismiss the alert to clear the change and token count. The bars remain.
 
 Both readings come from existing local events. The overlay makes no model request, sends no usage data and saves no usage history. Browser and other tool connections continue to report status only.
 

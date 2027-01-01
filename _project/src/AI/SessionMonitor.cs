@@ -9,7 +9,7 @@ namespace Codex_Buddy;
 
 // Running is a gauge. Completed and Interrupted are deltas, consumed exactly once.
 internal sealed record MonitorSnapshot(int Running, int Completed, int Interrupted, bool Available,
-    Allowance Allowance = default, long? TaskTokens = null)
+    Allowance Allowance = default, long? TaskTokens = null, UsageDrop Drop = default)
 {
     // --observe is a status diagnostic, not a usage export.
     public override string ToString() => $"MonitorSnapshot {{ Running = {Running}, Completed = {Completed}, Interrupted = {Interrupted}, Available = {Available} }}";
@@ -32,6 +32,9 @@ internal sealed class SessionMonitor : IDisposable
     private DateTime sampledAt;
     private Allowance allowance;
     private long? taskTokens;
+    private Tail? sampledRoot, measuring;
+    private DateTime measuringSince;
+    private UsageDrop taskDrop;
 
     private sealed class Tail
     {
@@ -175,13 +178,18 @@ internal sealed class SessionMonitor : IDisposable
                 int running = tails.Values.Count(t => t.Turn != null && t.LastActivity >= cutoff);
                 var live = available && sampledAt >= cutoff
                     ? allowance.Live(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : default;
+                if (!available) measuring = sampledRoot = null;
                 if (!stopped && (last == null || last.Running != running || last.Available != available ||
                                  live != last.Allowance || completed > 0 || interrupted > 0))
                 {
+                    bool single = completed == 1 && interrupted == 0;
                     last = new MonitorSnapshot(running, completed, interrupted, available, live,
-                        completed == 1 && interrupted == 0 ? taskTokens : null);
+                        single ? taskTokens : null, single && running == 0
+                            ? new UsageDrop(live.Primary.HasValue ? taskDrop.Primary : null,
+                                            live.Secondary.HasValue ? taskDrop.Secondary : null) : default);
                     completed = interrupted = 0;
                     taskTokens = null;
+                    taskDrop = default;
                     Changed?.Invoke(last);
                 }
                 lock (gate)
@@ -386,14 +394,19 @@ internal sealed class SessionMonitor : IDisposable
             if (line.Length >= prefix.Length || timestamp == default || timestamp > DateTime.UtcNow)
             {
                 tail.Usage.Invalidate();
+                if (sampledRoot == tail) sampledRoot = null;
                 return true;
             }
             var sample = tail.Usage.Read(line, !seed && tail.Turn != null);
+            if (measuring != tail || timestamp < measuringSince || timestamp < sampledAt) measuring = null;
             if (sample.HasValue && timestamp >= sampledAt)
             {
                 sampledAt = timestamp;
                 allowance = sample.Value;
+                sampledRoot = tail;
+                taskDrop = default;
             }
+            else if (sampledRoot == tail) sampledRoot = null;
             return true;
         }
         if (seed)
@@ -406,24 +419,43 @@ internal sealed class SessionMonitor : IDisposable
         {
             if (tail.Turn != null && tail.Turn == turn) return true;
             if (tail.Turn != null) tail.Usage.Invalidate();
+            // Quota is shared. Never borrow another chat's baseline or attribute a
+            // change across concurrent root turns. Consume the baseline only once.
+            bool eligible = sampledRoot == tail && !string.IsNullOrEmpty(turn) &&
+                timestamp >= started && timestamp <= DateTime.UtcNow && timestamp >= sampledAt &&
+                timestamp - sampledAt <= SilenceLimit &&
+                !tails.Values.Any(t => t.Turn != null && t.LastActivity >= timestamp - SilenceLimit);
+            measuring = eligible ? tail : null;
+            measuringSince = timestamp;
+            sampledRoot = null;
+            taskDrop = default;
             tail.Turn = turn ?? "";
-            tail.Usage.Begin();
+            tail.Usage.Begin(eligible ? allowance : default);
         }
         else if (tail.Turn != null && (turn == null || tail.Turn == "" || turn == tail.Turn) &&
                  type is "task_complete" or "turn_complete" or "turn_aborted" or "turn_failed" or
                          "task_failed" or "turn_cancelled" or "error")
         {
+            bool matched = turn == tail.Turn;
             tail.Turn = null;
-            var tokens = tail.Usage.Finish();
+            var tokens = tail.Usage.Finish(out var drop);
             if (timestamp >= started)
             {
                 if (!failed && type is "task_complete" or "turn_complete")
                 {
                     completed++;
                     taskTokens = tokens;
+                    if (matched && measuring == tail && sampledRoot == tail &&
+                        timestamp >= sampledAt && timestamp <= DateTime.UtcNow && timestamp - sampledAt <= SilenceLimit)
+                        taskDrop = drop;
                 }
-                else interrupted++;
+                else
+                {
+                    sampledRoot = null;
+                    interrupted++;
+                }
             }
+            if (measuring == tail) measuring = null;
         }
         return true;
     }

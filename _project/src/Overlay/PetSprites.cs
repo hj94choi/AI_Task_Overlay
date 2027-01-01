@@ -244,9 +244,10 @@ internal static partial class PetSprites
     });
 
     public static Bitmap RenderSprite(Size size,Face face,int row,int col,bool completed) =>
-        RenderSprite(BadgeLayout.Create(size,Face.Idle,0),face,row,col,completed);
+        RenderSprite(BadgeLayout.Create(size,face,0),face,row,col,completed);
     public static Bitmap RenderSprite(BadgeLayout layout,Face face,int row,int col,bool completed) =>
         Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
+            DrawUsage(g,layout,face);
             Transform(g,layout.Character.Location,layout.Character.Size);
             DrawSprite(g,face,row,col,completed);
         });
@@ -293,6 +294,7 @@ internal static partial class PetSprites
         using var robot=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length);
         var layout=BadgeLayout.Create(new Size(Width,Height),face,position);
         return Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
+            DrawUsage(g,layout,face);
             Transform(g,layout.Character.Location,layout.Character.Size);
             DrawSprite(g,face,f.row,f.col,face.Completed>0,robot);
             g.ResetTransform();

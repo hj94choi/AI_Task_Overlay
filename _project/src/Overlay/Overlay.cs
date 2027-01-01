@@ -288,7 +288,7 @@ internal sealed class Overlay : Form
     {
         displayedLanguage=UiLanguage.Code;
         Face next=sources.Describe(status.Display);
-        if(restart && next != (Current with { Allowance=next.Allowance, TaskTokens=next.TaskTokens }))
+        if(restart && next != (Current with { Allowance=next.Allowance, TaskTokens=next.TaskTokens, Drop=next.Drop }))
             animation.Restart();
         Current=next;
         Text=PetSprites.Name+" · AI Task Overlay · "+Current.Text;

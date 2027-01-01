@@ -115,7 +115,9 @@ internal static class MonitorTests
     private static void CheckUsage()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        string Count(long total, long last, bool expired = false, bool nested = false, bool invalid = false)
+        string Count(long total, long last, bool expired = false, bool nested = false, bool invalid = false,
+                     decimal primary = 23.5m, decimal secondary = 38, int minutes = 300, int resetShift = 0,
+                     string? turn = null, DateTime? at = null)
         {
             var usage = new
             {
@@ -125,12 +127,13 @@ internal static class MonitorTests
                 rate_limits = new
                 {
                     limit_id = "codex",
-                    primary = new { used_percent = invalid ? 101 : 23.5m, window_minutes = 300, resets_at = now + (expired ? -60 : 3600) },
-                    secondary = new { used_percent = invalid ? -1 : 38, window_minutes = 10080, resets_at = now + (expired ? -60 : 86400) }
+                    primary = new { used_percent = invalid ? 101 : primary, window_minutes = minutes, resets_at = now + (expired ? -60 : 3600 + resetShift) },
+                    secondary = new { used_percent = invalid ? -1 : secondary, window_minutes = 10080, resets_at = now + (expired ? -60 : 86400) }
                 }
             };
             object payload = nested ? new { type = "item_completed", item = usage } : usage;
-            return JsonSerializer.Serialize(new { timestamp = DateTime.UtcNow, type = "event_msg", payload }) + "\n";
+            if (turn != null) payload = new { usage.type, turn_id = turn, usage.info, usage.rate_limits };
+            return JsonSerializer.Serialize(new { timestamp = at ?? DateTime.UtcNow, type = "event_msg", payload }) + "\n";
         }
 
         var folder = Directory.CreateTempSubdirectory("Buddy_Usage_");
@@ -153,10 +156,12 @@ internal static class MonitorTests
             using var events = new BlockingCollection<MonitorSnapshot>();
             using var monitor = new SessionMonitor(folder.FullName);
             monitor.Changed += events.Add;
-            MonitorSnapshot Expect(string check, int running, int completed = 0, int stopped = 0, long? tokens = null)
+            MonitorSnapshot Expect(string check, int running, int completed = 0, int stopped = 0, long? tokens = null,
+                                   UsageDrop drop = default)
             {
                 if (!events.TryTake(out var sample, 6000) || !sample.Available || sample.Running != running ||
-                    sample.Completed != completed || sample.Interrupted != stopped || sample.TaskTokens != tokens)
+                    sample.Completed != completed || sample.Interrupted != stopped || sample.TaskTokens != tokens ||
+                    sample.Drop != drop)
                     throw new InvalidOperationException($"Usage {check}: unexpected snapshot {sample}");
                 return sample;
             }
@@ -178,18 +183,23 @@ internal static class MonitorTests
             File.AppendAllText(root, refresh + Event("task_complete", "first"));
             Expect("duplicate counter", 0, completed: 1, tokens: 160);
 
+            string start = Event("task_started", "measured") + Count(170, 10, primary: 24);
+            string final = Count(180, 10, primary: 25, secondary: 38.5m);
+            File.AppendAllText(root, start + final + final + Event("task_complete", "measured"));
+            Expect("same-window percentage points once", 0, completed: 1, tokens: 20, drop: new(1.5m, 0.5m));
             File.AppendAllText(root, Event("task_started", "next"));
             Expect("no replay", 1);
             File.AppendAllText(other, Event("task_started", "unknown") + Count(850, 25));
             Expect("parallel chat", 2);
             File.AppendAllText(other, Event("task_complete", "unknown"));
             Expect("missing baseline", 1, completed: 1);
-            File.AppendAllText(root, Count(240, 80) + Count(260, 20) + Event("task_complete", "next"));
-            Expect("per-chat difference", 0, completed: 1, tokens: 100);
+            File.AppendAllText(root, Count(240, 60, primary: 26, secondary: 39) +
+                Count(260, 20, primary: 27, secondary: 40) + Event("task_complete", "next"));
+            Expect("overlap hides shared drop but retains per-chat tokens", 0, completed: 1, tokens: 80);
 
             File.AppendAllText(root, Event("task_started", "cancel"));
             Expect("cancel start", 1);
-            File.AppendAllText(root, Count(280, 20) + Event("turn_aborted", "cancel"));
+            File.AppendAllText(root, Count(280, 20, primary: 28, secondary: 41) + Event("turn_aborted", "cancel"));
             Expect("aborted", 0, stopped: 1);
             File.AppendAllText(root, Event("task_started", "reset"));
             Expect("reset start", 1);
@@ -210,7 +220,29 @@ internal static class MonitorTests
             File.AppendAllText(root, Event("task_started","recover") + Count(95,15,expired:true) +
                 Event("task_complete","recover"));
             Expect("new known baseline",0,completed:1,tokens:15);
-            Console.WriteLine("PASS local Codex quota, per-session token differences, duplicate and rollback protection");
+            File.AppendAllText(root, Count(95,15));
+            Expect("fresh quota", 0);
+            void Complete(string name, Func<string> readings, long? tokens, UsageDrop drop = default)
+            {
+                File.AppendAllText(root, Event("task_started", name) + readings() + Event("task_complete", name));
+                Expect(name, 0, completed: 1, tokens: tokens, drop: drop);
+            }
+            Complete("unchanged", () => Count(100, 5), 5);
+            Complete("new reset", () => Count(105, 5, primary: 26, secondary: 39, resetShift: 120), 5, new(null, 1));
+            Complete("duration changed", () => Count(110, 5, primary: 27, secondary: 39, minutes: 60, resetShift: 120), 5);
+            Complete("temporary rollback", () => Count(112, 2, primary: 25, secondary: 39, minutes: 60, resetShift: 120) +
+                Count(115, 3, primary: 30, secondary: 40, minutes: 60, resetShift: 120), 5, new(null, 1));
+            Complete("counter rollback", () => Count(1, 1, primary: 31, secondary: 41, minutes: 60, resetShift: 120), null);
+            Complete("missing sample", () => "", null);
+            Complete("no carry across gap", () => Count(10, 9, primary: 32, secondary: 42, minutes: 60, resetShift: 120), null);
+            File.AppendAllText(other, Count(900, 50, primary: 33, secondary: 43));
+            Expect("different root", 0);
+            Complete("cannot borrow another baseline", () => Count(20, 10, primary: 34, secondary: 44), 10);
+            Complete("delayed quota", () => Count(30, 10, primary: 35, secondary: 45, at: DateTime.UtcNow.AddHours(-2)), 10);
+            File.AppendAllText(root, Count(30, 10, primary: 35, secondary: 45));
+            Expect("recover fresh quota", 0);
+            Complete("other turn", () => Count(40, 10, primary: 36, secondary: 46, turn: "unrelated"), null);
+            Console.WriteLine("PASS local Codex quota, same-window percentage changes, token deltas and ambiguity guards");
         }
         finally { folder.Delete(recursive: true); }
     }
