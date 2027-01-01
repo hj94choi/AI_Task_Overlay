@@ -44,7 +44,7 @@ function run(){
 }
 
 test('extension and popup use the independent product name',()=>{
-  assert.equal(manifest.version,'0.13.0');
+  assert.equal(manifest.version,'0.13.1');
   assert.equal(manifest.name,'AI Task Overlay');
   assert.equal(manifest.action.default_title,manifest.name);
   assert.match(html,/<title>AI Task Overlay<\/title>/);

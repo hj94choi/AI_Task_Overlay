@@ -2,7 +2,7 @@
 
 ## 한국어
 
-[Windows x64 다운로드 · v0.13.0](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.0/AI_Task_Overlay-v0.13.0-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.0/AI_Task_Overlay-v0.13.0-windows-x64.zip.sha256) · [릴리스 노트](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.0) · [AI 연결](AI.ko.md#한국어) · [브라우저 연결](WEB.ko.md#한국어) · [English](../README.md) · [日本語](README.ja.md)
+[Windows x64 다운로드 · v0.13.1](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.1/AI_Task_Overlay-v0.13.1-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.13.1/AI_Task_Overlay-v0.13.1-windows-x64.zip.sha256) · [릴리스 노트](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.13.1) · [AI 연결](AI.ko.md#한국어) · [브라우저 연결](WEB.ko.md#한국어) · [English](../README.md) · [日本語](README.ja.md)
 
 다른 앱에서 일하는 동안 Windows 바탕 화면의 캐릭터가 AI 작업 상태를 알려 줍니다.
 
@@ -16,7 +16,7 @@
 2. 웹 채팅도 감지하려면 **웹 브라우저 연동 (Chrome · Edge 확장 프로그램)**을 선택합니다. 설치가 끝나면 [브라우저에서 확장을 직접 불러오세요](WEB.ko.md#한국어). 선택하지 않으면 기존 웹 설정은 그대로 유지됩니다.
 3. 상태 표시를 드래그해 캐릭터를 옮기고 우클릭해 설정을 엽니다. 캐릭터 그림을 클릭하면 뒤에 있는 앱이 입력을 받습니다.
 
-AI Task Overlay 0.12.0 또는 Task Pori 0.11.0을 사용 중이라면 먼저 [업데이트 절차](#업데이트하거나-제거하기)를 확인하세요. 기존 설치본과 파일이 다르면 덮어쓰지 않습니다.
+AI Task Overlay 0.13.0, 0.12.0 또는 Task Pori 0.11.0을 사용 중이라면 먼저 [업데이트 절차](#업데이트하거나-제거하기)를 확인하세요. 기존 설치본과 파일이 다르면 덮어쓰지 않습니다.
 
 Windows x64용 ZIP에는 .NET 런타임이 포함됩니다. 설치 프로그램은 현재 사용자에게만 앱을 설치하고 시작프로그램 폴더에 도우미 바로 가기를 만듭니다. 개인 설정 파일에는 원본 이미지와 소리가 들어가므로 공개하지 마세요.
 
@@ -73,11 +73,11 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 
 **캐릭터를 기준으로 한 상태 표시 방향**은 함께 옮깁니다. **모니터에서 캐릭터가 놓인 좌표**는 각 PC에 따로 저장합니다. 불러올 때 받는 PC의 캐릭터 오른쪽 아래 기준점을 유지하고, 화면을 벗어나는 경우에만 작업 영역 안으로 조정합니다.
 
-| 내보낸 앱 버전 | 파일 형식 | 0.13.0에서 불러오는 설정 |
+| 내보낸 앱 버전 | 파일 형식 | 0.13.1에서 불러오는 설정 |
 | --- | --- | --- |
 | 0.4.0 | V1 | 캐릭터, 작업 시작·완료·중단별 음원과 음량 |
 | 0.5.0~0.7.0 | V2 | V1 항목과 캐릭터 크기, 항상 위에 표시, 동작 줄이기, Codex 작업 알림 소리 켜기·끄기 |
-| 0.8.0~0.13.0 | V3 | V2 항목과 상태 표시 방향 |
+| 0.8.0~0.13.1 | V3 | V2 항목과 상태 표시 방향 |
 
 이전 파일에 없는 설정은 현재 PC의 값을 유지합니다. 불러오기를 취소하거나 손상된 파일을 선택해도 기존 설정은 유지됩니다. Codex의 배너와 알림음 종류는 해당 PC의 선택을 따릅니다. Codex가 없는 PC에는 Codex 설정 폴더를 만들지 않습니다. 이후 Codex를 설치하면 해당 PC의 Codex 설정이 우선합니다.
 
@@ -134,7 +134,7 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 
 1. 개인 설정을 내보내고 진행 중인 응답이 끝나면 초안을 저장합니다. 이전 버전에서 별도로 연 브라우저 창은 모두 닫으세요. 앱을 완전히 제거할 때는 **AI 연결**에서 직접 연결한 도구를 해제하고 [브라우저 연결도 해제](WEB.ko.md#간편-연동과-해제)하세요. Codex 알림 소리도 원하는 설정으로 돌려놓으세요.
 2. 캐릭터 메뉴에서 **종료**를 누르고 설치 폴더 `%LOCALAPPDATA%\Programs\Codex_Buddy`에서 PowerShell로 `.\Codex_Buddy_Link.exe --stop`을 실행합니다. Windows 실행 창에서 `shell:startup`을 열고 `Codex_Buddy_Link.lnk`만 삭제합니다. 설치 폴더에서 `Codex_Buddy.exe`와 `Codex_Buddy_Link.exe`를 지우고 폴더가 비면 제거합니다.
-3. 업데이트할 때는 개인 설정 폴더 `%LOCALAPPDATA%\Codex_Buddy`를 남겨 두고 새 버전을 설치합니다. 기존 확장을 계속 쓰려면 웹 브라우저 연동을 선택하고 [확장 업데이트 절차](WEB.ko.md#업데이트와-연결-확인)에 따라 0.13.0을 다시 로드하세요.
+3. 업데이트할 때는 개인 설정 폴더 `%LOCALAPPDATA%\Codex_Buddy`를 남겨 두고 새 버전을 설치합니다. 기존 확장을 계속 쓰려면 웹 브라우저 연동을 선택하고 [확장 업데이트 절차](WEB.ko.md#업데이트와-연결-확인)에 따라 0.13.1을 다시 로드하세요.
 
 ### 빌드와 검사
 

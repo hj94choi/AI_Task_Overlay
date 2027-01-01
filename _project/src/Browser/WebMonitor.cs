@@ -38,7 +38,7 @@ internal sealed class WebMonitor(Func<AiSignal,bool> send) : IDisposable
     private static readonly Condition Document=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document);
     private static readonly string[] StopNames={
         "Stop generating","Stop generation","Stop streaming","Stop response","Stop responding",
-        "Stop generating response","Stop generating answer","생성 중지","생성 중단","응답 중지","응답 중단",
+        "Stop generating response","Stop generating answer","생성 중지","생성 중단","생성 중단하기","응답 중지","응답 중단",
         "응답 생성 중지","응답 생성 중단","스트리밍 중지","대답 중지","답변 중지","답변 생성 중지","답변 생성 중단",
         "生成を停止","生成を中止","応答を停止","応答を中止","回答を停止","回答を中止","回答の生成を停止","応答の生成を停止","ストリーミングを停止"
     };
@@ -320,6 +320,8 @@ internal sealed class WebMonitor(Func<AiSignal,bool> send) : IDisposable
     {
         static void Check(bool ok,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
         {if(!ok)throw new InvalidDataException($"Web monitor test failed at line {line}");}
+        Check(StopNames.Contains("생성 중단하기") && !StopNames.Contains("중단하기") &&
+            !StopNames.Contains("음성 입력 중단하기"));
         foreach(var other in new[]{"http://chatgpt.com","https://claude.ai.example/","https://claude.ai@other.com/",
             "https://other.com/?chatgpt.com","https://gemini.google.com:8080","file:///example.html","about:blank"})
             Check(Provider(other)==null);

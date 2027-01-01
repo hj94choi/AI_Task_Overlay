@@ -146,6 +146,20 @@ test('ignored controls, origins, frames, duplicate injection and prerendering', 
   assert.deepEqual(q.sent(), [['start']]);
 });
 
+test('Korean ChatGPT stop control survives a tab switch without matching unrelated actions', () => {
+  const label = '생성 중단하기';
+  for (const attrs of [{}, {'data-testid':'stop-button'}]) {
+    const p = page(chat, [button('메시지 보내기'), button('녹음 중단하기'),
+      button('음성 생성 중단하기'), button(label, el('article'))]);
+    assert.deepEqual(p.sent(), []);
+    p.replace(el('button', {...attrs, 'aria-label':label})); p.tick(200);
+    p.document.hidden = true; p.document.emit('visibilitychange'); p.tick(1500);
+    assert.deepEqual(p.sent(), [['start']]);
+    p.replace(button('메시지 보내기')); p.tick(1100);
+    assert.deepEqual(p.sent(), [['start','done']]);
+  }
+});
+
 test('dynamic visibility, overlapping controls and brief gaps share one port in a background tab', () => {
   const stop = button('Stop response'), other = button('응답 중지');
   stop.visible = false; other.rendered = false;
