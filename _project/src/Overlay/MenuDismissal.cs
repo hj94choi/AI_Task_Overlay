@@ -10,6 +10,35 @@ namespace Codex_Buddy;
 // receiving the click, failed foreground activation, and nested drop-downs.
 internal sealed class MenuDismissal : IDisposable
 {
+    // The framework draws a separate selection outline on nested menus.
+    // Keep native sizing, keyboard navigation, check marks and high contrast.
+    private sealed class MenuFill : ToolStripProfessionalRenderer
+    {
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if(SystemInformation.HighContrast || !e.Item.Enabled || !(e.Item.Selected || e.Item.Pressed))
+            {
+                base.OnRenderMenuItemBackground(e);
+                return;
+            }
+            using var brush=new SolidBrush(e.Item.Pressed?PanelPalette.Light.Pressed:PanelPalette.Light.Hover);
+            e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            if(!SystemInformation.HighContrast && e.Item.Enabled && (e.Item.Selected || e.Item.Pressed))
+                e.TextColor=PanelPalette.Light.Ink;
+            base.OnRenderItemText(e);
+        }
+    }
+    internal static void Style(ToolStrip strip)
+    {
+        if(strip.Renderer is not MenuFill)strip.Renderer=new MenuFill();
+        foreach(ToolStripItem item in strip.Items)
+            if(item is ToolStripDropDownItem {HasDropDownItems:true} parent)
+                Style(parent.DropDown);
+    }
+
     private readonly ContextMenuStrip menu;
     private readonly Timer poll = new() { Interval=16 };
     private readonly bool testing;

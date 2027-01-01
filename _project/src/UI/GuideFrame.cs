@@ -105,6 +105,15 @@ internal abstract partial class GuideFrame : Form
     }
     protected void StyleButton(Button button,bool primary)=>((PanelAction)button).Apply(Colors,primary,fonts);
 
+    protected void DescribeValue(Control control,string value)
+    {
+        if(string.IsNullOrWhiteSpace(value))return;
+        control.AccessibleDescription=value;
+        void RefreshTip()=>tips.SetToolTip(control,control.Enabled?value:string.Empty);
+        control.EnabledChanged+=(_,_)=>RefreshTip();
+        RefreshTip();
+    }
+
     protected Button ActionButton(Func<string> text,int x,int y,int width,Action action,bool primary=false)
     {
         var button=new PanelAction {Text=text(),Bounds=new Rectangle(x,y,width,30)};

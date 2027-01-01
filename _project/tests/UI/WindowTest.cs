@@ -114,7 +114,9 @@ internal static class WindowTest
             var bounds=overlay.Bounds;
             string language=Path.Combine(temp.FullName,"language.txt");
             string initial=File.ReadAllText(prefs);
-            ToolStripMenuItem Language(string name)=>Choice("언어 / Language / 言語").DropDownItems
+            ToolStripMenuItem Language(string name)=>Choice(UiLanguage.Code switch {
+                "ko"=>"언어", "ja"=>"言語", _=>"Language"
+            }).DropDownItems
                 .OfType<ToolStripMenuItem>().Single(item=>item.Text==name);
             async Task Switch(string name)
             {
@@ -182,6 +184,22 @@ internal static class WindowTest
             Check(popup.Visible,"badge opens live menu");
             var sizes=popup.Strip.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="캐릭터 크기");
             sizes.ShowDropDown();
+            if(!SystemInformation.HighContrast)
+            {
+                void CheckFill(ToolStrip strip,ToolStripItem item)
+                {
+                    item.Select();
+                    using var sample=new Bitmap(item.Width,item.Height);
+                    using var g=Graphics.FromImage(sample);
+                    strip.Renderer.DrawMenuItemBackground(new ToolStripItemRenderEventArgs(g,item));
+                    int expected=item.Pressed?0xdadae0:0xe6e6e8;
+                    bool Filled(int x,int y)=>(sample.GetPixel(x,y).ToArgb()&0xffffff)==expected;
+                    Check(Filled(0,0) && Filled(item.Width/2,item.Height/2)
+                        && Filled(item.Width-1,item.Height-1),"menu selection uses a uniform fill");
+                }
+                CheckFill(popup.Strip,sizes);
+                CheckFill(sizes.DropDown,sizes.DropDownItems[0]);
+            }
             var nested=sizes.DropDown.Bounds;
             popup.CheckInput(new Point(nested.Left+6,nested.Top+8),true,false,false);
             Check(popup.Visible && sizes.DropDown.Visible,"submenu stays open for inside click");

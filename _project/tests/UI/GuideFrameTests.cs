@@ -129,6 +129,26 @@ internal abstract partial class GuideFrame
         Require(Bounds==RectangleToScreen(ClientRectangle),"unexpected native frame");
         int buttons=this is BrowserGuide?6:4;
         Require(content.Controls.OfType<Button>().Count()==buttons && content.Top>=0 && viewport.Top==Px(41),"body layout");
+        if(this is BrowserGuide)
+        {
+            string folder=Path.Combine("Fixture & 한글",new string('x',120),"Browser","Extension");
+            var actions=content.Controls.OfType<Button>().ToArray();
+            for(int i=0;i<actions.Length;i++)
+            {
+                var button=actions[i];
+                if(i is <2 or >4)
+                {
+                    Require(string.IsNullOrEmpty(tips.GetToolTip(button)),"unexpected folder tooltip");
+                    continue;
+                }
+                Require(tips.GetToolTip(button)==folder && button.AccessibleDescription==folder,
+                    code+" extension folder tooltip");
+                button.Enabled=false;
+                Require(string.IsNullOrEmpty(tips.GetToolTip(button)),"disabled folder action");
+                button.Enabled=true;
+                Require(tips.GetToolTip(button)==folder,"restored folder action");
+            }
+        }
         var expected=code switch {
             "ko"=>new[]{"최소화","최대화","이전 크기로 복원","닫기"},
             "ja"=>new[]{"最小化","最大化","元のサイズに戻す","閉じる"},

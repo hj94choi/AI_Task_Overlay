@@ -15,6 +15,12 @@
 !/Browser/status.html
 !/Browser/status.css
 !/README.md
+!/README.ko.md
+!/README.ja.md
+!/AI.ko.md
+!/AI.ja.md
+!/WEB.ko.md
+!/WEB.ja.md
 !/RELEASE.md
 !/SECURITY.md
 # Surface stray root files so the layout checks can report them.

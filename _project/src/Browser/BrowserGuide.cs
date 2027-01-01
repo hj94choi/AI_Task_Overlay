@@ -127,11 +127,14 @@ internal sealed class BrowserGuide : GuideFrame
         Line(()=>T("끌어 놓기가 안 되면 경로를 복사하고 ‘압축해제된 확장 프로그램 로드’에서 붙여 넣으세요.",
             "If dragging is unavailable, copy the path, choose Load unpacked and paste it in the folder picker.",
             "ドラッグできない場合はパスをコピーし、「パッケージ化されていない拡張機能を読み込む」で貼り付けます。"),226,50);
-        ActionButton(()=>T("경로 복사","Copy path","パスをコピー"),22,284,196,()=>GiveFolder(true));
-        ActionButton(()=>T("폴더 열기","Open folder","フォルダーを開く"),226,284,196,()=>{
+        var copy=ActionButton(()=>T("경로 복사","Copy path","パスをコピー"),22,284,196,()=>GiveFolder(true));
+        var open=ActionButton(()=>T("폴더 열기","Open folder","フォルダーを開く"),226,284,196,()=>{
             try {CheckFiles();Process.Start(new ProcessStartInfo(BrowserLink.ExtensionFolder){UseShellExecute=true});}
             catch(Exception e){MessageBox.Show(this,e.Message,Title);}
         });
+        // A guide preview must never expose the current user's application data path.
+        string folder=test?Path.Combine("Fixture & 한글",new string('x',120),"Browser","Extension"):BrowserLink.ExtensionFolder;
+        foreach(var button in new[]{drag,copy,open})DescribeValue(button,folder);
         Line(()=>T("이미 설치했다면 확장 프로그램에서 ‘다시 확인’을 누르세요.",
             "Already installed? Open the extension and click Check again.",
             "インストール済みの場合は、拡張機能で「再確認」を押してください。"),322,42);
