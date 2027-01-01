@@ -20,7 +20,7 @@ internal sealed partial class AiController
             window.Show();
             Application.DoEvents();
             var trace=window.MeasureAppearance(value=>dark=value,()=>dark);
-            var menus=window.MeasureBrowsers();
+            var menus=window.MeasureSelectors();
             return (menus,trace);
         }
         finally {folder.Delete(true);}
@@ -63,26 +63,27 @@ internal sealed partial class AiController
             pick.DroppedDown=true;
             Expect(pick.DroppedDown,"browser list opens");
             pick.DroppedDown=false;
-            var radio=window.theme.OptionAt(1);
-            radio.Select();
-            SendSpaceForTest(radio);
+            var selector=window.theme.Choice;
+            selector.Select();
+            SendMessageW(selector.Handle,0x100,(int)Keys.Down,1);
+            SendMessageW(selector.Handle,0x101,(int)Keys.Down,unchecked((int)0xc0000001));
             Expect(window.theme.Selected==1 && window.BackColor==PanelPalette.Dark.Window,"keyboard theme selection");
-            window.theme.OptionAt(0).PerformClick();
+            window.theme.Choice.SelectedIndex=0;
             var modes=new[]{"system","dark","white"};
             foreach(int lang in new[]{1,2,0})
             {
-                window.language.OptionAt(lang).PerformClick();
+                window.language.Choice.SelectedIndex=lang;
                 string name=new[]{"AI 컨트롤러","AI controller","AI コントローラー"}[lang];
                 string open=new[]{"로그인 / 열기","Sign in / Open","ログイン / 開く"}[lang];
                 string label=new[]{"시스템","System","システム"}[lang];
                 string guideName=new[]{"확장 프로그램 설치","Set up extension","拡張機能を設定"}[lang];
                 foreach(int mode in new[]{1,2,0})
                 {
-                    window.theme.OptionAt(mode).PerformClick();
+                    window.theme.Choice.SelectedIndex=mode;
                     Expect(window.Handle==handle && window.Bounds==bounds && window.Text.EndsWith(name) &&
-                        window.actions[AiSite.Claude].Text==open && window.theme.OptionAt(0).Text==label &&
+                        window.actions[AiSite.Claude].Text==open && window.theme.Choice.Items[0]?.ToString()==label &&
                         window.language.Selected==lang && window.theme.Selected==mode &&
-                        window.language.OptionAt(lang).CanSelect && window.theme.OptionAt(mode).CanSelect &&
+                        window.language.Choice.CanSelect && window.theme.Choice.CanSelect &&
                         File.ReadAllText(languageFile)==Languages[lang] && File.ReadAllText(themeFile)==modes[mode],
                         $"live selection {name} {modes[mode]}");
                     foreach(bool system in new[]{true,false})
@@ -107,9 +108,9 @@ internal sealed partial class AiController
                 }
             }
             using(var locked=File.Open(themeFile,FileMode.Open,FileAccess.Read,FileShare.Read))
-                window.theme.OptionAt(1).PerformClick();
+                window.theme.Choice.SelectedIndex=1;
             using(var locked=File.Open(languageFile,FileMode.Open,FileAccess.Read,FileShare.Read))
-                window.language.OptionAt(1).PerformClick();
+                window.language.Choice.SelectedIndex=1;
             Expect(window.theme.Selected==0 && window.language.Selected==0 && UiLanguage.Code=="ko" &&
                 File.ReadAllText(themeFile)=="system" && File.ReadAllText(languageFile)=="ko" &&
                 window.status.ForeColor==window.Colors.Error,"failed writes restore both choices");

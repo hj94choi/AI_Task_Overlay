@@ -107,14 +107,17 @@ internal abstract partial class GuideFrame
         if(!controller)return;
         var fields=content.Controls.OfType<BrowserChoice>().ToArray();
         var rows=content.Controls.OfType<PreferenceRow>().ToArray();
-        Check(fields.Length==3 && rows.Length==2,$"expected 3 browser selectors and 2 option rows, found {fields.Length}, {rows.Length}");
+        Check(fields.Length==3 && rows.Length==2,$"expected 3 browser and 2 preference selectors, found {fields.Length}, {rows.Length}");
         foreach(var field in fields)Inspect(field);
         foreach(var row in rows)
         {
-            var options=row.Controls.OfType<RadioButton>().ToArray();
-            Check(options.Length==3 && options.Count(o=>o.Checked)==1 &&
-                row.Height==Px(30)+(row.Width<Px(344)?Px(26):0),$"{row.AccessibleName}: option row {row.Bounds}");
-            foreach(var option in options)Inspect(option);
+            var field=row.Choice;
+            var label=row.Controls.OfType<Label>().Single();
+            TypeFace(label,12);
+            Check(field.Items.Count==3 && field.SelectedIndex>=0 && field.AccessibleName==label.Text &&
+                field.DropDownStyle==ComboBoxStyle.DropDownList && !field.Bounds.IntersectsWith(label.Bounds) &&
+                row.Height==Px(30)+(row.Width<Px(344)?Px(26):0),$"{row.AccessibleName}: selector row {row.Bounds}");
+            Inspect(field);
         }
     }
 

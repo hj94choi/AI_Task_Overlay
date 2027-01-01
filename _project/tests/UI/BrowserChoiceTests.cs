@@ -35,23 +35,22 @@ internal sealed partial class AiController
     private static extern IntPtr SendMessageW(IntPtr window,int msg,IntPtr w,StringBuilder text);
 
     // Messages go only to the fixture's own combo box on the isolated test desktop.
-    private Dictionary<string,object> MeasureBrowsers()
+    private Dictionary<string,object> MeasureSelectors()
     {
         var results=new Dictionary<string,object>();
-        foreach(var site in Sites)
+        void Measure(BrowserChoice choice,string[] captions,string[] expected,Func<string> saved)
         {
-            var choice=browsers[site];
             void Check(bool ok,string issue)
             {
-                if(!ok)throw new InvalidDataException($"{site} browser selector: {issue}");
+                if(!ok)throw new InvalidDataException($"{choice.Name} selector: {issue}");
             }
             int Px(int n)=>(int)Math.Round(n*choice.DeviceDpi/96d);
-            string Id(string label)=>label switch {
-                "기본 브라우저"=>SiteBrowser.Default.ToString(),
-                "Chrome"=>SiteBrowser.Chrome.ToString(),
-                "Edge"=>SiteBrowser.Edge.ToString(),
-                _=>throw new InvalidDataException($"{site}: unexpected browser label {label}")
-            };
+            string Id(string label)
+            {
+                int index=Array.IndexOf(captions,label);
+                Check(index>=0,$"unexpected label {label}");
+                return expected[index];
+            }
             Check(Visible && choice.Visible && choice.Enabled && choice.Focus(),"visible, enabled and focused");
             var info=new ChoiceInfo {Size=Marshal.SizeOf<ChoiceInfo>()};
             Check(GetComboBoxInfo(choice.Handle,ref info) && info.List!=0,"missing native list");
@@ -112,7 +111,7 @@ internal sealed partial class AiController
                     fits&=client.Bounds.Contains(row.Bounds) && row.Bounds.Width>=size.Width &&
                         row.Bounds.Height>=size.Height;
                 }
-                Check(fits && labels.SequenceEqual(Enum.GetNames<SiteBrowser>()),
+                Check(fits && labels.SequenceEqual(expected),
                     $"popup {popup.Bounds}, client {client.Bounds}, order {string.Join(",",labels)}");
                 return (labels,fits);
             }
@@ -133,23 +132,23 @@ internal sealed partial class AiController
             var (items,keyboardFits)=InspectPopup();
             bool popup_unclipped=arrowItems.fits && fieldItems.fits && keyboardFits;
             Check(arrowItems.labels.SequenceEqual(items) && fieldItems.labels.SequenceEqual(items),
-                "browser list changed across opening methods");
+                "list changed across opening methods");
             string Current()=>items[(int)SendMessageW(list,GetSelection,0,0)];
-            Check(before==SiteBrowser.Default.ToString() && Current()==before,"initial browser");
+            Check(before==expected[0] && Current()==before,"initial value");
             Key(Keys.Down);
             string chosen=Current();
             Key(Keys.Enter);
             bool closed=Closed();
-            string selected=((SiteBrowser)choice.SelectedIndex).ToString(),displayed=Id(choice.Text);
-            Check(closed && chosen==SiteBrowser.Chrome.ToString() && selected==chosen &&
-                displayed==chosen && settings.Browser(site).ToString()==chosen,"selection or saved browser");
+            string selected=expected[choice.SelectedIndex],displayed=Id(choice.Text);
+            Check(closed && chosen==expected[1] && selected==chosen &&
+                displayed==chosen && saved()==chosen,"selection or saved value");
             using(var frame=CaptureGuide())
             {
                 // Confirm the selected text occupies the field, independently of the arrow and border.
                 int width=TextRenderer.MeasureText(choice.Text,choice.Font,Size.Empty,TextFormatFlags.NoPadding).Width;
                 bool HasInk(int x)=>Enumerable.Range(cy-Px(7),Px(14)).Any(y=>Ink(frame,x,y));
                 var ink=Enumerable.Range(Px(5),cx-Px(12)).Where(HasInk).ToArray();
-                Check(ink.Length>0 && Math.Abs(ink[^1]-ink[0]+1-width)<=Px(5),"rendered browser label");
+                Check(ink.Length>0 && Math.Abs(ink[^1]-ink[0]+1-width)<=Px(5),"rendered label");
             }
             Key(Keys.F4);
             Check(Open(),"reopen");
@@ -158,10 +157,19 @@ internal sealed partial class AiController
             bool escape_closed=Closed();
             string after_escape=Id(choice.Text);
             Check(escape_closed && reopened==chosen && after_escape==chosen,"reopen or Escape");
-            results.Add(site.ToString(),new {arrow_visible,arrow_open,field_open,keyboard_open,popup_unclipped,
+            results.Add(choice.Name,new {arrow_visible,arrow_open,field_open,keyboard_open,popup_unclipped,
                 items,before,chosen,selected,displayed,closed,reopened,after_escape,escape_closed});
         }
-        var last=browsers[Sites[^1]];
+        // This fixture starts in Korean. Change language last so the other
+        // lists are measured against the same independent localized labels.
+        foreach(var site in Sites)
+            Measure(browsers[site],new[]{"기본 브라우저","Chrome","Edge"},Enum.GetNames<SiteBrowser>(),
+                ()=>settings.Browser(site).ToString());
+        Measure(theme.Choice,new[]{"시스템","다크","화이트"},new[]{"System","Dark","White"},
+            ()=>appearance.Mode.ToString());
+        Measure(language.Choice,new[]{"한국어","English","日本語"},new[]{"ko","en","ja"},
+            ()=>File.ReadAllText(Path.Combine(appearance.Root!,"language.txt")));
+        var last=language.Choice;
         SendMessageW(last.Handle,0x100,(int)Keys.Escape,1);
         if(Visible || IsHandleCreated)throw new InvalidDataException("Escape with no list must close the controller");
         return results;

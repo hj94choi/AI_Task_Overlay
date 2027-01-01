@@ -59,10 +59,12 @@ let result;
 function render() {
   document.documentElement.lang = language.value;
   const {title, intro, wait, yes, no, again, help, setup, privacy} = copy[language.value];
-  language.title = copy[language.value].language;
-  language.setAttribute('aria-label', language.title);
-  theme.title = copy[language.value].theme;
-  theme.setAttribute('aria-label', theme.title);
+  for (const field of [theme, language]) {
+    const label = copy[language.value][field.id];
+    el(field.id + '-label').textContent = label;
+    field.title = label;
+    field.setAttribute('aria-label', label);
+  }
   for (const option of theme.options) option.textContent = copy[language.value].modes[option.value];
   el('title').textContent = title;
   el('intro').textContent = intro;

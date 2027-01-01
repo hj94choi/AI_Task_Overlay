@@ -15,10 +15,15 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; width: 356px; max-width: 100%; padding: 16px; font: inherit; }
-header, .preferences, .row, a { display: flex; align-items: center; gap: 8px; }
-header, .preferences, .row { flex-wrap: wrap; }
+.preferences, .row, a { display: flex; align-items: center; gap: 8px; }
+.preferences, .row { flex-wrap: wrap; }
 header { margin-bottom: 16px; }
-.preferences { margin-left: auto; flex-wrap: wrap; }
+.preferences { margin-top: 8px; column-gap: 12px; }
+.preferences label {
+  flex: 1 1 12.5em; display: grid; grid-template-columns: auto 1fr;
+  align-items: center; gap: 6px; cursor: pointer;
+}
+select { grid-area: 1 / 2; width: 100%; min-width: 7em; }
 strong, h1, h2 { margin: 0; font-size: 12px; font-weight: 600; }
 h1 { font-size: 15px; }
 p, footer { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
@@ -42,6 +47,13 @@ a:active, button:enabled:active, select:enabled:active { background: var(--press
 a[data-recent="true"]:hover { background: var(--ink); }
 a[data-recent="true"]:active { background: var(--muted); }
 @media (forced-colors: none) {
+  select { appearance: none; padding-inline-end: 26px; }
+  .preferences label::after {
+    content: ""; grid-area: 1 / 2; justify-self: end; pointer-events: none;
+    width: 6px; height: 6px; margin: 0 11px 4px 0;
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+  .preferences label:has(select:focus-visible)::after { color: var(--page); }
   a:focus-visible, a[data-recent="true"]:focus-visible, button:enabled:focus-visible, select:enabled:focus-visible {
     outline: none; color: var(--page); background: var(--focus);
   }

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows.Forms;
 
 namespace Codex_Buddy;
@@ -25,16 +24,16 @@ internal sealed partial class AiController
                 _=>throw new InvalidDataException("Missing theme selection after "+action)
             };
             if(!Visible || !IsHandleCreated || Handle!=handle || appearance.Mode!=mode ||
-                theme.Controls.OfType<RadioButton>().Count(item=>item.Checked)!=1 ||
+                theme.Choice.SelectedIndex<0 || theme.Choice.Text!=theme.Choice.Items[(int)mode]?.ToString() ||
                 File.ReadAllText(file)!=(mode==PanelTheme.White?"white":selected))
                 throw new InvalidDataException($"Controller or saved theme changed unexpectedly after {action} ({selected})");
-            var option=theme.OptionAt((int)mode);
+            var option=theme.Choice;
             var box=RectangleToClient(option.RectangleToScreen(option.ClientRectangle));
             if(!option.CanSelect || !ClientRectangle.Contains(box))
                 throw new InvalidDataException($"Unavailable theme option {selected} at {box}");
 
-            // Sample the bare caption margin and the selected option below its
-            // top border, clear of the label, check mark and keyboard cue.
+            // Sample the caption margin and the closed field below the border,
+            // clear of the text, arrow and keyboard cue.
             using var image=CaptureGuide();
             string Pixel(int x,int y)=>$"#{image.GetPixel(x,y).ToArgb()&0xffffff:X6}";
             return new {
@@ -50,7 +49,7 @@ internal sealed partial class AiController
 
         object Choose(PanelTheme mode)
         {
-            theme.OptionAt((int)mode).PerformClick();
+            theme.Choice.SelectedIndex=(int)mode;
             return Observe("select");
         }
         object ChangeSystem(bool dark)

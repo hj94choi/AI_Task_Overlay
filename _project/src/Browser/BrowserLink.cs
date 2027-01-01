@@ -70,7 +70,7 @@ internal static class BrowserLink
     }
 
     // Allow only exact published bytes for this filename. A partial upgrade may
-    // contain a mix of 0.6.0, 0.9.0, 0.10.x, 0.11.0, 0.12.0, 0.13.0 and the new package.
+    // contain a mix of 0.6.0, 0.9.0, 0.10.x, 0.11.0, 0.12.0, 0.13.x and the new package.
     private static bool Stock(string path,string exe,string? backup=null)
     {
         string name=Path.GetFileName(path);
@@ -88,21 +88,25 @@ internal static class BrowserLink
                                   or "77C7332F9374C09F0A4641C7D23E8C72C16D62289FE537FBA9A2E58D608452FF"
                                   or "243F304B7E0BEAC94CDC442F0FB47A8F41C8380E0645608CCE3A48FA8A54D7AA"
                                   or "39529F41D64C7946A200CB7383138AAE515C8A4C4BC3F8D9B8EE98D66C22317C"
-                                  or "ED04828E6EBFCC14D9F81FD19B6D0C811A6F448B13A4FF60E0E10D753B325B99",
+                                  or "ED04828E6EBFCC14D9F81FD19B6D0C811A6F448B13A4FF60E0E10D753B325B99"
+                                  or "E8B4C927F69DFEEBF010EE428A41CA9DFB16C6AD8F363E998000A615CB2BCBE0",
             "status.js"=>hash is "6E95F09C1F9DBCF66C76FFBCD2B2E931213451CB2FF1E71EF58C4C65C5449CF8"
                               or "F45EE97250693750ADF69727671E63C528CED876928C3D638FDF63EE2F6D8019"
                               or "99548AA54C23581F59637B600CB338DF80A0003A61071862BBA0639D67294B06"
-                              or "93254C50DF126A32E72910A1BE70ECD8454F5ED91EE2EC144AFA7C4A3B305042",
+                              or "93254C50DF126A32E72910A1BE70ECD8454F5ED91EE2EC144AFA7C4A3B305042"
+                              or "66D22665C3D5290A781593288EECAE2B40ABC61E9493437AF9CCB015AB0323DB",
             "worker.js"=>hash is "F15591F8E55E19E898A7DC9C38FDE6F3E8E0661783E83C523DD6263D0CF2D849"
                               or "B001D38EBABD1D0EB7534AF0A7D4332E9A189247935ED88E1C1C46F411E1AD86",
             "status.html"=>hash is "C9CEAB7A288FB1769D9635C12F10D93858C6F9C599B343164557837174BC74FE"
                                 or "E19F3364DF214AEDD1E7284134CF575CE619929660FDCC3881FF0DBF9453E284"
                                 or "B77C3E86F0A94474C9A24C91ECF4AB5F967631E9CB3D867A20E4B360FA092D1A"
-                                or "34536638BD89E41D64F466E63F9597AC627AB9C4DE2D8B768CD35C6DDB46C883",
+                                or "34536638BD89E41D64F466E63F9597AC627AB9C4DE2D8B768CD35C6DDB46C883"
+                                or "739D7DF095EB58989E18F87C3A742BE7230151B128BEBA1FE9B786B4CCB4D960",
             "status.css"=>hash is "F7E68DE76CC4EE4710477FD731BCE73E27E5E21F40547928F8275D4758AB32F5"
                                or "3CF4F965BE140901AACE2743D16085E2DA1CC4EF0D120B7EEF3E563233D9735D"
                                or "BA493B9E26F1FFB1F8B9F00F33B109B525E29F7B0C85806D7B356C68CB1EFB66"
-                               or "D9ED241D0FDFDC3502EC783BD4B7DFDAE68B656F72E03BC2EAFA3CD47FEA6B39",
+                               or "D9ED241D0FDFDC3502EC783BD4B7DFDAE68B656F72E03BC2EAFA3CD47FEA6B39"
+                               or "16FEDDDA972075642BB12804EB39C68D6227F1BDF86E045BCD3B8F27BEE9ACBC",
             "detect.js"=>hash=="B5331D1F0ABB69AEF678E0B79C6369FC356A7269A254F12A0E3037CC92602A2D",
             _=>false
         };
@@ -366,12 +370,11 @@ internal static class BrowserLink
         string manifest=Path.Combine(folder,"manifest.json");
         string script=Path.Combine(folder,"status.js");
         string extra=Path.Combine(folder,"unexpected.txt");
-        string popup=Path.Combine(folder,"status.html");
         string native=Path.Combine(dir,Name+".json");
-        // Model a partial upgrade. The historical manifest, popup and host
-        // retain the old titles. Current styles and scripts need no replacement.
+        // Model a partial upgrade. The historical manifest and host
+        // retain the old titles. The current popup stays in place.
         byte[] Legacy(string version,string title=LegacyTitle)=>Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(current[manifest]).Replace("0.13.1",version).Replace(Title,title));
+            Encoding.UTF8.GetString(current[manifest]).Replace("0.13.2",version).Replace(Title,title));
         void Reject()
         {
             var before=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
@@ -396,12 +399,12 @@ internal static class BrowserLink
         File.Delete(extra);
         File.WriteAllBytes(manifest,Legacy("0.11.0")); // Wrong product for that version.
         Reject();
-        File.WriteAllBytes(manifest,Legacy("0.13.0",Title));
+        File.WriteAllBytes(manifest,Legacy("0.13.1",Title));
         File.AppendAllText(manifest," ");
         Reject();
-        foreach(string version in new[]{"0.13.0","0.12.0","0.11.0","0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
+        foreach(string version in new[]{"0.13.1","0.13.0","0.12.0","0.11.0","0.10.2","0.6.0","0.9.0","0.10.0","0.10.1"})
         {
-            string title=version switch { "0.13.0" or "0.12.0"=>Title, "0.11.0"=>PreviousTitle, _=>LegacyTitle };
+            string title=version switch { "0.13.1" or "0.13.0" or "0.12.0"=>Title, "0.11.0"=>PreviousTitle, _=>LegacyTitle };
             File.WriteAllBytes(manifest,Legacy(version,title));
             if(version=="0.13.0")
             {
@@ -416,7 +419,6 @@ internal static class BrowserLink
             }
             if(version is "0.11.0" or "0.10.2")
             {
-                File.WriteAllText(popup,Encoding.UTF8.GetString(current[popup]).Replace(Title,title));
                 File.WriteAllBytes(native,Host(Exe+".foreign",title));
                 Reject();
                 File.WriteAllBytes(native,Host(Exe,title));
@@ -429,7 +431,7 @@ internal static class BrowserLink
                     {
                         // Stage skips identical assets. Do not add development hashes to
                         // the stock list just to simulate a historical package.
-                        bool unchanged=Path.GetFileName(path) is "status.css" or "status.js" or "detect.js";
+                        bool unchanged=Path.GetFileName(path) is "status.html" or "status.css" or "status.js" or "detect.js";
                         if(!(unchanged?Same(path,current[path]):Stock(path,Exe)))
                             throw new InvalidDataException("Unexpected upgrade resource: "+Path.GetFileName(path));
                         byte[] original=File.ReadAllBytes(path);
@@ -438,7 +440,7 @@ internal static class BrowserLink
                         File.WriteAllBytes(path,original);
                     }
                 }
-                // Lock the final file to exercise rollback of the extension and popup together.
+                // Lock the final file to exercise rollback of the extension and host together.
                 using(var locked=File.Open(native,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
             }
             using(var locked=File.Open(manifest,FileMode.Open,FileAccess.Read,FileShare.Read))Reject();
@@ -464,7 +466,7 @@ internal static class BrowserLink
                 host.RootElement.GetProperty("allowed_origins").EnumerateArray().Single().GetString()!=Origin ||
                 host.RootElement.GetProperty("description").GetString()!="AI Task Overlay web chat status" ||
                 manifest.GetProperty("name").GetString()!="AI Task Overlay" ||
-                manifest.GetProperty("version").GetString()!="0.13.1" ||
+                manifest.GetProperty("version").GetString()!="0.13.2" ||
                 manifest.GetProperty("permissions").EnumerateArray().Single().GetString()!="nativeMessaging")
                 throw new InvalidDataException("Browser registration mismatch");
             TestUpgrade(dir,folder);

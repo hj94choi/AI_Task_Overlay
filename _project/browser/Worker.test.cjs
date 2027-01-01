@@ -44,7 +44,7 @@ function run(){
 }
 
 test('extension and popup use the independent product name',()=>{
-  assert.equal(manifest.version,'0.13.1');
+  assert.equal(manifest.version,'0.13.2');
   assert.equal(manifest.name,'AI Task Overlay');
   assert.equal(manifest.action.default_title,manifest.name);
   assert.match(html,/<title>AI Task Overlay<\/title>/);
@@ -164,6 +164,15 @@ test('system follows live changes while explicit pop-up themes persist per profi
   assert.equal(invalid.document.documentElement.dataset.theme,'white');
 });
 
+test('popup has visible, linked labels and single-select menus in controller order',()=>{
+  const settings=html.match(/<div class="preferences">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual(Array.from(settings.matchAll(/<select id="([^"]+)"/g),m=>m[1]),['theme','language']);
+  for(const id of ['theme','language']){
+    assert.match(settings,new RegExp(`<label for="${id}">\\s*<span id="${id}-label">[^<]+</span>\\s*<select id="${id}"`));
+  }
+  assert.doesNotMatch(settings,/\b(?:multiple|size|disabled|hidden|tabindex)\b/i);
+});
+
 test('both selector labels follow the language without changing the active service or theme',async()=>{
   const choices=html.match(/<select id="language"[^>]*>([\s\S]*?)<\/select>/)[1];
   assert.deepEqual(Array.from(choices.matchAll(/<option value="([^"]+)">([^<]+)/g),([,key,text])=>[key,text]),
@@ -177,6 +186,8 @@ test('both selector labels follow the language without changing the active servi
   ]){
     fields.language.value=language;
     fields.language.change();
+    assert.equal(fields['language-label'].textContent,name);
+    assert.equal(fields['theme-label'].textContent,label);
     assert.equal(fields.language['aria-label'],name);
     assert.equal(fields.language.title,name);
     assert.equal(fields.theme['aria-label'],label);
@@ -190,6 +201,8 @@ test('both selector labels follow the language without changing the active servi
       fields.theme.value=mode;
       fields.theme.change();
       const reopened=await openPopup('fr',storage,true);
+      assert.equal(reopened.fields['language-label'].textContent,name);
+      assert.equal(reopened.fields['theme-label'].textContent,label);
       assert.equal(reopened.fields.language['aria-label'],name);
       assert.equal(reopened.fields.theme['aria-label'],label);
       assert.equal(reopened.fields.theme.value,mode);
@@ -261,7 +274,11 @@ test('popup shares desktop text roles, button geometry and neutral theme colors'
   // Native outlines remain available when the system supplies its own palette.
   const normal=css.match(/@media \(forced-colors: none\)\s*\{(?:[^{}]|\{[^{}]*\})*\}/);
   assert.ok(normal);
-  assert.doesNotMatch(css.replace(normal[0],''),/outline|forced-color-adjust/);
+  assert.doesNotMatch(css.replace(normal[0],''),/outline|forced-color-adjust|appearance:\s*none|label::after/);
+  expectStyle('.preferences',{'flex-wrap':'wrap'});
+  expectStyle('select',{appearance:'none','padding-inline-end':'26px'});
+  expectStyle('.preferences label::after',{'pointer-events':'none',transform:'rotate(45deg)'});
+  expectStyle('.preferences label:has(select:focus-visible)::after',{color:'var(--page)'});
   expectStyle('h1',{'font-size':'15px','font-weight':'600'});
   expectStyle('p',{'font-size':'11px',color:'var(--muted)'});
 });

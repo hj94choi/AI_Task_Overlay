@@ -9,16 +9,22 @@
 <body>
   <header><strong>AI Task Overlay</strong>
     <div class="preferences">
-      <select id="language" aria-label="Language / 언어 / 言語">
-        <option value="ko">한국어</option>
-        <option value="en">English</option>
-        <option value="ja">日本語</option>
-      </select>
-      <select id="theme" aria-label="Theme">
-        <option value="system">System</option>
-        <option value="dark">Dark</option>
-        <option value="white">White</option>
-      </select>
+      <label for="theme">
+        <span id="theme-label">Theme</span>
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="dark">Dark</option>
+          <option value="white">White</option>
+        </select>
+      </label>
+      <label for="language">
+        <span id="language-label">Language</span>
+        <select id="language">
+          <option value="ko">한국어</option>
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+        </select>
+      </label>
     </div>
   </header>
   <main>
