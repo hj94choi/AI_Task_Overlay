@@ -48,18 +48,52 @@ class PackageTests(unittest.TestCase):
             paths = json.loads(release.read(plan))["sources"]
             self.assertCountEqual([p for p in paths if p.endswith(".cs")], sources, plan)
 
+    def test_document_layout(self):
+        root = release.ROOT
+        self.assertEqual({p.name for p in root.glob("*.md")} - {"SECURITY.md"}, {"README.md", "AGENTS.md"})
+        expected = (set(release.GUIDES) - {"README.md"}) | {"RELEASE.md"}
+        self.assertEqual({p.name for p in (root / "docs").glob("*.md")}, expected)
+
     def test_offline_guides(self):
         expected = {page + suffix for page in ("README", "AI", "WEB")
                     for suffix in (".md", ".ko.md", ".ja.md")}
         self.assertCountEqual(release.GUIDES, expected)
+        preview = "docs/assets/AI_Task_Overlay.gif"
+        with zipfile.ZipFile(io.BytesIO(release.archive(release.offline_guides()))) as z:
+            self.assertCountEqual(z.namelist(), expected | {preview})
+            self.assertEqual(z.read(preview), release.read(preview))
+            guides = {name: z.read(name).decode("utf-8") for name in expected}
         for file in expected:
-            text = release.read(file).decode("utf-8")
+            text = guides[file]
+            if file.startswith("README"):
+                self.assertRegex(text, r"!\[[^\]\n]+\]\(" + re.escape(preview) + r"\)")
             if file.count(".") == 1:
                 self.assertNotRegex(text, r"(?m)^#+ .*[가-힣ぁ-ヺ]")
                 for locale in ("ko", "ja"):
                     self.assertIn("](" + file.replace(".md", f".{locale}.md") + ")", text)
-            for target in re.findall(r"\]\(((?:README|AI|WEB)[\w.]*\.md)(?:#.*?)?\)", text):
-                self.assertIn(target, expected, file)
+            for link in re.findall(r"\]\((?!https://)([^)]+)\)", text):
+                target, _, anchor = link.partition("#")
+                target = target or file
+                self.assertIn(target, expected | {"LICENSE", preview}, file)
+                if anchor:
+                    headings = re.findall(r"(?m)^#+ (.+)$", guides[target])
+                    slugs = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                    self.assertIn(anchor, slugs, f"Broken link in {file}: {link}")
+
+    def test_offline_links_do_not_hide_stale_source_paths(self):
+        read = release.read
+        def stale(name):
+            return b"[Old path](AI.md#english)" if name == "README.md" else read(name)
+
+        with patch.object(release, "read", side_effect=stale):
+            with self.assertRaisesRegex(ValueError, "Unknown offline link in README.md: AI.md"):
+                release.offline_guides()
+
+    def test_preview_rejects_unexpected_content(self):
+        for content in (b"not a GIF", b"GIF89a\x21\xf9\x04;", b"GIF89a" + b"\x21\xf9\x04" * 700000 + b";"):
+            with patch.object(release, "read", return_value=content):
+                with self.assertRaisesRegex(ValueError, "animated GIF"):
+                    release.offline_guides()
 
     def test_public_entry_points(self):
         project = release.ET.fromstring(release.read(release.PROJECT))
@@ -123,7 +157,7 @@ class PackageTests(unittest.TestCase):
         obsolete = re.compile(
             r"_project[/\\](?:local|assets)\b|UseLocalPet|(?:personal|private) builds?\b"
             r"|개인(?:용으로 별도)? 빌드", re.IGNORECASE)
-        patterns = ("*.md", "_project/src/**/*.cs", "_project/tests/**/*.cs",
+        patterns = ("*.md", "docs/*.md", "_project/src/**/*.cs", "_project/tests/**/*.cs",
                     "*.csproj", "*.cmd", "_project/build/*.cmd",
                     "_project/build/*.ps1", "_project/setup/*.rc", "_project/link/*.rc")
         for pattern in patterns:

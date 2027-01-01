@@ -122,6 +122,7 @@ internal static class Program
                 return selected=="unsupported"?1:0;
             case "--icon": PetSprites.MakeIcon(args[1]); return 0;
             case "--preview": PetSprites.Preview(args[1]);return 0;
+            case "--motion-preview": BadgePreview.Motion(args[1]);return 0;
             case "--badge-preview": BadgePreview.Save(args[1]);return 0;
             case "--test":
                 var allowed=new HashSet<string>(StringComparer.Ordinal) {
@@ -131,7 +132,7 @@ internal static class Program
                 if(!allowed.SetEquals(typeof(Program).Assembly.GetManifestResourceNames()) ||
                     PetSprites.Source!="builtin" || PetSprites.ExportPet().Png!=null)
                     throw new InvalidDataException("Unexpected resources or custom pet in stock build.");
-                Console.WriteLine("PASS built-in robot and exact resource inventory");
+                Console.WriteLine("PASS built-in cat and exact resource inventory");
                 Activity.Test();
                 AiActivity.Test();
                 AiSignals.Test();

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import struct
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "Codex_Buddy.csproj"
 GUIDES = tuple(f"{page}{language}.md" for page in ("README", "AI", "WEB")
                for language in ("", ".ko", ".ja"))
+PREVIEW = "docs/assets/AI_Task_Overlay.gif"
 INVENTORY = "Desktop_Windows.json"
 REPORT = "_build/Desktop_Controls.json"
 STAMP = ROOT / "_build/Setup_Release.json"
@@ -46,6 +48,30 @@ def read(name):
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
+
+
+def offline_guides():
+    # Preserve the existing flat guide filenames in the Windows kit. Resolve
+    # inline links against their original source before moving the pages.
+    pages = {name if name == "README.md" else "docs/" + name: name for name in GUIDES}
+    targets = {**pages, "LICENSE": "LICENSE", PREVIEW: PREVIEW}
+    preview = read(PREVIEW)
+    require(len(preview) <= 2 * 1024 * 1024 and preview.startswith(b"GIF89a")
+            and preview.endswith(b";") and preview.count(b"\x21\xf9\x04") >= 2,
+            f"Expected a reviewed animated GIF up to 2 MiB: {PREVIEW}")
+    files = {PREVIEW: preview}
+    for source, name in pages.items():
+        def relocate(match):
+            link = match.group()
+            if link.startswith("https://"):
+                return link
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(source), link))
+            require(path in targets, f"Unknown offline link in {source}: {link}")
+            return targets[path]
+
+        text = read(source).decode("utf-8")
+        files[name] = re.sub(r"(?<=\]\()[^#)\s]+(?=[#)])", relocate, text).encode("utf-8")
+    return files
 
 
 def check_windows(observed):
@@ -143,8 +169,10 @@ def source_archive(head):
         require(sorted(entries) == sorted("AI_Task_Overlay/" + name for name in paths), "Source inventory mismatch")
         for name in paths:
             data = z.read("AI_Task_Overlay/" + name)
-            require(data.replace(b"\r\n", b"\n") == read(name).replace(b"\r\n", b"\n"),
-                    f"Source differs from built checkout: {name}")
+            local = read(name)
+            if name != PREVIEW:
+                data, local = data.replace(b"\r\n", b"\n"), local.replace(b"\r\n", b"\n")
+            require(data == local, f"Source differs from built checkout: {name}")
     return source
 
 
@@ -169,7 +197,7 @@ def package(destination, core):
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Invalid project version")
     extension = {name: read("Browser/" + name) for name in EXTENSION}
     require(json.loads(extension["manifest.json"])["version"] == version, "Extension version mismatch")
-    kit = {name: read(name) for name in ("LICENSE", *GUIDES)}
+    kit = {"LICENSE": read("LICENSE"), **offline_guides()}
     for name in ("Open_AI_Task_Overlay.cmd", "Invoke_BuddyTask.ps1"):
         kit[name] = read("_project/build/" + name)
     kit["AI_Task_Overlay_Setup.exe"] = setup

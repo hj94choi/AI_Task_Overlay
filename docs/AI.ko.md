@@ -4,7 +4,7 @@
 
 [설치하기](README.ko.md#설치하기) · [English](AI.md#english) · [日本語](AI.ja.md)
 
-AI Task Overlay와 연결할 도구를 같은 Windows x64 계정과 로그인 세션에서 같은 권한으로 실행하세요. 기본 로봇으로 바로 시작할 수 있습니다. 캐릭터가 보이지 않으면 Windows ZIP을 푼 폴더에서 `Open_AI_Task_Overlay.cmd`를 실행하세요.
+AI Task Overlay와 연결할 도구를 같은 Windows x64 계정과 로그인 세션에서 같은 권한으로 실행하세요. 기본 캐릭터로 바로 시작할 수 있습니다. 캐릭터가 보이지 않으면 Windows ZIP을 푼 폴더에서 `Open_AI_Task_Overlay.cmd`를 실행하세요.
 
 ### ChatGPT · Gemini · Claude 웹 채팅
 

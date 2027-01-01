@@ -59,9 +59,9 @@ internal static partial class PetSprites
         Swap(next ?? Bundled(), ref active);
     }
 
-    private static Pet Bundled()=>Robot("Buddy","builtin");
+    private static Pet Bundled()=>BuiltIn("Buddy","builtin");
 
-    private static Pet Robot(string name, string source)
+    private static Pet BuiltIn(string name, string source)
     {
         var pet = new Pet(new(), name, source);
         try
@@ -272,10 +272,10 @@ internal static partial class PetSprites
         DrawBadge(g,face,col,0);
     }
 
-    private static void DrawSprite(Graphics g,Face face,int row,int col,bool completed,Bitmap? robot=null)
+    private static void DrawSprite(Graphics g,Face face,int row,int col,bool completed,Bitmap? stock=null)
     {
         g.FillEllipse(Shadow,46,180,128,10);
-        g.DrawImage(robot??Images[(row,col)],14,-2,CellW,CellH);
+        g.DrawImage(stock??Images[(row,col)],14,-2,CellW,CellH);
         using var dark=new SolidBrush(Dark);
         if(face.Pose==Pose.Done || (completed && face.Pose==Pose.Working))
         {
@@ -287,16 +287,16 @@ internal static partial class PetSprites
         }
     }
 
-    // Comparison sheets always use the built-in robot, regardless of the user selection.
-    internal static Bitmap RenderRobot(Face face,long milliseconds,int position)
+    // Comparison sheets always use the built-in cat, regardless of the user selection.
+    internal static Bitmap RenderBuiltIn(Face face,long milliseconds,int position)
     {
         var f=Frame(face.Pose,milliseconds,true);
-        using var robot=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length);
+        using var stock=BuddyArt.Draw(f.row,f.col,Durations[f.row].Length);
         var layout=BadgeLayout.Create(new Size(Width,Height),face,position);
         return Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
             DrawUsage(g,layout,face);
             Transform(g,layout.Character.Location,layout.Character.Size);
-            DrawSprite(g,face,f.row,f.col,face.Completed>0,robot);
+            DrawSprite(g,face,f.row,f.col,face.Completed>0,stock);
             g.ResetTransform();
             Transform(g,layout.Panel.Location,layout.Character.Size);
             DrawBadge(g,face,f.col,layout.Position);
