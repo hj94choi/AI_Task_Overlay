@@ -16,6 +16,18 @@ Run the [Core public release check](https://github.com/hj94choi/Agent_Core/blob/
 - Follow the README download link to the intended release. Compare the `v0.12.0` tag, Windows ZIP name and checksum filename with the actual assets. Verify the downloaded ZIP against its checksum. Check that the installation guide matches the extracted files.
 - Follow links to the AI, browser and build guides from the repository. Check that links intended for offline use also work after extraction. Compare localized menu names with the app. Keep the default instructions in one language.
 
+### Motion preview
+
+Keep the three introductions in sync. Check the release link, first frame, localized descriptions and playback at narrow and wide widths. Use the built-in character and synthetic counts. Keep the version note until a release includes the cat. When the artwork or timing changes, regenerate the preview after building with FFmpeg available on PATH.
+
+~~~powershell
+.\.build\publish\Codex_Buddy.exe --motion-preview .build\motion.png
+ffmpeg -framerate 10/47 -i .build\motion.png -vf "untile=1x47,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none" -loop 0 docs/assets/AI_Task_Overlay.gif
+git hash-object docs/assets/AI_Task_Overlay.gif
+~~~
+
+Inspect all four states, the two jumps and the wave. Review the file for personal data, then add its Git blob ID to `$previewIds` in `Verify_Source.ps1`. Preserve reviewed IDs for history. The GIF must fit within 2 MiB. Run `python -I -B _project/build/Test_Package.py` and check links and playback in the extracted Windows ZIP offline.
+
 ## Source review
 
 1. Review names and content with `git diff --cached --check` and `git diff --cached`. Run `.\_project\build\Verify_Source.ps1 -Index` for staged files.
@@ -24,7 +36,7 @@ Run the [Core public release check](https://github.com/hj94choi/Agent_Core/blob/
 
 ## Release build
 
-Use a clean, full checkout of the reviewed commit without personal files. Follow [Build and verify](README.md#build-and-verify) and prepare Pillow for the reference check. On the 96 DPI reference desktop, set `$env:AGENT_CORE` to a verified Agent Core checkout with desktop and design validation. Run the following commands in PowerShell from the repository root. Choose an unused output directory outside the source tree. Stop on any failure.
+Use a clean, full checkout of the reviewed commit without personal files. Follow [Build and verify](../README.md#build-and-verify) and prepare Pillow for the reference check. On the 96 DPI reference desktop, set `$env:AGENT_CORE` to a verified Agent Core checkout with desktop and design validation. Run the following commands in PowerShell from the repository root. Choose an unused output directory outside the source tree. Stop on any failure.
 
 ~~~powershell
 .\Build_AI_Task_Overlay.cmd --setup
@@ -34,11 +46,11 @@ python -I -B .\_project\build\Package_Release.py ..\AI_Task_Overlay-v0.12.0 --co
 
 Use a signed-in, interactive Windows desktop. The full build includes `--window-test`, which checks input received by another process. Moving the entire build to a hidden desktop can cause that check to fail.
 
-The setup build runs browser and packaging tests, generates the robot icon from code, checks runtime resources and both app builds, and exercises installer extraction. Inspect the robot previews and installer from this run. The packaging command uses the supplied Core tool for desktop and design checks. It scans source history, compares the installer with the tested executables and robot icons, and reads runtime notices from the resolved packages.
+The setup build runs browser and packaging tests, generates the cat icon from code, checks runtime resources and both app builds, and exercises installer extraction. Inspect the cat previews and installer from this run. The packaging command uses the supplied Core tool for desktop and design checks. It scans source history, compares the installer with the tested executables and cat icons, and reads runtime notices from the resolved packages.
 
-Check all three browser selectors and the seven live theme transitions against [Desktop_Interactions.json](Desktop_Interactions.json). Run `python -I -B "$env:AGENT_CORE\Tools\core.py" verify --repo . --desktop-interactions --design` and require both desktop and interaction checks to pass. The fixture sends system theme events to the running test window using an isolated preference source. It leaves the host theme unchanged.
+Check all three browser selectors and the seven live theme transitions against [Desktop_Interactions.json](../Desktop_Interactions.json). Run `python -I -B "$env:AGENT_CORE\Tools\core.py" verify --repo . --desktop-interactions --design` and require both desktop and interaction checks to pass. The fixture sends system theme events to the running test window using an isolated preference source. It leaves the host theme unchanged.
 
-Check minimize, maximize, restore and close for both windows in [Desktop_Windows.json](Desktop_Windows.json). Compare the full windows with [Design_Reference.json](Design_Reference.json). Inspect the product title and folder label manually. The passive character and interactive status panel have no title bar. Windows supplies native file pickers and message boxes. Check all four status panel positions separately.
+Check minimize, maximize, restore and close for both windows in [Desktop_Windows.json](../Desktop_Windows.json). Compare the full windows with [Design_Reference.json](../Design_Reference.json). Inspect the product title and folder label manually. The passive character and interactive status panel have no title bar. Windows supplies native file pickers and message boxes. Check all four status panel positions separately.
 
 ## Release archives
 
@@ -46,12 +58,13 @@ Read the version from the project file and compare the filenames with the README
 
 ### Windows download
 
-Publish only `AI_Task_Overlay-v0.12.0-windows-x64.zip` and `AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256` for ordinary users. The Windows ZIP contains exactly ten files.
+Publish only `AI_Task_Overlay-v0.12.0-windows-x64.zip` and `AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256` for ordinary users. Keep the published v0.12.0 archive intact. The next Windows ZIP includes 17 files, with all nine guides at the archive root.
 
 | Purpose | Files |
 | --- | --- |
 | Setup and launch | `AI_Task_Overlay_Setup.exe`, `Open_AI_Task_Overlay.cmd`, `Invoke_BuddyTask.ps1` |
 | Guides | README, AI and WEB in English (.md), Korean (.ko.md) and Japanese (.ja.md) |
+| Motion preview | `docs/assets/AI_Task_Overlay.gif` |
 | Licenses and notices | `LICENSE`, `LICENSE-DotNet.txt`, `THIRD-PARTY-NOTICES.txt`, `LICENSE-WindowsDesktop.txt` |
 
 ### Review archives
@@ -59,7 +72,7 @@ Publish only `AI_Task_Overlay-v0.12.0-windows-x64.zip` and `AI_Task_Overlay-v0.1
 - `AI_Task_Overlay-v0.12.0-extension.zip` contains the six files embedded in the app and a seventh file, the project `LICENSE`. Compare `manifest.json`, `worker.js`, `detect.js`, `status.html`, `status.css` and `status.js` with the embedded copies. Verify version `0.12.0`, extension ID `gdgbjnlanjoaakemigmlkjdilcmnepjj`, host `com.codex_buddy.web`, the host allowlist and the `nativeMessaging` permission. Users load the folder prepared by the app. Keep the review ZIP out of installation instructions and store submissions.
 - `AI_Task_Overlay-v0.12.0-source.zip` comes from `git archive` at the reviewed commit. Compare `Browser/manifest.json`, the version expected by `BrowserLink` and the project version. For any future store submission, recheck the issued extension ID, host allowlist, review requirements and privacy disclosures.
 
-Keep the [MIT license](LICENSE) and copyright notice with the project code. Check redistribution terms and include the licenses and third-party notices for the bundled .NET and Windows Desktop versions. Selecting a character in the app grants no redistribution rights. Keep user artwork, audio and settings exports out of Git and all archives. Never upload a loose installer or local build directory.
+Keep the [MIT license](../LICENSE) and copyright notice with the project code. Check redistribution terms and include the licenses and third-party notices for the bundled .NET and Windows Desktop versions. Selecting a character in the app grants no redistribution rights. Keep user artwork, audio and settings exports out of Git and all archives. Never upload a loose installer or local build directory.
 
 ## Windows and title bars
 
@@ -73,7 +86,7 @@ Keep the [MIT license](LICENSE) and copyright notice with the project code. Chec
 | AI controller, Dark | `guide.controller.dark.en.png` | `guide.controller.dark.png` | `guide.controller.dark.ja.png` |
 
 - Inspect the entire title bar, buttons, body and four edges of each app window. Repeat incomplete or blank captures. Exclude other apps and the desktop. Confirm that a copy with erased button symbols fails the check. For hover or restore symbol failures, inspect `*.hover.png` or `*.restore.png` in the same folder.
-- Check that [GuideFrame.cs](_project/src/UI/GuideFrame.cs) follows the window theme. At 100% scaling, each 28 × 28 px button centers a 9 px symbol. Allow 2 px between buttons and 13 px at the right edge. On hover or keyboard focus, only the symbol changes. It darkens on light backgrounds and brightens on dark ones. Check for unwanted borders or background highlights.
+- Check that [GuideFrame.cs](../_project/src/UI/GuideFrame.cs) follows the window theme. At 100% scaling, each 28 × 28 px button centers a 9 px symbol. Allow 2 px between buttons and 13 px at the right edge. On hover or keyboard focus, only the symbol changes. It darkens on light backgrounds and brightens on dark ones. Check for unwanted borders or background highlights.
 - Minimize the window, reopen it from the taskbar, maximize it and restore it. Verify the actual state, position, size and symbol. Double-click a blank title bar area to toggle maximization. Drag the title bar and resize from edges and corners. Closing the guide should leave the browser connection intact.
 - Move focus with Tab and Shift+Tab. Activate controls with Enter or Space. Test Esc and Alt+F4 separately. Check accessible names against the table below. When maximized, the middle button changes to Restore.
 - Check 100%, 125%, 150% and 200% scaling and move between displays with different scaling. Confirm that symbols align with hit targets and nothing overlaps or clips. Record visual review and actual input results separately.
@@ -130,8 +143,8 @@ Test all nine combinations on **each** surface before release. Both language and
 
 - Check the synthetic `--badge-preview` sheet and run `--window-test` in both builds. For all four status positions, verify that the bar and label show the remaining percentage. When a task finishes, the meter must stay in place with no extra row or percentage change notice. Verify the menu shows window totals and available task tokens. Dismiss the alert and confirm the totals remain and task tokens clear. Check overlaps, resets and the status-only fallback with synthetic sessions in all three languages.
 
-- Check migration from Task Pori 0.11.0. Preserve the Windows IDs, executable names, startup shortcut, controller preferences, native host and extension key. Back up custom media from the settings menu first. After upgrading, import personal settings or select a local sprite sheet in the character menu. A new user should see the built-in robot. Building requires no personal files.
-- Run `--test` and `--badge-preview <png>` for the robot and status panel in all three languages. Check left, right, top and bottom placement with one, two and three rows. At small sizes and high scaling, verify readable labels, icons distinguishable by shape and color, unitless counts and `99+` for 100 or more. Check for overlap, clipping, font shrinkage, borders and highlights.
+- Check migration from Task Pori 0.11.0. Preserve the Windows IDs, executable names, startup shortcut, controller preferences, native host and extension key. Back up custom media from the settings menu first. After upgrading, import personal settings or select a local sprite sheet in the character menu. A new user should see the built-in cat. Building requires no personal files.
+- Run `--test` and `--badge-preview <png>` for the cat and status panel in all three languages. Check left, right, top and bottom placement with one, two and three rows. At small sizes and high scaling, verify readable labels, icons distinguishable by shape and color, unitless counts and `99+` for 100 or more. Check for overlap, clipping, font shrinkage, borders and highlights.
 - Run `--window-test` with active, completed and combined states. Click through opaque character pixels to the underlying window. Only the status panel accepts dragging and menu input. Test submenu clicks, outside clicks, Esc, app switching, reopening and dragging. Check screen-edge correction, anchor restoration after clearing notifications, hiding and showing after unpinning, and placement after restart.
 - Run `.\Build_AI_Task_Overlay.cmd --lifecycle` in a clean session to check startup, replacement and shutdown. The installer's `--self-test` stages installation twice in a temporary location and checks executable bytes and shortcut targets. Record first use on another PC separately.
 - Use disposable transfer fixtures. Remove the sending copies after export, import into a fresh user folder and restart. Damaged files or failed saves must leave existing artwork and sounds intact. Exclude `.buddy` exports from every distribution.

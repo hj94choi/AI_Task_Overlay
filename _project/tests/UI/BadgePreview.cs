@@ -22,6 +22,28 @@ internal static class BadgePreview
         return ai.Describe(status.Display);
     }
 
+    // One vertical strip for encoding, sampled at 10 fps across a full idle cycle.
+    // This uses the same frame clock, art and labels as the live overlay.
+    internal static void Motion(string path)
+    {
+        const int frames=47, width=960, height=268;
+        UiLanguage.Preview("en",()=>
+        {
+            Face[] states=[Face.Idle,Sample(1,0,0),Sample(0,1,0),Sample(0,0,1)];
+            using var sheet=PetSprites.Paint(width,height*frames,g=>
+            {
+                g.Clear(Color.FromArgb(241,248,247));
+                for(int i=0;i<frames;i++)
+                for(int j=0;j<states.Length;j++)
+                {
+                    using var art=PetSprites.RenderBuiltIn(states[j],100*i,0);
+                    g.DrawImageUnscaled(art,10+j*240,10+i*height);
+                }
+            });
+            sheet.Save(path,ImageFormat.Png);
+        });
+    }
+
     internal static void Save(string path)
     {
         const int width=1440,height=1040;
@@ -40,8 +62,8 @@ internal static class BadgePreview
             {
                 void Example(int side,int x,int center,Face face,long time)
                 {
-                    using var robot=PetSprites.RenderRobot(face,time,side);
-                    g.DrawImageUnscaled(robot,x-robot.Width/2,center-robot.Height/2);
+                    using var sprite=PetSprites.RenderBuiltIn(face,time,side);
+                    g.DrawImageUnscaled(sprite,x-sprite.Width/2,center-sprite.Height/2);
                     g.DrawString(Overlay.BadgePositionName(side),caption,muted,new PointF(x,513),centered);
                 }
                 Example(1,250,279,Sample(1,0,0) with {Allowance=Week},160);
@@ -60,8 +82,8 @@ internal static class BadgePreview
                         23,FontStyle.Bold,GraphicsUnit.Pixel);
                     g.DrawString(UiLanguage.T("한국어","English","日本語"),language,dark,new PointF(x,602),centered);
                     var face=Sample(0,1,0) with {Allowance=new(new(300,83,0),null)};
-                    using var robot=PetSprites.RenderRobot(face,340,0);
-                    g.DrawImageUnscaled(robot,x-robot.Width/2,646);
+                    using var sprite=PetSprites.RenderBuiltIn(face,340,0);
+                    g.DrawImageUnscaled(sprite,x-sprite.Width/2,646);
                 });
             }
         });
@@ -70,6 +92,7 @@ internal static class BadgePreview
 
     internal static void Test()
     {
+        PetSprites.TestBuiltInFrames();
         string previous=UiLanguage.Code;
         foreach(string code in Languages)
             UiLanguage.Preview(code,()=>
@@ -211,5 +234,53 @@ internal static class BadgePreview
                 throw new InvalidDataException($"Missing heart or incorrect percent label at {art.Size} {UiLanguage.Code}, {heart}/{percent}/{change}");
             row++;
         }
+    }
+}
+
+internal static partial class PetSprites
+{
+    internal static void TestBuiltInFrames()
+    {
+        // Inspect the cached cells before shadows, status marks or labels can hide blank artwork.
+        foreach(var (key,cell) in Images)
+        {
+            if(cell.Width!=192 || cell.Height!=208)
+                throw new InvalidDataException($"Wrong built-in sprite dimensions at {key}");
+            int visible=0;
+            for(int y=0;y<cell.Height;y++)
+            for(int x=0;x<cell.Width;x++)
+            {
+                byte alpha=cell.GetPixel(x,y).A;
+                if(alpha!=0 && (x==0 || y==0 || x==cell.Width-1 || y==cell.Height-1))
+                    throw new InvalidDataException($"Built-in sprite {key} touches the edge at {x}, {y}");
+                if(alpha>=128) visible++;
+            }
+            if(visible<cell.Width*cell.Height/10)
+                throw new InvalidDataException($"Missing built-in artwork at {key}");
+        }
+        foreach(var pose in Enum.GetValues<Pose>())
+        {
+            var still=Frame(pose,0,false);
+            if(still.nextMs!=0 || still!=Frame(pose,300,false) || still!=Frame(pose,2000,false) ||
+               !Images.ContainsKey((still.row,still.col)))
+                throw new InvalidDataException($"Invalid reduced-motion frame for {pose}");
+        }
+        static Bitmap At(Pose pose,int ms)
+        {
+            var frame=Frame(pose,ms,true);
+            return Images[(frame.row,frame.col)];
+        }
+        static void RequireChange(Bitmap a,Bitmap b,string state)
+        {
+            int changed=0;
+            for(int y=0;y<a.Height;y++)
+            for(int x=0;x<a.Width;x++)
+                if(a.GetPixel(x,y)!=b.GetPixel(x,y) && ++changed>=100) return;
+            throw new InvalidDataException($"Indistinguishable built-in frames for {state}");
+        }
+        foreach(var pose in new[]{Pose.Working,Pose.Done})
+            RequireChange(At(pose,0),At(pose,300),pose.ToString());
+        RequireChange(At(Pose.Working,0),At(Pose.Done,0),"Working and Done");
+        Console.WriteLine("PASS built-in sprite bounds, task motion and reduced motion");
     }
 }

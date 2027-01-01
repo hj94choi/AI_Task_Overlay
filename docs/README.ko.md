@@ -2,9 +2,15 @@
 
 ## 한국어
 
-[Windows x64 다운로드](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256) · [릴리스 노트](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.12.0) · [AI 연결](AI.ko.md#한국어) · [브라우저 연결](WEB.ko.md#한국어) · [English](README.md)
+[Windows x64 다운로드](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256) · [릴리스 노트](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.12.0) · [AI 연결](AI.ko.md#한국어) · [브라우저 연결](WEB.ko.md#한국어) · [English](../README.md) · [日本語](README.ja.md)
 
-Windows에서 다른 앱을 쓰는 동안 여러 AI의 작업 상태를 보여 주는 작은 캐릭터입니다. 작업이 겹치면 한 패널에 **작업 중 2**, **완료 1**, **중단 1**처럼 한 줄씩 표시합니다. 처음에는 기본 로봇이 보이며, 직접 준비한 닷(Dot) 캐릭터의 투명 PNG 스프라이트 시트로 바꿀 수 있습니다.
+다른 앱에서 일하는 동안 Windows 바탕 화면의 캐릭터가 AI 작업 상태를 알려 줍니다.
+
+![왼쪽부터 대기 중에는 눈을 깜빡이고, 작업 중에는 노트북을 두드립니다. 완료되면 뛰며 앞발을 흔들고, 중단되면 고개를 젓습니다.](assets/AI_Task_Overlay.gif)
+
+**대기** 중에는 눈을 깜빡이고 **작업 중**에는 노트북을 두드립니다. **완료**되면 두 번 뛰고 앞발을 흔듭니다. **중단**되면 고개를 젓습니다.
+
+이 고양이는 소스에서 빌드한 버전의 기본 캐릭터입니다. 다운로드용 v0.12.0에는 로봇이 들어 있습니다. 작업이 겹치면 패널에 **작업 중 2**, **완료 1**, **중단 1**처럼 표시됩니다.
 
 **AI 컨트롤러**와 **확장 팝업**에서 각각 언어와 테마를 바로 바꿀 수 있습니다. 소스 빌드에서는 상태 패널을 우클릭하고 **언어**를 선택해도 됩니다. 설치 안내의 폴더 버튼이나 메뉴의 줄임표가 있는 알림음 이름에 마우스를 올리면 전체 경로나 파일 이름을 볼 수 있습니다. 기존 설치는 저장된 언어를 유지하고 새 설치는 Windows의 표시 언어를 따릅니다. 지원하지 않는 언어는 영어로 표시됩니다. Windows가 제공하는 공용 대화상자 버튼은 시스템 언어를 따릅니다.
 
@@ -60,7 +66,7 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 2. 새 PC에서 AI Task Overlay를 실행합니다. 상태 표시를 우클릭하고 **설정 불러오기…**에서 파일을 엽니다.
 3. 변경할 설정을 확인한 뒤 적용합니다. 알림음이 ‘없음’인 동작은 무음으로 바뀝니다. 표시 설정은 즉시 적용되고 재실행해도 유지됩니다.
 
-선택한 PNG와 실제 WAV·MP3 데이터가 포함됩니다. 이전 버전에서 이미지가 담긴 설정을 내보냈다면 그 파일도 불러올 수 있습니다. 기본 로봇은 파일에 종류를 기록하고 앱에서 그립니다. 원본 파일이나 기존 PC의 폴더 경로는 필요하지 않습니다. 내보낸 뒤 변경한 설정은 다시 내보내야 합니다.
+선택한 PNG와 실제 WAV·MP3 데이터가 포함됩니다. 이전 버전에서 이미지가 담긴 설정을 내보냈다면 그 파일도 불러올 수 있습니다. 기본 캐릭터는 선택 정보만 저장하고 앱에서 그립니다. 원본 파일이나 기존 PC의 폴더 경로는 필요하지 않습니다. 내보낸 뒤 변경한 설정은 다시 내보내야 합니다.
 
 **캐릭터를 기준으로 한 상태 표시 방향**은 함께 옮깁니다. **모니터에서 캐릭터가 놓인 좌표**는 각 PC에 따로 저장합니다. 불러올 때 받는 PC의 캐릭터 오른쪽 아래 기준점을 유지하고, 화면을 벗어나는 경우에만 작업 영역 안으로 조정합니다.
 
@@ -94,7 +100,7 @@ AI 컨트롤러에서 **언어**와 **테마**를 선택하세요. 한국어, En
 
 **캐릭터 바꾸기…**에서 직접 사용 권한이 있는 투명 PNG 스프라이트 시트를 선택합니다. 192 × 208 픽셀 셀을 가로 8개, 세로 9개 또는 11개로 배치한 1536 × 1872 또는 1536 × 2288 이미지가 필요합니다. 최대 20 MiB이며 사용하는 동작 칸마다 투명 부분과 캐릭터가 있어야 합니다. 단일 사진이나 계정 링크는 지원하지 않습니다.
 
-**기본 캐릭터로 복원**을 누르면 기본 로봇으로 돌아갑니다. 선택한 원본 파일은 보존합니다. 사용자 캐릭터는 Windows 사용자 설정에 저장되어 다음 실행 때 자동으로 표시됩니다. 다른 PC에서도 같은 설치 파일을 사용한 뒤 [설정 불러오기](#다른-pc로-설정-옮기기)로 옮기세요.
+**기본 캐릭터로 복원**을 누르면 해당 버전에 포함된 캐릭터로 돌아갑니다. 선택한 원본 파일은 보존합니다. 사용자 캐릭터는 Windows 사용자 설정에 저장되어 다음 실행 때 자동으로 표시됩니다. 다른 PC에서도 같은 설치 파일을 사용한 뒤 [설정 불러오기](#다른-pc로-설정-옮기기)로 옮기세요.
 
 ### 소리 설정
 
@@ -130,8 +136,8 @@ dotnet restore Codex_Buddy.csproj -r win-x64 -p:SelfContained=true --source http
 | `.\Build_AI_Task_Overlay.cmd --lifecycle` | 실행 중인 오버레이가 없는 상태에서 호스트 시작·교체·종료 및 재실행 검사 |
 | `.\_project\build\Verify_Source.ps1` | Git 이력 내 파일 경로와 민감 정보 패턴 점검 |
 
-창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. 기본 빌드의 `--guide-test`가 만든 `.build\guide.png`, `.build\guide.controller.png`와 각각의 `.dark.png`에서 두 창의 제목 표시줄과 버튼을 포함한 전체 모습을 확인하세요. 세 언어와 세 테마의 9가지 조합, 실제 버튼 동작과 배율별 점검 방법은 [RELEASE.md](https://github.com/hj94choi/AI_Task_Overlay/blob/main/RELEASE.md)에 있습니다.
+창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. 기본 빌드의 `--guide-test`가 만든 `.build\guide.png`, `.build\guide.controller.png`와 각각의 `.dark.png`에서 두 창의 제목 표시줄과 버튼을 포함한 전체 모습을 확인하세요. 세 언어와 세 테마의 9가지 조합, 실제 버튼 동작과 배율별 점검 방법은 [RELEASE.md](https://github.com/hj94choi/AI_Task_Overlay/blob/main/docs/RELEASE.md)에 있습니다.
 
 `.build\publish`의 작은 실행 파일에는 .NET 10 데스크톱 런타임이 필요합니다. 설치 파일은 `.build\portable`의 자체 포함 실행 파일과 도우미를 사용합니다.
 
-[배포 절차](https://github.com/hj94choi/AI_Task_Overlay/blob/main/RELEASE.md#release-build)에 따라 설치 프로그램과 사용 안내, MIT 라이선스, 런타임 고지를 묶습니다. 소스와 확장 검토용 압축 파일은 같은 버전에서 생성합니다.
+[배포 절차](https://github.com/hj94choi/AI_Task_Overlay/blob/main/docs/RELEASE.md#release-build)에 따라 설치 프로그램과 사용 안내, MIT 라이선스, 런타임 고지를 묶습니다. 소스와 확장 검토용 압축 파일은 같은 버전에서 생성합니다.

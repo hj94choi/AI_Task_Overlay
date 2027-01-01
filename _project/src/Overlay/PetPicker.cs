@@ -87,7 +87,7 @@ internal static partial class PetSprites
         string[] lines = File.ReadAllLines(marker);
         if (lines.Length == 1 && lines[0] == "bundled") return null;
         if ((lines.Length is 1 or 2) && lines[0] == "builtin")
-            return Robot(lines.Length == 2 ? SafeName(lines[1]) : "Buddy", "local");
+            return BuiltIn(lines.Length == 2 ? SafeName(lines[1]) : "Buddy", "local");
         if (lines.Length != 2 || lines[0].Length != 64 || !Array.TrueForAll(lines[0].ToCharArray(), Uri.IsHexDigit))
             throw new InvalidDataException("Invalid pet selection.");
         string key = lines[0];

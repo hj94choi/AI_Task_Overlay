@@ -41,16 +41,16 @@ internal static partial class PetSprites
                 return;
             }
 
-            // Respect a robot and its local display name in older transfers.
-            var robot = Robot(data.Name, "local");
+            // Keep the built-in selection and its local display name in older transfers.
+            var stock = BuiltIn(data.Name, "local");
             try
             {
                 Directory.CreateDirectory(folder);
                 string marker = data.Name == "Buddy" ? "builtin" : "builtin\n" + data.Name;
                 WriteAtomic(Path.Combine(folder, Selection), Encoding.UTF8.GetBytes(marker), replace: false);
-                pending = robot;
+                pending = stock;
             }
-            catch { robot.Dispose(); throw; }
+            catch { stock.Dispose(); throw; }
         }
 
         // The caller commits the complete profile first. The UI-thread handoff

@@ -4,7 +4,11 @@
 
 AI Task Overlay は AI の作業状況をデスクトップに表示する Windows 用アプリです。作業中・完了・中断の件数を確認でき、通知音も個別に設定できます。
 
-[Windows x64 版をダウンロード](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256) · [リリースノート](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.12.0) · [AI 連携](AI.ja.md#日本語) · [ブラウザー連携](WEB.ja.md#日本語) · [English](README.md)
+[Windows x64 版をダウンロード](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip) · [SHA-256](https://github.com/hj94choi/AI_Task_Overlay/releases/download/v0.12.0/AI_Task_Overlay-v0.12.0-windows-x64.zip.sha256) · [リリースノート](https://github.com/hj94choi/AI_Task_Overlay/releases/tag/v0.12.0) · [AI 連携](AI.ja.md#日本語) · [ブラウザー連携](WEB.ja.md#日本語) · [English](../README.md) · [한국어](README.ko.md)
+
+![左から待機中にまばたきする猫、作業中にキーを打つ猫、完了時に跳ねて手を振る猫、中断時に首を振る猫。](assets/AI_Task_Overlay.gif)
+
+待機中はまばたきし、作業中はキーを打ちます。完了すると2回跳ねて手を振り、中断すると首を横に振ります。猫はソースからビルドした場合の既定のキャラクターです。配布版 v0.12.0 にはロボットが入っています。
 
 1. ZIP を展開して `AI_Task_Overlay_Setup.exe` を実行します。.NET ランタイムは同梱されています。インストーラーは未署名のため、Windows が警告を表示する場合があります。
 2. Chrome や Edge のバックグラウンドタブを検出する場合は、インストール時にブラウザー連携を選び、使うプロファイルごとに一度だけ拡張機能を読み込みます。

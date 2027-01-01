@@ -1,10 +1,10 @@
 # AI connections
 
-**AI Task Overlay 0.12.0** · Windows x64 · [English](#english) · [한국어](AI.ko.md) · [日本語](AI.ja.md) · [Getting started](README.md#get-started)
+**AI Task Overlay 0.12.0** · Windows x64 · [English](#english) · [한국어](AI.ko.md) · [日本語](AI.ja.md) · [Getting started](../README.md#get-started)
 
 ## English
 
-Run AI Task Overlay and the connected tool in the same Windows sign-in session at the same privilege level. If the character is hidden, run `Open_AI_Task_Overlay.cmd` in the extracted Windows package. The built-in robot works without any personal files.
+Run AI Task Overlay and the connected tool in the same Windows sign-in session at the same privilege level. If the character is hidden, run `Open_AI_Task_Overlay.cmd` in the extracted Windows package. The built-in character works without any personal files.
 
 ### Web chat
 
@@ -12,7 +12,7 @@ Right-click the status panel or notification icon and choose **AI controller…*
 
 Opening sites needs no extension. To see replies in background tabs, choose **Browser integration (Chrome or Edge extension)** during installation, then load the extension once in each browser profile. For an existing installation, choose **AI connections → Web browser → Set up extension…**. Check for **Connected to this PC** in the extension popup.
 
-**Enable simple detection…** works without an extension. It detects new replies in the selected tab of each Chrome or Edge window. Completion can be delayed until you return to the tab. If a tab stays hidden for 30 minutes, AI Task Overlay marks the task as stopped. The request continues on the site. The first successful extension connection turns simple detection off. Both methods depend on the site's stop button and can miss replies. See [web setup and removal](WEB.md#english) and [language and theme](README.md#language-and-theme).
+**Enable simple detection…** works without an extension. It detects new replies in the selected tab of each Chrome or Edge window. Completion can be delayed until you return to the tab. If a tab stays hidden for 30 minutes, AI Task Overlay marks the task as stopped. The request continues on the site. The first successful extension connection turns simple detection off. Both methods depend on the site's stop button and can miss replies. See [web setup and removal](WEB.md#english) and [language and theme](../README.md#language-and-theme).
 
 ### Desktop and command-line tools
 
@@ -56,4 +56,4 @@ For another application, use the installed `Codex_Buddy.exe --ai-event PROVIDER 
 
 A tool may send hook JSON containing a prompt on standard input. AI Task Overlay extracts event and session fields without retaining chats. The local pipe carries the provider, a hashed identifier and the task state. Malformed hook data and inputs larger than 1 MiB are ignored.
 
-Keep `.buddy` files private because they can include personal artwork and audio. Each export excludes window position, hooks, controller choices, language, theme, extension site choices, browser profiles and sign-in data. Files from version 0.8.0 onward include the status panel side. See [settings transfer](README.md#settings-transfer).
+Keep `.buddy` files private because they can include personal artwork and audio. Each export excludes window position, hooks, controller choices, language, theme, extension site choices, browser profiles and sign-in data. Files from version 0.8.0 onward include the status panel side. See [settings transfer](../README.md#settings-transfer).

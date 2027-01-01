@@ -17,7 +17,7 @@ for %%F in (Desktop_Controls Desktop_Development Desktop_Interactions Interactio
 )
 node --test _project\browser\Detect.test.cjs _project\browser\Worker.test.cjs || exit /b 1
 python -I -B _project\build\Test_Package.py || exit /b 1
-rem Generate the same robot icon for all targets, without loading the Windows user profile.
+rem Generate the same companion icon for all targets, without loading the Windows user profile.
 dotnet restore Codex_Buddy.csproj --configfile NuGet.Config -warnaserror || exit /b 1
 dotnet build Codex_Buddy.csproj -c Release --no-restore --no-incremental -warnaserror -flp:logfile=.build\bootstrap.log -p:UseSharedCompilation=false -o .build\bootstrap || exit /b 1
 dotnet .build\bootstrap\Codex_Buddy.dll --icon .build\AI_Task_Overlay.ico || exit /b 1

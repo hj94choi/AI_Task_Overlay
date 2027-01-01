@@ -108,7 +108,7 @@ internal static class ProfileTransferTests
 
     public static void Run()
     {
-        // Start with the built-in robot. Use only the synthetic sheet from
+        // Start with the built-in cat. Use only the synthetic sheet from
         // MakeArchive for transfer checks so no user files are read.
         var initial=(PetSprites.Source,PetSprites.Name);
         Check(initial.Source=="builtin","expected a bundled starting pet");
@@ -135,9 +135,9 @@ internal static class ProfileTransferTests
             {
                 CheckLive(bundle,current);
                 string before=Active(target);
-                var robot=new TransferPet("Buddy",null);
+                var stock=new TransferPet("Buddy",null);
                 var bad=bundle with {
-                    Pet=robot, Sounds=new TransferSounds(10,[
+                    Pet=stock, Sounds=new TransferSounds(10,[
                         null,bundle.Sounds.Clips[0],new TransferClip("오류.wav",new byte[44])]) };
                 try
                 {
@@ -156,7 +156,7 @@ internal static class ProfileTransferTests
                     try
                     {
                         using var unexpected=ProfileTransfer.Import(target,true,
-                            bundle with {Pet=robot,Options=legacy with {BadgePosition=1}},current);
+                            bundle with {Pet=stock,Options=legacy with {BadgePosition=1}},current);
                         throw new InvalidOperationException("Locked selection marker was replaced.");
                     }
                     catch(Exception error) when(error is IOException or UnauthorizedAccessException) { }

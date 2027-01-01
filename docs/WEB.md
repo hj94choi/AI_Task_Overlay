@@ -1,6 +1,6 @@
 # Browser setup
 
-**AI Task Overlay 0.12.0** · **Extension 0.12.0** · Windows x64 · [English](#english) · [한국어](WEB.ko.md) · [日本語](WEB.ja.md) · [Getting started](README.md#get-started)
+**AI Task Overlay 0.12.0** · **Extension 0.12.0** · Windows x64 · [English](#english) · [한국어](WEB.ko.md) · [日本語](WEB.ja.md) · [Getting started](../README.md#get-started)
 
 ChatGPT (`chatgpt.com`) · Gemini (`gemini.google.com`) · Claude (`claude.ai`)
 
