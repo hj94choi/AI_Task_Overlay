@@ -15,13 +15,13 @@ internal static class MonitorTests
             payload = new { type, turn_attribution = new { turn_id = "nested" }, turn_id = id, status }
         }) + "\n";
 
-    private static string Header(bool child = false, Guid? id = null) =>
+    private static string Header(bool child = false) =>
         JsonSerializer.Serialize(new
         {
             timestamp = DateTime.UtcNow, type = "session_meta",
             payload = new
             {
-                id = id ?? Guid.NewGuid(), originator = "Codex Desktop",
+                originator = "Codex Desktop",
                 source = child ? (object)new { subagent = "review" } : "vscode",
                 thread_source = child ? "guardian_review" : "user",
                 base_instructions = new string('x', 5000)
@@ -30,7 +30,6 @@ internal static class MonitorTests
 
     public static void Run()
     {
-        CheckUsageTitle();
         CheckUsage();
         CheckOpenWriterWithoutEvents();
         var folder = Directory.CreateTempSubdirectory("Codex_Buddy_");
@@ -113,34 +112,6 @@ internal static class MonitorTests
         finally { folder.Delete(recursive: true); }
     }
 
-    private static void CheckUsageTitle()
-    {
-        var home = Directory.CreateTempSubdirectory("Codex_Buddy_Title_");
-        try
-        {
-            string sessions = home.CreateSubdirectory("sessions").FullName;
-            string index = Path.Combine(home.FullName, "session_index.jsonl");
-            var id = Guid.NewGuid();
-            string Entry(Guid key, string title, int hour) => JsonSerializer.Serialize(new
-            {
-                id = key, thread_name = title, updated_at = new DateTime(2026, 1, 1, hour, 0, 0, DateTimeKind.Utc)
-            }) + "\n";
-            if (UsageTitle.Lookup(sessions, id) != null) throw new InvalidOperationException("Missing title index");
-            File.WriteAllText(index, new string('x', 270000) + "\n" +
-                Entry(id, "  새\t제목\u202e\n작업  ", 4) + Entry(id, "Older", 2) +
-                Entry(Guid.NewGuid(), "Unrelated", 6) + Entry(id, "\u2066 \r\n", 7) +
-                Entry(id, new string('x', 5000), 8) + "{\"id\":");
-            if (UsageTitle.Lookup(sessions, id) != "새 제목 작업" ||
-                UsageTitle.Lookup(sessions, null) != null || UsageTitle.Lookup(sessions, Guid.NewGuid()) != null ||
-                UsageTitle.Lookup(home.CreateSubdirectory("other").FullName, id) != null)
-                throw new InvalidOperationException("Title identity, freshness or sanitization");
-            File.WriteAllText(index, Entry(id, new string('x', 62) + "🌐", 9));
-            if (UsageTitle.Lookup(sessions, id) != new string('x', 62) + "…")
-                throw new InvalidOperationException("Title length must respect Unicode boundaries");
-        }
-        finally { home.Delete(recursive: true); }
-    }
-
     private static void CheckUsage()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -186,12 +157,10 @@ internal static class MonitorTests
             using var events = new BlockingCollection<MonitorSnapshot>();
             using var monitor = new SessionMonitor(folder.FullName);
             monitor.Changed += events.Add;
-            MonitorSnapshot Expect(string check, int running, int completed = 0, int stopped = 0, long? tokens = null,
-                                   UsageDrop drop = default)
+            MonitorSnapshot Expect(string check, int running, int completed = 0, int stopped = 0, long? tokens = null)
             {
                 if (!events.TryTake(out var sample, 6000) || !sample.Available || sample.Running != running ||
-                    sample.Completed != completed || sample.Interrupted != stopped || sample.TaskTokens != tokens ||
-                    sample.Drop != drop)
+                    sample.Completed != completed || sample.Interrupted != stopped || sample.TaskTokens != tokens)
                     throw new InvalidOperationException($"Usage {check}: unexpected snapshot {sample}");
                 return sample;
             }
@@ -216,7 +185,9 @@ internal static class MonitorTests
             string start = Event("task_started", "measured") + Count(170, 10, primary: 24);
             string final = Count(180, 10, primary: 25, secondary: 38.5m);
             File.AppendAllText(root, start + final + final + Event("task_complete", "measured"));
-            Expect("same-window percentage points once", 0, completed: 1, tokens: 20, drop: new(1.5m, 0.5m));
+            if (Expect("completed usage", 0, completed: 1, tokens: 20).Allowance is not
+                { Primary.Remaining: 75, Secondary.Remaining: 61.5m })
+                throw new InvalidOperationException("Completion changed the last reported balance");
             File.AppendAllText(root, Event("task_started", "next"));
             Expect("no replay", 1);
             File.AppendAllText(other, Event("task_started", "unknown") + Count(850, 25));
@@ -225,7 +196,9 @@ internal static class MonitorTests
             Expect("missing baseline", 1, completed: 1);
             File.AppendAllText(root, Count(240, 60, primary: 26, secondary: 39) +
                 Count(260, 20, primary: 27, secondary: 40) + Event("task_complete", "next"));
-            Expect("overlap hides shared drop but retains per-chat tokens", 0, completed: 1, tokens: 80);
+            if (Expect("overlapping token counters", 0, completed: 1, tokens: 80).Allowance is not
+                { Primary.Remaining: 73, Secondary.Remaining: 60 })
+                throw new InvalidOperationException("Parallel chats must show the latest account balance");
 
             File.AppendAllText(root, Event("task_started", "cancel"));
             Expect("cancel start", 1);
@@ -239,7 +212,7 @@ internal static class MonitorTests
             if (Expect("invalid percentages", 0).Allowance != default)
                 throw new InvalidOperationException("Out-of-range quota shown");
 
-            // An unreadable final count makes both the debit and the next baseline unknown.
+            // An unreadable final count makes both the task tokens and the next baseline unknown.
             string oversized=Count(60, 40, expired:true).TrimEnd() + new string(' ',5000) + "\n";
             File.AppendAllText(root, Event("task_started","partial") + Count(20,16,expired:true) +
                 oversized + Event("task_complete","partial"));
@@ -252,27 +225,36 @@ internal static class MonitorTests
             Expect("new known baseline",0,completed:1,tokens:15);
             File.AppendAllText(root, Count(95,15));
             Expect("fresh quota", 0);
-            void Complete(string name, Func<string> readings, long? tokens, UsageDrop drop = default)
+            Allowance Complete(string name, Func<string> readings, long? tokens)
             {
                 File.AppendAllText(root, Event("task_started", name) + readings() + Event("task_complete", name));
-                Expect(name, 0, completed: 1, tokens: tokens, drop: drop);
+                return Expect(name, 0, completed: 1, tokens: tokens).Allowance;
             }
             Complete("unchanged", () => Count(100, 5), 5);
-            Complete("new reset", () => Count(105, 5, primary: 26, secondary: 39, resetShift: 120), 5, new(null, 1));
-            Complete("duration changed", () => Count(110, 5, primary: 27, secondary: 39, minutes: 60, resetShift: 120), 5);
-            Complete("temporary rollback", () => Count(112, 2, primary: 25, secondary: 39, minutes: 60, resetShift: 120) +
-                Count(115, 3, primary: 30, secondary: 40, minutes: 60, resetShift: 120), 5, new(null, 1));
+            var reset = Complete("new reset", () => Count(105, 5, primary: 26, secondary: 39, resetShift: 120), 5);
+            if (reset.Primary != new QuotaWindow(300, 74, now + 3720) || reset.Secondary?.Remaining != 61)
+                throw new InvalidOperationException("Updated reset time or remaining allowance lost");
+            if (Complete("duration changed", () => Count(110, 5, primary: 27, secondary: 39, minutes: 60, resetShift: 120), 5)
+                .Primary is not { Minutes: 60, Remaining: 73 })
+                throw new InvalidOperationException("Window duration did not refresh");
+            var latest = Complete("temporary rollback", () => Count(112, 2, primary: 25, secondary: 39, minutes: 60, resetShift: 120) +
+                Count(115, 3, primary: 30, secondary: 40, minutes: 60, resetShift: 120), 5);
+            if (latest is not { Primary.Remaining: 70, Secondary.Remaining: 60 })
+                throw new InvalidOperationException("Latest sample after allowance recovery lost");
             Complete("counter rollback", () => Count(1, 1, primary: 31, secondary: 41, minutes: 60, resetShift: 120), null);
             Complete("missing sample", () => "", null);
             Complete("no carry across gap", () => Count(10, 9, primary: 32, secondary: 42, minutes: 60, resetShift: 120), null);
             File.AppendAllText(other, Count(900, 50, primary: 33, secondary: 43));
             Expect("different root", 0);
-            Complete("cannot borrow another baseline", () => Count(20, 10, primary: 34, secondary: 44), 10);
-            Complete("delayed quota", () => Count(30, 10, primary: 35, secondary: 45, at: DateTime.UtcNow.AddHours(-2)), 10);
+            var current = Complete("independent counters", () => Count(20, 10, primary: 34, secondary: 44), 10);
+            if (Complete("delayed quota", () => Count(30, 10, primary: 35, secondary: 45, at: DateTime.UtcNow.AddHours(-2)), 10) != current)
+                throw new InvalidOperationException("Stale sample replaced a newer balance");
             File.AppendAllText(root, Count(30, 10, primary: 35, secondary: 45));
-            Expect("recover fresh quota", 0);
-            Complete("other turn", () => Count(40, 10, primary: 36, secondary: 46, turn: "unrelated"), null);
-            Console.WriteLine("PASS local Codex quota, same-window percentage changes, token deltas and ambiguity guards");
+            var fresh = Expect("recover fresh quota", 0).Allowance;
+            if (fresh is not { Primary.Remaining: 65, Secondary.Remaining: 55 } ||
+                Complete("other turn", () => Count(40, 10, primary: 36, secondary: 46, turn: "unrelated"), null) != fresh)
+                throw new InvalidOperationException("Wrong-turn sample affected the balance");
+            Console.WriteLine("PASS local Codex remaining allowance, token counters, freshness and reset handling");
         }
         finally { folder.Delete(recursive: true); }
     }
@@ -281,36 +263,27 @@ internal static class MonitorTests
     {
         foreach (string scenario in new[] { "staggered", "batch", "later-reading", "reset" })
         {
-            var home = Directory.CreateTempSubdirectory("Buddy_Overlap_");
+            var folder = Directory.CreateTempSubdirectory("Buddy_Overlap_");
             try
             {
-                string sessions = home.CreateSubdirectory("sessions").FullName;
-                string index = Path.Combine(home.FullName, "session_index.jsonl");
                 string Chat(string name, long baseline)
                 {
-                    var id = Guid.NewGuid();
-                    string file = Path.Combine(sessions, $"rollout-{name}.jsonl");
-                    File.AppendAllText(index, JsonSerializer.Serialize(new
-                        { id, thread_name = name, updated_at = DateTime.UtcNow }) + "\n");
-                    File.WriteAllText(file, Header(id:id) + reading(baseline,baseline,0,0));
+                    string file = Path.Combine(folder.FullName, $"rollout-{name}.jsonl");
+                    File.WriteAllText(file, Header() + reading(baseline,baseline,0,0));
                     return file;
                 }
                 string a = Chat("Layout",100), b = Chat("Compile",200);
                 bool batch = scenario is "batch" or "later-reading";
                 using var events = new BlockingCollection<MonitorSnapshot>();
                 // Poll both open tasks together for the batch case instead of racing file notifications.
-                using var monitor = new SessionMonitor(sessions,useNotifications:!batch);
+                using var monitor = new SessionMonitor(folder.FullName,useNotifications:!batch);
                 monitor.Changed += events.Add;
-                void Expect(int running, int completed, decimal remaining, params (string title,decimal loss)[] expected)
+                void Expect(int running, int completed, decimal remaining, long? tokens = null)
                 {
                     if (!events.TryTake(out var sample,6000) || !sample.Available || sample.Running != running ||
-                        sample.Completed != completed || sample.Interrupted != 0 || sample.Drop != default ||
+                        sample.Completed != completed || sample.Interrupted != 0 || sample.TaskTokens != tokens ||
                         sample.Allowance.Primary?.Remaining != remaining)
-                        throw new InvalidOperationException($"Parallel usage {scenario}, expected {running} running, {completed} done: {sample}");
-                    var notices = sample.Notices;
-                    if (notices.Length != expected.Length || Array.Exists(expected, item =>
-                        !Array.Exists(notices, n => n.Title == item.title && n.Estimated && n.Drop == new UsageDrop(item.loss,null))))
-                        throw new InvalidOperationException($"Parallel usage {scenario}: incorrect per-task estimate or title");
+                        throw new InvalidOperationException($"Parallel usage {scenario}, expected {running} running, {completed} done, {remaining}% remaining, {tokens} tokens: {sample}");
                 }
 
                 monitor.Start();
@@ -326,42 +299,38 @@ internal static class MonitorTests
                 File.AppendAllText(a, Event("task_complete","a"));
                 if (scenario == "later-reading")
                 {
-                    // Same poll, but this sample happened after Layout finished.
-                    // The new 30% total must never revise the first 5% estimate.
+                    // The last reading wins, even when two tasks finish in one poll.
                     File.AppendAllText(b,reading(212,4,30,0)+Event("task_complete","b"));
-                    Expect(0,2,70,("Layout",5),("Compile",25));
+                    Expect(0,2,70);
                 }
                 else if (batch)
                 {
                     File.AppendAllText(b, Event("task_complete","b"));
-                    Expect(0,2,87,("Layout",5),("Compile",8));
-                    // Two back-to-back turns in a single append still receive two notices.
+                    Expect(0,2,87);
+                    // Two turns completed in a single poll have no single token count.
                     File.AppendAllText(a,reading(105,5,13,0)+Event("task_started","first")+
                         reading(110,5,18,0)+Event("task_complete","first")+Event("task_started","second")+
                         reading(114,4,22,0)+Event("task_complete","second"));
-                    if(!events.TryTake(out var serial,6000) || serial.Completed!=2 ||
-                       serial.Notices is not [{Estimated:false,Title:"Layout",Drop.Primary:5},
-                                              {Estimated:false,Title:"Layout",Drop.Primary:4}])
-                        throw new InvalidOperationException("Serial turns lost or merged notices");
+                    Expect(0,2,78);
                 }
                 else if (scenario == "reset")
                 {
-                    Expect(1,1,87);
+                    Expect(1,1,87,5);
                     File.AppendAllText(b, Event("task_complete","b"));
-                    Expect(0,1,87);
+                    Expect(0,1,87,8);
                 }
                 else
                 {
-                    Expect(1,1,87,("Layout",5));
+                    Expect(1,1,87,5);
                     File.AppendAllText(b, reading(212,4,17,0));
                     Expect(1,0,83);
                     File.AppendAllText(b, Event("task_complete","b"));
-                    Expect(0,1,83,("Compile",12));
+                    Expect(0,1,83,12);
                 }
             }
-            finally { home.Delete(recursive: true); }
+            finally { folder.Delete(recursive: true); }
         }
-        Console.WriteLine("PASS separate session estimates, title mapping, grouped completions and reset suppression");
+        Console.WriteLine("PASS parallel session counters, grouped completions and shared remaining allowance");
     }
 
     private static void CheckOpenWriterWithoutEvents()
