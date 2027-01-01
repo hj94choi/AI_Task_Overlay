@@ -130,8 +130,8 @@ dotnet restore Codex_Buddy.csproj -r win-x64 -p:SelfContained=true --source http
 | `.\Build_AI_Task_Overlay.cmd --lifecycle` | 실행 중인 오버레이가 없는 상태에서 호스트 시작·교체·종료 및 재실행 검사 |
 | `.\_project\build\Verify_Source.ps1` | Git 이력 내 파일 경로와 민감 정보 패턴 점검 |
 
-창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. 기본 빌드의 `--guide-test`가 만든 `.build\guide.png`, `.build\guide.controller.png`와 각각의 `.dark.png`에서 두 창의 제목 표시줄과 버튼을 포함한 전체 모습을 확인하세요. 세 언어와 세 테마의 9가지 조합, 실제 버튼 동작과 배율별 점검 방법은 [RELEASE.md](RELEASE.md)에 있습니다.
+창 테스트는 로그인된 대화형 Windows 세션에서 실행합니다. 기본 빌드의 `--guide-test`가 만든 `.build\guide.png`, `.build\guide.controller.png`와 각각의 `.dark.png`에서 두 창의 제목 표시줄과 버튼을 포함한 전체 모습을 확인하세요. 세 언어와 세 테마의 9가지 조합, 실제 버튼 동작과 배율별 점검 방법은 [RELEASE.md](https://github.com/hj94choi/AI_Task_Overlay/blob/main/RELEASE.md)에 있습니다.
 
 `.build\publish`의 작은 실행 파일에는 .NET 10 데스크톱 런타임이 필요합니다. 설치 파일은 `.build\portable`의 자체 포함 실행 파일과 도우미를 사용합니다.
 
-[배포 절차](RELEASE.md#release-build)에 따라 설치 프로그램과 사용 안내, MIT 라이선스, 런타임 고지를 묶습니다. 소스와 확장 검토용 압축 파일은 같은 버전에서 생성합니다.
+[배포 절차](https://github.com/hj94choi/AI_Task_Overlay/blob/main/RELEASE.md#release-build)에 따라 설치 프로그램과 사용 안내, MIT 라이선스, 런타임 고지를 묶습니다. 소스와 확장 검토용 압축 파일은 같은 버전에서 생성합니다.

@@ -97,7 +97,7 @@ dotnet restore Codex_Buddy.csproj -r win-x64 -p:SelfContained=true --source http
 .\Build_AI_Task_Overlay.cmd --setup
 ```
 
-The build tests the app, browser integration and installer. Run `.\Build_AI_Task_Overlay.cmd --lifecycle` with the overlay closed to verify start and exit behavior. See [release verification](RELEASE.md#release-build) for the release checks and packaging steps.
+The build tests the app, browser integration and installer. Run `.\Build_AI_Task_Overlay.cmd --lifecycle` with the overlay closed to verify start and exit behavior. See [release verification](https://github.com/hj94choi/AI_Task_Overlay/blob/main/RELEASE.md#release-build) for the release checks and packaging steps.
 
 AI Task Overlay is an independent project. The [MIT license](LICENSE) covers the project code. You retain responsibility for permission to use any custom artwork or audio.
 
