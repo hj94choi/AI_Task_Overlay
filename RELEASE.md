@@ -51,7 +51,7 @@ Publish only `AI_Task_Overlay-v0.12.0-windows-x64.zip` and `AI_Task_Overlay-v0.1
 | Purpose | Files |
 | --- | --- |
 | Setup and launch | `AI_Task_Overlay_Setup.exe`, `Open_AI_Task_Overlay.cmd`, `Invoke_BuddyTask.ps1` |
-| Guides | `README.md`, `AI.md`, `WEB.md` |
+| Guides | README, AI and WEB in English (.md), Korean (.ko.md) and Japanese (.ja.md) |
 | Licenses and notices | `LICENSE`, `LICENSE-DotNet.txt`, `THIRD-PARTY-NOTICES.txt`, `LICENSE-WindowsDesktop.txt` |
 
 ### Review archives
@@ -96,7 +96,7 @@ Use the same Windows UI font and script fallback when switching languages. The d
 | Section heading and secondary text | 15 px semibold and 11 px regular |
 | Buttons and selectors | 6 px radius, 1 px neutral line, 5 px inner space plus indicator room, 28–32 px high |
 
-Run `--guide-test` in both the normal and standalone builds. Compare the full window captures above. Check the actual typeface, text fit and spacing, corners, selection, keyboard focus, hover, press and disabled states in both palettes. The browser choice retains its native list height. The tests reject square corners, missing controls, missing edges and 10 pt or bold ordinary actions. Offscreen DPI samples check shape and interaction colors separately from physical monitor changes.
+Run `--guide-test` in both the normal and standalone builds. Compare the full window captures above. Check the actual typeface, text fit and spacing, corners, selection, keyboard focus, hover, press and disabled states in both palettes. Keep the edge width and label position fixed during interaction. Use fill for selected menu rows, hover and press. Verify keyboard cues independently. Hover the folder actions and shortened sound names to check their full values. The browser choice retains its native list height. The tests reject square corners, missing controls, missing edges and 10 pt or bold ordinary actions. Offscreen DPI samples check shape and interaction colors separately from physical monitor changes.
 
 Run the Node tests below, then inspect the extension in isolated Chrome and Edge profiles. Compare computed styles against this table with the last site selected and with no selection. Check that focus and hover keep the same label position. Reopen the popup after each language and theme change.
 
