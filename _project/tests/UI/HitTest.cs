@@ -168,6 +168,8 @@ internal static class HitTest
                 if (ink is not Point point || overlay.OnBadge(point))
                     throw new InvalidDataException("Missing passive loss text");
                 Expect(point,back,"Loss text passes clicks through");
+                if(!overlay.LossIsVisible(overlay.PointToScreen(point)))
+                    throw new InvalidDataException("Background window blocked passive loss hover");
             }
             if (overlay.Current.Pose == Pose.Done) Expect(At(187, 53), back, "Completion check");
             await child.StandardInput.WriteLineAsync(FormattableString.Invariant(

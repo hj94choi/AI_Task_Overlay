@@ -79,6 +79,9 @@ internal sealed class Overlay : Form
     private const int ExStyle=-20, NoActivate=0x08000000, ToolWindow=0x80, Transparent=0x20, Layered=0x80000;
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")]
     private static extern int GetWindowLong(IntPtr hwnd,int index);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window,uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window,uint command);
     [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]
     private static extern bool ReadPreference(uint action,uint parameter,out int value,uint flags);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
@@ -255,9 +258,12 @@ internal sealed class Overlay : Form
     }
     internal void Receive(MonitorSnapshot sample) => Post(()=>
     {
-        foreach(var notice in sample.Notices)
-        foreach(var line in DamageLine.Lines(sample.Allowance,notice))
-            if(waitingLosses.Count<64) waitingLosses.Enqueue(line);
+        if(Visible)
+        {
+            foreach(var notice in sample.Notices)
+            foreach(var line in DamageLine.Lines(sample.Allowance,notice))
+                if(waitingLosses.Count<64) waitingLosses.Enqueue(line);
+        }
         Observe(sources.Desktop(sample,externalOnly || independent));
     });
 
@@ -324,6 +330,24 @@ internal sealed class Overlay : Form
         waitingLosses.Clear();
     }
 
+    // The sprite is click-through, so hit testing normally finds the window below
+    // it. Never expose a title when the pointer is over a window above the sprite.
+    internal bool LossIsVisible(Point screen)
+    {
+        const uint root=2, previous=3;
+        IntPtr target=GetAncestor(WindowFromPoint(screen),root);
+        if(target==IntPtr.Zero)return false;
+        if(target==Artwork.Handle || target==Handle)return true;
+        IntPtr above=Artwork.Handle;
+        for(int i=0;i<512;i++)
+        {
+            above=GetWindow(above,previous);
+            if(above==IntPtr.Zero)return true;
+            if(above==target)return false;
+        }
+        return false;
+    }
+
     // Poll only during the short notice. Neither the percentage nor its tooltip
     // needs to capture mouse input or activate the window behind the sprite.
     private void UpdateLosses()
@@ -337,7 +361,8 @@ internal sealed class Overlay : Form
         DamageLine? hit=null;
         var area=layout.Damage;
         Point pointer=test ? TestLossPointer ?? new Point(-1,-1) : PointToClient(Cursor.Position);
-        if(!menu.Visible && down==null && losses.Count>0 && area.Contains(pointer))
+        if(!menu.Visible && down==null && losses.Count>0 && area.Contains(pointer) &&
+            (test || LossIsVisible(PointToScreen(pointer))))
         {
             float y=(pointer.Y-area.Top)*PetSprites.Height/(float)layout.Character.Height;
             int row=(int)y/BadgeLayout.DamageHeight;

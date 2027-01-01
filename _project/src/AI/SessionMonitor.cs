@@ -62,9 +62,8 @@ internal sealed class SessionMonitor : IDisposable
     // current scan, and keep the overlap estimate out of the exact balance field.
     private sealed class SharedAllowance
     {
-        private readonly List<(Tail Tail, DateTime At, Change Kind, Allowance Balance, long? Tokens)> batch = [];
+        private readonly List<(Tail Tail, DateTime At, Change Kind, Allowance Balance, long? Tokens, UsageDrop Direct)> batch = [];
         private readonly Dictionary<Tail, long?> active = [];
-        private readonly List<Tail> finished = [];
         private DateTime sampled, lastEvent;
         private Allowance initial, previous;
         private decimal paidPrimary, paidSecondary;
@@ -74,11 +73,12 @@ internal sealed class SessionMonitor : IDisposable
         public void Seed(DateTime at, Allowance balance) => (sampled, previous) = (at, balance);
         public void Invalidate() => invalid = true;
 
-        public void Add(Tail tail, DateTime at, Change kind, Allowance balance = default, long? tokens = null)
+        public void Add(Tail tail, DateTime at, Change kind, Allowance balance = default,
+            long? tokens = null, UsageDrop direct = default)
         {
             if (batch.Count >= 4096 || at > DateTime.UtcNow || (kind == Change.Start && tail.Turn == ""))
                 invalid = true;
-            if (!invalid) batch.Add((tail, at, kind, balance, tokens));
+            if (!invalid) batch.Add((tail, at, kind, balance, tokens, direct));
         }
 
         private static QuotaWindow? Keep(QuotaWindow? start, QuotaWindow? before, QuotaWindow? after) =>
@@ -98,7 +98,6 @@ internal sealed class SessionMonitor : IDisposable
                 var tail = item.Tail;
                 if (item.Kind == Change.Start)
                 {
-                    Settle();
                     if (active.Count == 0)
                     {
                         initial = item.At - sampled <= SilenceLimit ? previous : default;
@@ -123,16 +122,17 @@ internal sealed class SessionMonitor : IDisposable
                 {
                     if (!active.ContainsKey(tail)) { invalid = true; break; }
                     active[tail] = item.Tokens;
-                    finished.Add(tail);
-                    if (finished.Count == active.Count) Settle();
+                    // Freeze each share at the finish event. Later readings in the
+                    // same scan must not change an already completed task's weight.
+                    Settle(tail,item.Direct);
+                    active.Remove(tail);
+                    if (active.Count == 0) overlap = false;
                 }
             }
-            if (!invalid) Settle();
             batch.Clear();
             if (invalid || active.Count != running)
             {
                 active.Clear();
-                finished.Clear();
                 previous = default;
                 lastEvent = sampled = default;
                 overlap = invalid = false;
@@ -142,32 +142,34 @@ internal sealed class SessionMonitor : IDisposable
 
             // A finished task gets its share once. Keep the undistributed balance
             // for the still-running sessions, including their earlier token counts.
-            void Settle()
+            void Settle(Tail member,UsageDrop direct)
             {
-                if (finished.Count == 0) return;
+                static bool Same(QuotaWindow? a,QuotaWindow? b) =>
+                    a is { } first && b is { } second && first.Reset==second.Reset && first.Minutes==second.Minutes;
+                if(!overlap)
+                {
+                    var measured=new UsageDrop(Same(previous.Primary,live.Primary) ? direct.Primary : null,
+                                               Same(previous.Secondary,live.Secondary) ? direct.Secondary : null);
+                    if(measured!=default)notices.Add(new(measured,UsageTitle.Lookup(root,member.Session),false));
+                    return;
+                }
                 if (active.Values.Any(n => n is not > 0) || lastEvent - sampled > SilenceLimit)
                     initial = previous = default;
-                if (overlap && initial != default)
+                if (initial != default)
                 {
                     decimal total = active.Values.Sum(n => (decimal)n.GetValueOrDefault());
                     decimal? Unpaid(QuotaWindow? start, QuotaWindow? end, QuotaWindow? current, decimal paid) =>
-                        end?.Reset == current?.Reset && end?.Minutes == current?.Minutes &&
+                        Same(end,current) &&
                         start?.Remaining - end?.Remaining - paid is decimal left && left > 0 ? left : null;
                     decimal? primary = Unpaid(initial.Primary, previous.Primary, live.Primary, paidPrimary);
                     decimal? secondary = Unpaid(initial.Secondary, previous.Secondary, live.Secondary, paidSecondary);
-                    foreach (var member in finished)
-                    {
-                        decimal tokens = active[member].GetValueOrDefault();
-                        var drop = new UsageDrop(primary * tokens / total, secondary * tokens / total);
-                        if (drop == default) continue;
-                        notices.Add(new(drop, UsageTitle.Lookup(root, member.Session), true));
-                        paidPrimary += drop.Primary ?? 0;
-                        paidSecondary += drop.Secondary ?? 0;
-                    }
+                    decimal tokens = active[member].GetValueOrDefault();
+                    var drop = new UsageDrop(primary * tokens / total, secondary * tokens / total);
+                    if (drop == default) return;
+                    notices.Add(new(drop, UsageTitle.Lookup(root, member.Session), true));
+                    paidPrimary += drop.Primary ?? 0;
+                    paidSecondary += drop.Secondary ?? 0;
                 }
-                foreach (var member in finished) active.Remove(member);
-                finished.Clear();
-                if (active.Count == 0) overlap = false;
             }
         }
     }
@@ -315,7 +317,7 @@ internal sealed class SessionMonitor : IDisposable
                     var exact = single && running == 0 && !shared.Overlapped
                         ? new UsageDrop(live.Primary.HasValue ? taskDrop.Primary : null,
                                         live.Secondary.HasValue ? taskDrop.Secondary : null) : default;
-                    if (exact != default)
+                    if (exact != default && notices.Length==0)
                         notices = [new(exact, UsageTitle.Lookup(root, completedSession), false)];
                     // Keep titles out of the cached snapshot between notifications.
                     last = new MonitorSnapshot(running, completed, interrupted, available, live,
@@ -587,11 +589,11 @@ internal sealed class SessionMonitor : IDisposable
                     completed++;
                     completedSession = tail.Session;
                     taskTokens = tokens;
-                    if (matched) shared.Add(tail, timestamp, Change.Finish, tokens: tokens);
+                    taskDrop = matched && measuring == tail && sampledRoot == tail &&
+                        timestamp >= sampledAt && timestamp <= DateTime.UtcNow && timestamp - sampledAt <= SilenceLimit
+                        ? drop : default;
+                    if (matched) shared.Add(tail, timestamp, Change.Finish, tokens: tokens, direct: taskDrop);
                     else shared.Invalidate();
-                    if (matched && measuring == tail && sampledRoot == tail &&
-                        timestamp >= sampledAt && timestamp <= DateTime.UtcNow && timestamp - sampledAt <= SilenceLimit)
-                        taskDrop = drop;
                 }
                 else
                 {

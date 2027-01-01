@@ -279,7 +279,7 @@ internal static class MonitorTests
 
     private static void CheckParallelUsage(Func<long,long,decimal,int,string> reading)
     {
-        foreach (string scenario in new[] { "staggered", "batch", "reset" })
+        foreach (string scenario in new[] { "staggered", "batch", "later-reading", "reset" })
         {
             var home = Directory.CreateTempSubdirectory("Buddy_Overlap_");
             try
@@ -296,7 +296,7 @@ internal static class MonitorTests
                     return file;
                 }
                 string a = Chat("Layout",100), b = Chat("Compile",200);
-                bool batch = scenario == "batch";
+                bool batch = scenario is "batch" or "later-reading";
                 using var events = new BlockingCollection<MonitorSnapshot>();
                 // Poll both open tasks together for the batch case instead of racing file notifications.
                 using var monitor = new SessionMonitor(sessions,useNotifications:!batch);
@@ -324,10 +324,25 @@ internal static class MonitorTests
                 File.AppendAllText(b, reading(208,8,13,scenario == "reset" ? 120 : 0));
                 Expect(2,0,87);
                 File.AppendAllText(a, Event("task_complete","a"));
-                if (batch)
+                if (scenario == "later-reading")
+                {
+                    // Same poll, but this sample happened after Layout finished.
+                    // The new 30% total must never revise the first 5% estimate.
+                    File.AppendAllText(b,reading(212,4,30,0)+Event("task_complete","b"));
+                    Expect(0,2,70,("Layout",5),("Compile",25));
+                }
+                else if (batch)
                 {
                     File.AppendAllText(b, Event("task_complete","b"));
                     Expect(0,2,87,("Layout",5),("Compile",8));
+                    // Two back-to-back turns in a single append still receive two notices.
+                    File.AppendAllText(a,reading(105,5,13,0)+Event("task_started","first")+
+                        reading(110,5,18,0)+Event("task_complete","first")+Event("task_started","second")+
+                        reading(114,4,22,0)+Event("task_complete","second"));
+                    if(!events.TryTake(out var serial,6000) || serial.Completed!=2 ||
+                       serial.Notices is not [{Estimated:false,Title:"Layout",Drop.Primary:5},
+                                              {Estimated:false,Title:"Layout",Drop.Primary:4}])
+                        throw new InvalidOperationException("Serial turns lost or merged notices");
                 }
                 else if (scenario == "reset")
                 {

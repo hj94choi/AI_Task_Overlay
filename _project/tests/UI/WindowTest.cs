@@ -525,7 +525,16 @@ internal static class WindowTest
                 int small=Frame().Width;
                 Check(overlay.TransparentClicks,"sprite passes through and badge interactive");
                 overlay.Hide();Check(!overlay.Visible,"hide");
+                overlay.Receive(new MonitorSnapshot(0,1,0,true,overlay.Current.Allowance)
+                {
+                    Notices=[new(new(2,null),"hidden session",true)]
+                });
+                for(int i=0;i<20 && overlay.Current.Completed==0;i++)await Task.Delay(50);
+                Check(overlay.Current.Completed==1,"hidden window still receives completion status");
                 overlay.Restore();Check(overlay.Visible && overlay.TransparentClicks,"restore and retain click-through");
+                Check(overlay.LayoutInfo.Damage.IsEmpty && overlay.LossHint==null,
+                    "restoring never replays hidden titles or loss numbers");
+                overlay.Acknowledge();await Wait(Pose.Idle,0);
                 overlay.ChangeSize(3);
                 Add("task_started");await Wait(Pose.Working,7);
                 Check(Frame().Width>small,"larger rendered frame after resize");
