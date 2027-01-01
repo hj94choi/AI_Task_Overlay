@@ -229,6 +229,17 @@ internal static class WindowTest
                     pixels[y*32+x]=image.GetPixel(x*image.Width/32,y*image.Height/32).ToArgb();
             return pixels;
         }
+        int[] LossPixels()
+        {
+            var image=Frame();
+            var area=overlay.LayoutInfo.Damage;
+            var pixels=new int[area.Width*area.Height];
+            int i=0;
+            for(int y=area.Top;y<area.Bottom;y++)
+            for(int x=area.Left;x<area.Right;x++)
+                pixels[i++]=image.GetPixel(x,y).ToArgb();
+            return pixels;
+        }
         async Task CheckMotion()
         {
             var first=Sample();
@@ -436,7 +447,7 @@ internal static class WindowTest
                 Check(!overlay.Current.Mixed && overlay.CharacterBounds==portrait,
                     "click clears notice and restores the original character anchor");
                 Add("task_complete");await Wait(Pose.Done,4);
-                Check(overlay.Current is {UsageRows:1,TaskTokens:12345} &&
+                Check(overlay.Current is {UsageRows:1,TaskTokens:12345} && overlay.LayoutInfo.Damage.IsEmpty &&
                       !Choice("Codex · 최근 완료 작업 −12,345 토큰").Enabled,
                       "raw token debit stays in the menu without taking a meter row");
                 TestMenu();
@@ -448,13 +459,69 @@ internal static class WindowTest
                     "acknowledging clears the debit but preserves remaining allowance");
                 Reading(28,12345);
                 Add("task_started");await Wait(Pose.Working,7);
-                Reading(30,24690);
-                Add("task_complete");await Wait(Pose.Done,4);
-                Check(overlay.Current is {UsageRows:1,Drop.Primary:2,Allowance.Primary.Remaining:70} &&
-                    !Choice("Codex · 7일 작업 중 잔여 한도 변동 −2%p").Enabled,
-                    "confirmed window change appears as percentage points above the character");
+                // Expiry must work even when no character animation ticks are scheduled.
+                await Choose(still);
+                var anchor=overlay.CharacterBounds;
+                var meter=overlay.RectangleToScreen(overlay.LayoutInfo.Meter);
+                await HitTest.Check(overlay,async ()=>
+                {
+                    Reading(30,24690);
+                    Add("task_complete");await Wait(Pose.Done,4);
+                });
+                const string change="Codex · 7일 작업 중 잔여 한도 변동 −2%p";
+                Check(!overlay.MotionEnabled && !overlay.LayoutInfo.Damage.IsEmpty &&
+                    overlay.CharacterBounds==anchor && overlay.RectangleToScreen(overlay.LayoutInfo.Meter)==meter &&
+                    !Choice(change).Enabled,"loss appears without moving the character or bar");
+                for(int i=0;i<60 && !overlay.LayoutInfo.Damage.IsEmpty;i++)await Task.Delay(50);
+                Check(overlay.LayoutInfo.Damage.IsEmpty && overlay.CharacterBounds==anchor &&
+                    overlay.RectangleToScreen(overlay.LayoutInfo.Meter)==meter &&
+                    overlay.Current is {Pose:Pose.Done,UsageRows:1,Drop.Primary:2,Allowance.Primary.Remaining:70} &&
+                    !Choice(change).Enabled,"loss expires independently of the persistent meter and menu details");
+                await Choose(still);
+                Check(overlay.LayoutInfo.Damage.IsEmpty,"redrawing a completed task does not replay the loss");
                 overlay.Acknowledge();await Wait(Pose.Idle,0);
-                Check(overlay.Current is {UsageRows:1,Drop.Primary:null},"dismiss percentage change without losing HP");
+                Add("task_started");await Wait(Pose.Working,7);
+                Reading(47,37035);
+                Add("task_complete");await Wait(Pose.Done,4);
+                Check(overlay.Current.Drop.Primary==17 && !overlay.LayoutInfo.Damage.IsEmpty,
+                    "a subsequent task can show a fresh loss");
+                var loss=LossPixels();
+                int presented=overlay.PresentedFrames;
+                await Task.Delay(350);
+                Check(overlay.PresentedFrames>presented && loss.AsSpan().SequenceEqual(LossPixels()),
+                    "loss text stays fixed while the character animates");
+                var damage=overlay.LayoutInfo.Damage;
+                overlay.TestLossPointer=new Point(damage.Left+damage.Width/2,damage.Top+damage.Height/2);
+                await Task.Delay(1600);
+                Check(overlay.LossHint?.Contains("작업 중 한도 변동")==true && overlay.LossPopups>0 &&
+                    !overlay.LayoutInfo.Damage.IsEmpty && overlay.TransparentClicks,
+                    "holding the pointer over a percentage keeps the passive tooltip visible");
+                overlay.TestLossPointer=null;
+                await Task.Delay(180);
+                Check(overlay.LossHint==null,"moving off the loss hides its task title");
+                overlay.Acknowledge();await Wait(Pose.Idle,0);
+                Check(overlay.Current is {UsageRows:1,Drop.Primary:null,Allowance.Primary.Remaining:53} &&
+                    overlay.LayoutInfo.Damage.IsEmpty,"immediate dismissal clears the loss without losing HP");
+                overlay.Receive(new MonitorSnapshot(0,2,0,true,overlay.Current.Allowance)
+                {
+                    Notices=[new(new(5,null),"레이아웃 검토",true),new(new(12,null),"빌드 확인",true)]
+                });
+                for(int i=0;i<20 && overlay.LayoutInfo.Damage.IsEmpty;i++)await Task.Delay(50);
+                var pair=overlay.LayoutInfo.Damage;
+                Check(pair.Height>=2*damage.Height-1 && overlay.LossHint==null,
+                    "simultaneous tasks have separate loss rows and no persistent titles");
+                foreach(var (quarter,title) in new[]{(1,"레이아웃 검토"),(3,"빌드 확인")})
+                {
+                    int popups=overlay.LossPopups;
+                    overlay.TestLossPointer=new Point(pair.Left+pair.Width/2,pair.Top+pair.Height*quarter/4);
+                    for(int i=0;i<20 && overlay.LossPopups==popups;i++)await Task.Delay(50);
+                    Check(overlay.LossPopups>popups &&
+                        overlay.LossHint==title+"\n7일  ·  토큰 비중으로 추정" && overlay.TransparentClicks,
+                        "each percentage displays its own title and token-share estimate on hover");
+                }
+                overlay.TestLossPointer=null;
+                overlay.Acknowledge();await Wait(Pose.Idle,0);
+                Check(overlay.LossHint==null && overlay.LayoutInfo.Damage.IsEmpty,"dismiss clears both titles");
                 int small=Frame().Width;
                 Check(overlay.TransparentClicks,"sprite passes through and badge interactive");
                 overlay.Hide();Check(!overlay.Visible,"hide");

@@ -1,4 +1,7 @@
 using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Text.Json;
 
 namespace Codex_Buddy;
@@ -20,6 +23,7 @@ internal sealed class CodexUsage
     private long? total, baseline;
     private bool measured, firstTurn = true;
     private Allowance initial, previous;
+    internal long? ActiveTokens => measured && total > baseline ? total - baseline : null;
 
     public void Begin(Allowance before)
     {
@@ -42,7 +46,7 @@ internal sealed class CodexUsage
         static decimal? Difference(QuotaWindow? start, QuotaWindow? end) =>
             start?.Remaining - end?.Remaining is decimal delta && delta > 0 ? delta : null;
         drop = new(Difference(initial.Primary, previous.Primary), Difference(initial.Secondary, previous.Secondary));
-        return measured && total > baseline ? total - baseline : null;
+        return ActiveTokens;
     }
 
     // Reject a discontinuity even if a later update appears to resume the old window.
@@ -111,5 +115,85 @@ internal sealed class CodexUsage
             ? new Allowance(Window(limits, "primary"), Window(limits, "secondary")) : null;
         if (active) Observe(sample ?? default);
         return sample;
+    }
+}
+
+// Read only the local title index, on the monitor worker, for a completed task.
+// No fallback to prompt text, conversation files, paths or session identifiers.
+internal static class UsageTitle
+{
+    private const int TailBytes = 256 * 1024;
+
+    internal static string? Lookup(string sessionsPath, Guid? sessionId)
+    {
+        if (sessionId is not Guid id || id == Guid.Empty || string.IsNullOrWhiteSpace(sessionsPath)) return null;
+        try
+        {
+            var sessions = new DirectoryInfo(sessionsPath);
+            if (!sessions.Name.Equals("sessions", StringComparison.OrdinalIgnoreCase) ||
+                sessions.Parent is not { } home || !sessions.Exists) return null;
+            for (DirectoryInfo? dir = sessions; dir != null; dir = dir.Parent)
+                if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+            var file = new FileInfo(Path.Combine(home.FullName, "session_index.jsonl"));
+            if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+            using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long length = stream.Length;
+            if (length is <= 0 or > 32 * 1024 * 1024) return null;
+            byte[] data = new byte[Math.Min(length, TailBytes)];
+            stream.Position = length - data.Length;
+            stream.ReadExactly(data);
+            // A tail read may start partway through a record. Never parse its suffix.
+            int start = length > data.Length ? Array.IndexOf(data, (byte)'\n') + 1 : 0;
+            if (length > data.Length && start == 0) return null;
+            string? title = null;
+            DateTimeOffset latest = default;
+            while (start < data.Length)
+            {
+                int end = Array.IndexOf(data, (byte)'\n', start);
+                if (end < 0) end = data.Length;
+                var line = data.AsMemory(start, end - start);
+                start = end + 1;
+                if (line.Length is 0 or > 4096) continue;
+                try
+                {
+                    using var doc = JsonDocument.Parse(line);
+                    var item = doc.RootElement;
+                    if (item.ValueKind != JsonValueKind.Object ||
+                        !item.TryGetProperty("id", out var key) || key.ValueKind != JsonValueKind.String ||
+                        !key.TryGetGuid(out var candidate) || candidate != id ||
+                        !item.TryGetProperty("thread_name", out var name) || name.ValueKind != JsonValueKind.String)
+                        continue;
+                    DateTimeOffset updated = default;
+                    if (item.TryGetProperty("updated_at", out var date) &&
+                        (date.ValueKind != JsonValueKind.String || !date.TryGetDateTimeOffset(out updated))) continue;
+                    if (updated < latest || Clean(name.GetString()!) is not { } text) continue;
+                    latest = updated;
+                    title = text;
+                }
+                catch (Exception e) when (e is JsonException or InvalidOperationException) { }
+            }
+            return title;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Clean(string name)
+    {
+        var result = new StringBuilder();
+        bool space = false;
+        foreach (var rune in name.EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format) continue;
+            if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune)) { space = result.Length > 0; continue; }
+            if (result.Length + rune.Utf16SequenceLength + (space ? 1 : 0) > 63)
+                return result.Append('…').ToString();
+            if (space) result.Append(' ');
+            result.Append(rune.ToString());
+            space = false;
+        }
+        return result.Length == 0 ? null : result.ToString();
     }
 }

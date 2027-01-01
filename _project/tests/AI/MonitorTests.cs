@@ -15,13 +15,13 @@ internal static class MonitorTests
             payload = new { type, turn_attribution = new { turn_id = "nested" }, turn_id = id, status }
         }) + "\n";
 
-    private static string Header(bool child = false) =>
+    private static string Header(bool child = false, Guid? id = null) =>
         JsonSerializer.Serialize(new
         {
             timestamp = DateTime.UtcNow, type = "session_meta",
             payload = new
             {
-                originator = "Codex Desktop",
+                id = id ?? Guid.NewGuid(), originator = "Codex Desktop",
                 source = child ? (object)new { subagent = "review" } : "vscode",
                 thread_source = child ? "guardian_review" : "user",
                 base_instructions = new string('x', 5000)
@@ -30,6 +30,7 @@ internal static class MonitorTests
 
     public static void Run()
     {
+        CheckUsageTitle();
         CheckUsage();
         CheckOpenWriterWithoutEvents();
         var folder = Directory.CreateTempSubdirectory("Codex_Buddy_");
@@ -112,6 +113,34 @@ internal static class MonitorTests
         finally { folder.Delete(recursive: true); }
     }
 
+    private static void CheckUsageTitle()
+    {
+        var home = Directory.CreateTempSubdirectory("Codex_Buddy_Title_");
+        try
+        {
+            string sessions = home.CreateSubdirectory("sessions").FullName;
+            string index = Path.Combine(home.FullName, "session_index.jsonl");
+            var id = Guid.NewGuid();
+            string Entry(Guid key, string title, int hour) => JsonSerializer.Serialize(new
+            {
+                id = key, thread_name = title, updated_at = new DateTime(2026, 1, 1, hour, 0, 0, DateTimeKind.Utc)
+            }) + "\n";
+            if (UsageTitle.Lookup(sessions, id) != null) throw new InvalidOperationException("Missing title index");
+            File.WriteAllText(index, new string('x', 270000) + "\n" +
+                Entry(id, "  새\t제목\u202e\n작업  ", 4) + Entry(id, "Older", 2) +
+                Entry(Guid.NewGuid(), "Unrelated", 6) + Entry(id, "\u2066 \r\n", 7) +
+                Entry(id, new string('x', 5000), 8) + "{\"id\":");
+            if (UsageTitle.Lookup(sessions, id) != "새 제목 작업" ||
+                UsageTitle.Lookup(sessions, null) != null || UsageTitle.Lookup(sessions, Guid.NewGuid()) != null ||
+                UsageTitle.Lookup(home.CreateSubdirectory("other").FullName, id) != null)
+                throw new InvalidOperationException("Title identity, freshness or sanitization");
+            File.WriteAllText(index, Entry(id, new string('x', 62) + "🌐", 9));
+            if (UsageTitle.Lookup(sessions, id) != new string('x', 62) + "…")
+                throw new InvalidOperationException("Title length must respect Unicode boundaries");
+        }
+        finally { home.Delete(recursive: true); }
+    }
+
     private static void CheckUsage()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -136,6 +165,7 @@ internal static class MonitorTests
             return JsonSerializer.Serialize(new { timestamp = at ?? DateTime.UtcNow, type = "event_msg", payload }) + "\n";
         }
 
+        CheckParallelUsage((total,last,used,shift) => Count(total,last,primary:used,resetShift:shift));
         var folder = Directory.CreateTempSubdirectory("Buddy_Usage_");
         try
         {
@@ -245,6 +275,78 @@ internal static class MonitorTests
             Console.WriteLine("PASS local Codex quota, same-window percentage changes, token deltas and ambiguity guards");
         }
         finally { folder.Delete(recursive: true); }
+    }
+
+    private static void CheckParallelUsage(Func<long,long,decimal,int,string> reading)
+    {
+        foreach (string scenario in new[] { "staggered", "batch", "reset" })
+        {
+            var home = Directory.CreateTempSubdirectory("Buddy_Overlap_");
+            try
+            {
+                string sessions = home.CreateSubdirectory("sessions").FullName;
+                string index = Path.Combine(home.FullName, "session_index.jsonl");
+                string Chat(string name, long baseline)
+                {
+                    var id = Guid.NewGuid();
+                    string file = Path.Combine(sessions, $"rollout-{name}.jsonl");
+                    File.AppendAllText(index, JsonSerializer.Serialize(new
+                        { id, thread_name = name, updated_at = DateTime.UtcNow }) + "\n");
+                    File.WriteAllText(file, Header(id:id) + reading(baseline,baseline,0,0));
+                    return file;
+                }
+                string a = Chat("Layout",100), b = Chat("Compile",200);
+                bool batch = scenario == "batch";
+                using var events = new BlockingCollection<MonitorSnapshot>();
+                // Poll both open tasks together for the batch case instead of racing file notifications.
+                using var monitor = new SessionMonitor(sessions,useNotifications:!batch);
+                monitor.Changed += events.Add;
+                void Expect(int running, int completed, decimal remaining, params (string title,decimal loss)[] expected)
+                {
+                    if (!events.TryTake(out var sample,6000) || !sample.Available || sample.Running != running ||
+                        sample.Completed != completed || sample.Interrupted != 0 || sample.Drop != default ||
+                        sample.Allowance.Primary?.Remaining != remaining)
+                        throw new InvalidOperationException($"Parallel usage {scenario}, expected {running} running, {completed} done: {sample}");
+                    var notices = sample.Notices;
+                    if (notices.Length != expected.Length || Array.Exists(expected, item =>
+                        !Array.Exists(notices, n => n.Title == item.title && n.Estimated && n.Drop == new UsageDrop(item.loss,null))))
+                        throw new InvalidOperationException($"Parallel usage {scenario}: incorrect per-task estimate or title");
+                }
+
+                monitor.Start();
+                Expect(0,0,100);
+                File.AppendAllText(a, reading(100,100,0,0) + Event("task_started","a"));
+                Expect(1,0,100);
+                File.AppendAllText(b, Event("task_started","b"));
+                Expect(2,0,100);
+                File.AppendAllText(a, reading(105,5,5,0));
+                Expect(2,0,95);
+                File.AppendAllText(b, reading(208,8,13,scenario == "reset" ? 120 : 0));
+                Expect(2,0,87);
+                File.AppendAllText(a, Event("task_complete","a"));
+                if (batch)
+                {
+                    File.AppendAllText(b, Event("task_complete","b"));
+                    Expect(0,2,87,("Layout",5),("Compile",8));
+                }
+                else if (scenario == "reset")
+                {
+                    Expect(1,1,87);
+                    File.AppendAllText(b, Event("task_complete","b"));
+                    Expect(0,1,87);
+                }
+                else
+                {
+                    Expect(1,1,87,("Layout",5));
+                    File.AppendAllText(b, reading(212,4,17,0));
+                    Expect(1,0,83);
+                    File.AppendAllText(b, Event("task_complete","b"));
+                    Expect(0,1,83,("Compile",12));
+                }
+            }
+            finally { home.Delete(recursive: true); }
+        }
+        Console.WriteLine("PASS separate session estimates, title mapping, grouped completions and reset suppression");
     }
 
     private static void CheckOpenWriterWithoutEvents()

@@ -82,7 +82,7 @@ internal static class HitTest
         return result;
     }
 
-    public static async Task Check(Overlay overlay)
+    public static async Task Check(Overlay overlay, Func<Task>? showDamage = null)
     {
         string exe = Environment.ProcessPath ?? throw new InvalidOperationException("Missing executable path");
         var start = new ProcessStartInfo(exe)
@@ -103,6 +103,8 @@ internal static class HitTest
             if (GetWindowThreadProcessId(back, out uint pid) == 0 || pid != child.Id || pid == Environment.ProcessId)
                 throw new InvalidDataException("Backstop ownership mismatch");
 
+            // Start the brief notice only after the second process is ready.
+            if (showDamage != null) await showDamage();
             Form art = overlay.Artwork;
             var bounds = overlay.Bounds;
             if (!overlay.Visible || !art.Visible || art.Bounds != bounds || GetWindow(art.Handle, 4) != overlay.Handle)
@@ -151,6 +153,21 @@ internal static class HitTest
                 if (meter.Bottom>overlay.LayoutInfo.Character.Top || frame.GetPixel(hp.X,hp.Y).A<210 ||
                     overlay.OnBadge(hp)) throw new InvalidDataException("Missing passive overhead usage bar");
                 Expect(hp,back,"Overhead meter passes clicks through");
+            }
+            if (showDamage != null)
+            {
+                var damage=overlay.LayoutInfo.Damage;
+                if (damage.IsEmpty || damage.Bottom>meter.Top || damage.IntersectsWith(panel) ||
+                    damage.Left!=meter.Left || damage.Width!=meter.Width)
+                    throw new InvalidDataException("Expected a separate loss label above the meter");
+                // Hit actual painted text, not a transparent gap between digits.
+                Point? ink=null;
+                for(int y=damage.Top;y<damage.Bottom && ink==null;y++)
+                for(int x=damage.Left;x<damage.Right;x++)
+                    if(frame.GetPixel(x,y).A>210){ink=new Point(x,y);break;}
+                if (ink is not Point point || overlay.OnBadge(point))
+                    throw new InvalidDataException("Missing passive loss text");
+                Expect(point,back,"Loss text passes clicks through");
             }
             if (overlay.Current.Pose == Pose.Done) Expect(At(187, 53), back, "Completion check");
             await child.StandardInput.WriteLineAsync(FormattableString.Invariant(

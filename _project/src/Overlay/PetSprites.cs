@@ -245,9 +245,10 @@ internal static partial class PetSprites
 
     public static Bitmap RenderSprite(Size size,Face face,int row,int col,bool completed) =>
         RenderSprite(BadgeLayout.Create(size,face,0),face,row,col,completed);
-    public static Bitmap RenderSprite(BadgeLayout layout,Face face,int row,int col,bool completed) =>
+    public static Bitmap RenderSprite(BadgeLayout layout,Face face,int row,int col,bool completed,
+        IReadOnlyList<DamageLine>? losses=null) =>
         Paint(layout.Canvas.Width,layout.Canvas.Height,g=>{
-            DrawUsage(g,layout,face);
+            DrawUsage(g,layout,face,losses);
             Transform(g,layout.Character.Location,layout.Character.Size);
             DrawSprite(g,face,row,col,completed);
         });

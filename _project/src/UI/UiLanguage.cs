@@ -24,13 +24,6 @@ internal static class UiLanguage
         _ => minutes + T("분","m","分")
     };
 
-    internal static string ShortWindow(int minutes) => minutes switch
-    {
-        _ when minutes % 1440 == 0 => minutes / 1440 + "d",
-        _ when minutes % 60 == 0 => minutes / 60 + "h",
-        _ => minutes + "m"
-    };
-
     internal static string Percent(decimal value) => value switch
     {
         > 0 and < 0.1m => "<0.1%",
@@ -40,6 +33,9 @@ internal static class UiLanguage
 
     internal static string Used(QuotaWindow window) =>
         Percent(100-window.Remaining) + T(" 사용"," used"," 使用");
+
+    internal static string DamagePercent(decimal points) =>
+        "−" + (points < 0.01m ? "<0.01" : points.ToString("0.##",CultureInfo.InvariantCulture)) + "%";
 
     internal static string DropLabel(decimal points) =>
         (points < 0.01m ? "<0.01" : "−" + points.ToString("0.##",CultureInfo.InvariantCulture)) + T("%p"," pp","pt");
