@@ -1,26 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 
 namespace Codex_Buddy;
-
-internal sealed record DamageLine(QuotaWindow Window,decimal Points,string? Title,bool Estimated)
-{
-    internal string Hint => (Title ?? UiLanguage.T("Codex 작업","Codex task","Codex タスク")) +
-        "\n" + UiLanguage.WindowLabel(Window.Minutes) + "  ·  " +
-        (Estimated ? UiLanguage.T("토큰 비중으로 추정","Estimated by token share","トークン比率による推定") :
-                     UiLanguage.T("작업 중 한도 변동","Balance change during task","作業中の残量変化"));
-    public override string ToString() => "Usage change";
-
-    internal static IEnumerable<DamageLine> Lines(Allowance allowance,UsageNotice notice)
-    {
-        if(allowance.Primary is { } first && notice.Drop.Primary is > 0)
-            yield return new(first,notice.Drop.Primary.Value,notice.Title,notice.Estimated);
-        if(allowance.Secondary is { } second && notice.Drop.Secondary is > 0)
-            yield return new(second,notice.Drop.Secondary.Value,notice.Title,notice.Estimated);
-    }
-}
 
 internal static partial class PetSprites
 {
@@ -125,47 +106,9 @@ internal static partial class PetSprites
 
     // The interactive badge is independent of the head-up display. Paint this
     // on the same click-through bitmap as the character, including previews.
-    // The same measured outline bounds drive hover detection on the passive sprite.
-    internal static GraphicsPath DamagePath(decimal points)
-    {
-        var path=new GraphicsPath();
-        using var font=new Font("Arial Black",26,FontStyle.Regular,GraphicsUnit.Pixel);
-        using var family=font.FontFamily;
-        using var format=StringFormat.GenericTypographic;
-        path.AddString(UiLanguage.DamagePercent(points),family,(int)font.Style,26,PointF.Empty,format);
-        var bounds=path.GetBounds();
-        using var center=new Matrix();
-        center.Translate((Width-bounds.Width)/2-bounds.Left,19-bounds.Height/2-bounds.Top);
-        path.Transform(center);
-        return path;
-    }
-
-    private static void DrawDamage(Graphics g,BadgeLayout layout,Face face,IReadOnlyList<DamageLine>? losses)
-    {
-        if (layout.Damage.IsEmpty) return;
-        var state=g.Save();
-        Transform(g,layout.Damage.Location,layout.Character.Size);
-        using var outline=new Pen(Dark,5){LineJoin=LineJoin.Round};
-        using var edge=new Pen(Color.FromArgb(255,249,236),2){LineJoin=LineJoin.Round};
-        using var coral=new SolidBrush(Color.FromArgb(255,99,94));
-        foreach(var line in losses ?? DamageLine.Lines(face.Allowance,new(face.Drop,null,false)))
-        {
-            using var path=DamagePath(line.Points);
-            g.TranslateTransform(0,1);
-            g.DrawPath(outline,path);
-            g.TranslateTransform(0,-1);
-            g.DrawPath(outline,path);
-            g.DrawPath(edge,path);
-            g.FillPath(coral,path);
-            g.TranslateTransform(0,BadgeLayout.DamageHeight);
-        }
-        g.Restore(state);
-    }
-
-    private static void DrawUsage(Graphics g, BadgeLayout layout, Face face,IReadOnlyList<DamageLine>? losses=null)
+    private static void DrawUsage(Graphics g, BadgeLayout layout, Face face)
     {
         if (layout.Meter.IsEmpty) return;
-        DrawDamage(g,layout,face,losses);
         var state=g.Save();
         Transform(g,layout.Meter.Location,layout.Character.Size);
         using var font=Label(16);

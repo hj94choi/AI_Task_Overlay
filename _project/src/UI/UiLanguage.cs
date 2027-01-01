@@ -34,26 +34,16 @@ internal static class UiLanguage
     internal static string Used(QuotaWindow window) =>
         Percent(100-window.Remaining) + T(" 사용"," used"," 使用");
 
-    internal static string DamagePercent(decimal points) =>
-        "−" + (points < 0.01m ? "<0.01" : points.ToString("0.##",CultureInfo.InvariantCulture)) + "%";
-
-    internal static string DropLabel(decimal points) =>
-        (points < 0.01m ? "<0.01" : "−" + points.ToString("0.##",CultureInfo.InvariantCulture)) + T("%p"," pp","pt");
-
     internal static string Debit(long tokens) =>
         "−" + tokens.ToString("N0", CultureInfo.InvariantCulture) + T(" 토큰", tokens == 1 ? " token" : " tokens", " トークン");
 
     internal static IEnumerable<string> UsageDetails(Face face)
     {
-        foreach (var (window,delta) in new[] { (face.Allowance.Primary,face.Drop.Primary),
-                                              (face.Allowance.Secondary,face.Drop.Secondary) })
+        foreach (var window in new[] { face.Allowance.Primary, face.Allowance.Secondary })
             if (window is { } w)
             {
                 var period = $"Codex · {WindowLabel(w.Minutes)} ";
                 yield return period + Used(w) + " · " + T("잔여", "remaining", "残り") + " " + Percent(w.Remaining);
-                if (delta is > 0)
-                    yield return period + T("작업 중 잔여 한도 변동","Balance change during task","作業中の残量変化") +
-                        " " + DropLabel(delta.Value);
             }
         if (face.TaskTokens is long tokens)
             yield return "Codex · " + T("최근 완료 작업", "Last completed task", "直近の完了タスク") + " " + Debit(tokens);

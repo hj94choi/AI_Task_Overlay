@@ -30,13 +30,9 @@ The Microsoft Store edition of Codex Desktop connects automatically. For the too
 
 **Codex Desktop usage.** Each bar above the character shows a time window and the percentage **remaining**. At `83%`, 83% of that bar is filled. The bar disappears at reset or after an hour without a fresh sample.
 
-On completion, a loss such as `−17%` appears briefly above the bar. This represents 17 percentage points of the full allowance. Hover over a number to keep it visible and see the local session title, time window and calculation method. Clicks still pass through. If the title is unavailable, the tooltip uses a generic task label.
+Right-click the **status panel** to see the used and remaining percentages for each time window. The menu also shows the last completed task's token count when available. Dismissing the alert clears the token count and keeps the bars visible.
 
-Overlapping sessions show separate **estimates**. When a session finishes, the overlay divides the observed decrease still unassigned among active sessions by their recorded token counts. A share already shown is deducted before the next calculation. For example, with 13 points consumed and a token ratio of 5 to 8, the first task shows `−5%`. If the total decrease reaches 17 when the other task finishes, it shows `−12%`. The tooltip identifies the estimate. Devices can share the same allowance and token types can have different costs. These values do not establish billing. Missing counters, discontinuities and window resets can prevent a number from appearing.
-
-Right-click the **status panel** for the remaining allowance and the last completed task's recorded token count when available. Dismiss the alert to clear the change and token count. The bars remain.
-
-The overlay uses local events and looks up session titles in the local `session_index.jsonl` for these tooltips. It makes no model request, sends no usage data and saves no usage history. Titles stay out of diagnostic output and exports. Browser and other tool connections continue to report status only.
+The overlay reads local usage events. It makes no model request, sends no usage data and saves no usage history. Browser and other tool connections report status only.
 
 - A task can open the character automatically. It stays visible for about 30 seconds after the last external task ends, or longer if you opened it yourself or Codex is connected. Other active tasks remain visible when one finishes.
 - Use **Status by AI** to distinguish providers and **Status position** to place the panel on any side. Counts above 99 appear as `99+`.
